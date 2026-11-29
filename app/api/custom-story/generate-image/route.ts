@@ -102,36 +102,70 @@ REQUIREMENTS:
 - Create an engaging, story-driven illustration
 - High quality children's picture book illustration`;
 
-    console.log("[generate-image] Generating image for page", pageNumber);
-    console.log("[generate-image] Prompt:", prompt.slice(0, 500) + "...");
+    const startTime = Date.now();
+    console.log("[generate-image] ========== START ==========");
+    console.log("[generate-image] Page:", pageNumber, "| Cover:", isCover);
+    console.log("[generate-image] Art Style:", artStyle);
+    console.log("[generate-image] Characters:", characterDescriptions.length);
+    console.log("[generate-image] Prompt length:", prompt.length);
+    console.log("[generate-image] Prompt preview:", prompt.slice(0, 300) + "...");
 
     const openai = getOpenAI();
 
-    const response = await openai.images.generate({
-      model: "gpt-image-2.5-sunburst",
-      prompt,
-      n: 1,
-      size: isCover ? "1024x1024" : "1536x1024", // Square for cover, landscape for pages
-      quality: "high",
-      output_format: "jpeg",
+    // Create timeout promise (4 minutes - leave buffer for Vercel's 5 min limit)
+    const TIMEOUT_MS = 240000;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error(`OpenAI request timed out after ${TIMEOUT_MS / 1000}s`));
+      }, TIMEOUT_MS);
     });
+
+    console.log("[generate-image] Calling OpenAI images.generate...");
+
+    let response;
+    try {
+      response = await Promise.race([
+        openai.images.generate({
+          model: "gpt-image-2.5-sunburst",
+          prompt,
+          n: 1,
+          size: isCover ? "1024x1024" : "1536x1024", // Square for cover, landscape for pages
+          quality: "high",
+          output_format: "jpeg",
+        }),
+        timeoutPromise,
+      ]);
+    } catch (apiError) {
+      const elapsed = Date.now() - startTime;
+      console.error("[generate-image] OpenAI API error after", elapsed, "ms:", apiError);
+      throw apiError;
+    }
+
+    const elapsed = Date.now() - startTime;
+    console.log("[generate-image] OpenAI response received in", elapsed, "ms");
+    console.log("[generate-image] Response data count:", response.data?.length || 0);
 
     const imageData = response.data?.[0];
     let imageUrl: string | null = null;
 
     // Handle both b64_json and url responses
     if (imageData?.b64_json) {
+      console.log("[generate-image] Got b64_json response, length:", imageData.b64_json.length);
       // Convert base64 to data URL for display
       imageUrl = `data:image/jpeg;base64,${imageData.b64_json}`;
     } else if (imageData?.url) {
+      console.log("[generate-image] Got URL response:", imageData.url.slice(0, 100) + "...");
       imageUrl = imageData.url;
+    } else {
+      console.error("[generate-image] No image data in response:", JSON.stringify(response.data));
     }
 
     if (!imageUrl) {
       throw new Error("No image data returned from OpenAI");
     }
 
-    console.log("[generate-image] Image generated successfully for page", pageNumber);
+    console.log("[generate-image] SUCCESS for page", pageNumber, "in", elapsed, "ms");
+    console.log("[generate-image] ========== END ==========");
 
     return NextResponse.json({
       success: true,

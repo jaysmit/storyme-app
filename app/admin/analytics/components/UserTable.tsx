@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 interface UserData {
   userId: string;
   email: string | null;
@@ -143,10 +145,10 @@ export default function UserTable({
               </tr>
             ) : (
               data.map((user) => (
-                <tr key={user.userId} className="hover:bg-brand-purple-muted/30 transition-colors">
+                <tr key={user.userId} className="hover:bg-brand-purple-muted/30 transition-colors cursor-pointer group">
                   <td className="px-4 py-3">
-                    <div>
-                      <p className="text-sm font-medium text-text-light truncate max-w-[200px]">
+                    <Link href={`/admin/analytics/users/${user.userId}`} className="block">
+                      <p className="text-sm font-medium text-text-light truncate max-w-[200px] group-hover:text-accent-gold transition-colors">
                         {user.email || "Unknown"}
                       </p>
                       {user.name && (
@@ -154,59 +156,71 @@ export default function UserTable({
                           {user.name}
                         </p>
                       )}
-                    </div>
+                    </Link>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="text-sm font-bold text-accent-gold">
-                      {formatCurrency(user.totalCostUsd)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-sm text-text-light">{user.totalRequests}</span>
-                    {user.failedRequests > 0 && (
-                      <span className="text-xs text-red-400 ml-1">
-                        ({user.failedRequests} failed)
+                    <Link href={`/admin/analytics/users/${user.userId}`} className="block">
+                      <span className="text-sm font-bold text-accent-gold">
+                        {formatCurrency(user.totalCostUsd)}
                       </span>
-                    )}
+                    </Link>
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`text-sm ${
-                        user.successRate >= 90
-                          ? "text-green-400"
-                          : user.successRate >= 70
-                          ? "text-yellow-400"
-                          : "text-red-400"
-                      }`}
-                    >
-                      {user.successRate}%
-                    </span>
+                    <Link href={`/admin/analytics/users/${user.userId}`} className="block">
+                      <span className="text-sm text-text-light">{user.totalRequests}</span>
+                      {user.failedRequests > 0 && (
+                        <span className="text-xs text-red-400 ml-1">
+                          ({user.failedRequests} failed)
+                        </span>
+                      )}
+                    </Link>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="text-sm text-text-light">{user.totalBooks}</span>
-                    {user.completedBooks > 0 && (
-                      <span className="text-xs text-text-muted ml-1">
-                        ({user.completedBooks} done)
+                    <Link href={`/admin/analytics/users/${user.userId}`} className="block">
+                      <span
+                        className={`text-sm ${
+                          user.successRate >= 90
+                            ? "text-green-400"
+                            : user.successRate >= 70
+                            ? "text-yellow-400"
+                            : "text-red-400"
+                        }`}
+                      >
+                        {user.successRate}%
                       </span>
-                    )}
+                    </Link>
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`text-sm ${
-                        user.tokensRemaining > 5
-                          ? "text-accent-gold"
-                          : user.tokensRemaining > 0
-                          ? "text-yellow-400"
-                          : "text-red-400"
-                      }`}
-                    >
-                      {user.tokensRemaining}
-                    </span>
+                    <Link href={`/admin/analytics/users/${user.userId}`} className="block">
+                      <span className="text-sm text-text-light">{user.totalBooks}</span>
+                      {user.completedBooks > 0 && (
+                        <span className="text-xs text-text-muted ml-1">
+                          ({user.completedBooks} done)
+                        </span>
+                      )}
+                    </Link>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="text-sm text-text-muted">
-                      {formatDate(user.lastRequestAt)}
-                    </span>
+                    <Link href={`/admin/analytics/users/${user.userId}`} className="block">
+                      <span
+                        className={`text-sm ${
+                          user.tokensRemaining > 5
+                            ? "text-accent-gold"
+                            : user.tokensRemaining > 0
+                            ? "text-yellow-400"
+                            : "text-red-400"
+                        }`}
+                      >
+                        {user.tokensRemaining}
+                      </span>
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Link href={`/admin/analytics/users/${user.userId}`} className="block">
+                      <span className="text-sm text-text-muted">
+                        {formatDate(user.lastRequestAt)}
+                      </span>
+                    </Link>
                   </td>
                 </tr>
               ))

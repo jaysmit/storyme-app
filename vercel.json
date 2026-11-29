@@ -15,6 +15,12 @@
     },
     "app/api/cron/generate-books/route.ts": {
       "maxDuration": 60
+    },
+    "app/api/custom-story/generate-image/route.ts": {
+      "maxDuration": 300
+    },
+    "app/api/custom-story/generate-script/route.ts": {
+      "maxDuration": 120
     }
   },
   "crons": [

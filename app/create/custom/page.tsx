@@ -224,6 +224,39 @@ function CustomStoryPageInner() {
     }
   };
 
+  // Get message explaining what's needed to continue
+  const getBlockingMessage = (): string | null => {
+    if (canProceed()) return null;
+
+    switch (currentStep) {
+      case "crew":
+        return "Select at least one character to continue";
+      case "describe": {
+        const issues: string[] = [];
+        if (!letAIDecideTitle && !bookTitle.trim()) {
+          issues.push("enter a book title (or check 'Let AI decide')");
+        }
+        if (!selectedStyle) {
+          issues.push("select an art style");
+        } else if (selectedStyle === "custom" && !customStyleDescription.trim()) {
+          issues.push("describe your custom art style");
+        }
+        return issues.length > 0 ? `Please ${issues.join(" and ")}` : null;
+      }
+      case "script":
+        if (!scriptGenerated) {
+          return "Generate your script first";
+        }
+        const unapproved = scriptPages.filter(p => !p.isApproved).length;
+        if (unapproved > 0) {
+          return `Approve all ${unapproved} remaining page(s) to continue`;
+        }
+        return null;
+      default:
+        return null;
+    }
+  };
+
   // Generate initial script from AI
   const generateScript = async () => {
     setIsGeneratingScript(true);
@@ -1417,6 +1450,50 @@ Use #01, #02 etc. to reference your uploaded images.`}
               {/* Script Pages */}
               {scriptGenerated && scriptPages.length > 0 && (
                 <>
+                  {/* Reference Images Bar */}
+                  <div className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-4 mb-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <label className="text-white font-bold text-sm">Reference Images</label>
+                      {referenceImages.length < 10 && (
+                        <button
+                          onClick={() => fileInputRef.current?.click()}
+                          className="text-accent-gold text-sm font-bold hover:underline flex items-center gap-1"
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M12 5v14M5 12h14" />
+                          </svg>
+                          Add Image
+                        </button>
+                      )}
+                    </div>
+                    {referenceImages.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {referenceImages.map((ref) => (
+                          <div
+                            key={ref.id}
+                            className="relative group w-14 h-14 rounded-lg overflow-hidden border-2 border-brand-purple-muted hover:border-accent-gold transition-colors"
+                          >
+                            <img src={ref.url} alt={ref.name} className="w-full h-full object-cover" />
+                            <div className="absolute top-0.5 left-0.5 bg-accent-gold text-brand-dark text-[8px] font-bold px-1 py-0.5 rounded">
+                              {ref.id}
+                            </div>
+                            {/* Delete button */}
+                            <button
+                              onClick={() => deleteReferenceImage(ref.id)}
+                              className="absolute top-0.5 right-0.5 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                            >
+                              <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
+                                <path d="M18 6L6 18M6 6l12 12" />
+                              </svg>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-text-muted text-xs">No reference images. Add images to help the AI understand your vision.</p>
+                    )}
+                  </div>
+
                   {/* Stats bar */}
                   <div className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-6">
@@ -2032,38 +2109,53 @@ Use #01, #02 etc. to reference your uploaded images.`}
           )}
 
           {/* Navigation buttons */}
-          <div className="mt-10 flex justify-between items-center">
-            <button
-              onClick={prevStep}
-              disabled={currentStepIndex === 0}
-              className={`flex items-center gap-2 px-6 py-3 rounded-full font-bold transition-colors ${
-                currentStepIndex === 0
-                  ? "opacity-50 cursor-not-allowed text-text-muted"
-                  : "text-white hover:text-accent-gold"
-              }`}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M19 12H5M12 19l-7-7 7-7" />
-              </svg>
-              Back
-            </button>
+          <div className="mt-10">
+            {/* Blocking message */}
+            {getBlockingMessage() && (
+              <div className="mb-4 p-4 bg-red-500/20 border border-red-500/50 rounded-xl text-center">
+                <p className="text-red-400 font-bold flex items-center justify-center gap-2">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 8v4M12 16h.01" />
+                  </svg>
+                  {getBlockingMessage()}
+                </p>
+              </div>
+            )}
 
-            {(currentStep === "crew" || currentStep === "describe" || currentStep === "script") && (
+            <div className="flex justify-between items-center">
               <button
-                onClick={nextStep}
-                disabled={!canProceed()}
-                className={`flex items-center gap-2 px-8 py-4 rounded-full font-extrabold transition-colors ${
-                  canProceed()
-                    ? "bg-accent-gold text-brand-dark hover:bg-accent-gold-light"
-                    : "bg-brand-purple-muted text-text-muted cursor-not-allowed"
+                onClick={prevStep}
+                disabled={currentStepIndex === 0}
+                className={`flex items-center gap-2 px-6 py-3 rounded-full font-bold transition-colors ${
+                  currentStepIndex === 0
+                    ? "opacity-50 cursor-not-allowed text-text-muted"
+                    : "text-white hover:text-accent-gold"
                 }`}
               >
-                Continue
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M5 12h14M12 5l7 7-7 7" />
+                  <path d="M19 12H5M12 19l-7-7 7-7" />
                 </svg>
+                Back
               </button>
-            )}
+
+              {(currentStep === "crew" || currentStep === "describe" || currentStep === "script") && (
+                <button
+                  onClick={nextStep}
+                  disabled={!canProceed()}
+                  className={`flex items-center gap-2 px-8 py-4 rounded-full font-extrabold transition-colors ${
+                    canProceed()
+                      ? "bg-accent-gold text-brand-dark hover:bg-accent-gold-light"
+                      : "bg-brand-purple-muted text-text-muted cursor-not-allowed"
+                  }`}
+                >
+                  Continue
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M5 12h14M12 5l7 7-7 7" />
+                  </svg>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </main>
