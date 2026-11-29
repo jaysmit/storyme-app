@@ -24,7 +24,7 @@ const steps: { key: Step; label: string; number: number }[] = [
   { key: "crew", label: "Choose crew", number: 1 },
   { key: "describe", label: "Describe book", number: 2 },
   { key: "style", label: "Choose style", number: 3 },
-  { key: "reference", label: "Add references", number: 4 },
+  { key: "reference", label: "AI Interview", number: 4 },  // Coming soon - AI asks clarifying questions
   { key: "generate", label: "Generate", number: 5 },
   { key: "edit", label: "Edit & refine", number: 6 },
 ];
@@ -1144,6 +1144,234 @@ Use #01, #02 etc. to reference your uploaded images.`}
             </div>
           )}
 
+          {/* Step 4: AI Interview (Coming Soon) */}
+          {currentStep === "reference" && (
+            <div>
+              <div className="text-center mb-10">
+                <h1 className="text-4xl font-black text-white mb-3">
+                  AI Interview
+                </h1>
+                <p className="text-lg text-text-muted max-w-2xl mx-auto">
+                  Our AI will ask you clarifying questions to make sure your book turns out exactly as you imagined.
+                </p>
+              </div>
+
+              {/* Coming Soon Banner */}
+              <div className="bg-gradient-to-br from-accent-teal/20 to-accent-gold/20 border-2 border-dashed border-accent-teal/50 rounded-3xl p-8 text-center mb-8">
+                <div className="text-6xl mb-4">🤖</div>
+                <h2 className="text-3xl font-black text-white mb-4">Coming Soon!</h2>
+                <p className="text-lg text-text-muted max-w-2xl mx-auto mb-6">
+                  The AI Interview feature is under development. Soon, our AI will ask smart questions about your story
+                  to ensure every detail is perfect before generation begins.
+                </p>
+                <div className="flex flex-wrap justify-center gap-4 text-sm text-text-muted">
+                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                    <span>💬</span> Character relationships
+                  </div>
+                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                    <span>🎨</span> Visual preferences
+                  </div>
+                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                    <span>📖</span> Story pacing
+                  </div>
+                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                    <span>✨</span> Special moments
+                  </div>
+                </div>
+              </div>
+
+              {/* Skip for now notice */}
+              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 text-center">
+                <p className="text-white mb-4">
+                  For now, click <span className="text-accent-gold font-bold">Continue</span> to proceed to generation.
+                </p>
+                <p className="text-sm text-text-muted">
+                  Your book will be generated based on the description and style you&apos;ve provided.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Step 5: Generate */}
+          {currentStep === "generate" && (
+            <div>
+              <div className="text-center mb-10">
+                <h1 className="text-4xl font-black text-white mb-3">
+                  Review & Generate
+                </h1>
+                <p className="text-lg text-text-muted max-w-2xl mx-auto">
+                  Review your book details and generate your custom storybook.
+                </p>
+              </div>
+
+              {/* Book Summary */}
+              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
+                <h3 className="text-xl font-black text-white mb-6">Your Book</h3>
+
+                {/* Title & Theme */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  <div className="bg-brand-dark rounded-xl p-4">
+                    <label className="text-xs text-text-muted uppercase tracking-wide">Title</label>
+                    <p className="text-white font-bold text-lg mt-1">{bookTitle}</p>
+                  </div>
+                  <div className="bg-brand-dark rounded-xl p-4">
+                    <label className="text-xs text-text-muted uppercase tracking-wide">Theme</label>
+                    <p className="text-white font-bold text-lg mt-1">
+                      {selectedTheme === "other"
+                        ? `✏️ ${customThemeText}`
+                        : `${storyThemes.find(t => t.id === selectedTheme)?.emoji} ${storyThemes.find(t => t.id === selectedTheme)?.label}`
+                      }
+                    </p>
+                  </div>
+                </div>
+
+                {/* Description */}
+                {bookDescription && (
+                  <div className="bg-brand-dark rounded-xl p-4 mb-6">
+                    <label className="text-xs text-text-muted uppercase tracking-wide">Story Description</label>
+                    <p className="text-white mt-2 text-sm whitespace-pre-line">{bookDescription}</p>
+                  </div>
+                )}
+
+                {/* Crew */}
+                <div className="mb-6">
+                  <label className="text-xs text-text-muted uppercase tracking-wide mb-3 block">Crew ({orderedCharacterIds.length} characters)</label>
+                  <div className="flex flex-wrap gap-3">
+                    {getSelectedCharactersInOrder().map((char, index) => (
+                      <div key={char.id} className="flex items-center gap-2 bg-brand-dark rounded-full pl-1 pr-3 py-1">
+                        <div className="w-8 h-8 rounded-full overflow-hidden bg-brand-purple-muted">
+                          {char.generated_image_url || char.original_photo_url ? (
+                            <img
+                              src={char.generated_image_url || char.original_photo_url || ""}
+                              alt={char.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xs text-text-muted font-bold">
+                              {char.name.charAt(0)}
+                            </div>
+                          )}
+                        </div>
+                        <span className="text-white text-sm font-medium">{char.name}</span>
+                        <span className="text-accent-gold text-xs font-bold">#{index + 1}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Style */}
+                <div className="flex items-center gap-4 bg-brand-dark rounded-xl p-4">
+                  <div className="w-12 h-12 rounded-lg overflow-hidden bg-brand-purple-muted flex items-center justify-center shrink-0">
+                    {selectedStyle === "custom" ? (
+                      <span className="text-xl">🎨</span>
+                    ) : artStyles.find(s => s.id === selectedStyle)?.preview ? (
+                      <Image
+                        src={artStyles.find(s => s.id === selectedStyle)?.preview || ""}
+                        alt="Style"
+                        width={48}
+                        height={48}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-xl">🎨</span>
+                    )}
+                  </div>
+                  <div>
+                    <label className="text-xs text-text-muted uppercase tracking-wide">Art Style</label>
+                    <p className="text-white font-bold">
+                      {selectedStyle === "custom" ? "Custom Style" : artStyles.find(s => s.id === selectedStyle)?.name}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Token Cost */}
+              <div className="bg-gradient-to-br from-accent-gold/20 to-accent-gold/5 border border-accent-gold/30 rounded-3xl p-6 mb-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xl font-black text-white">Generation Cost</h3>
+                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
+                      <circle cx="12" cy="12" r="10" />
+                      <path d="M12 6v6l4 2" />
+                    </svg>
+                    <span className="text-accent-gold font-black text-xl">{calculateTokenCost()} tokens</span>
+                  </div>
+                </div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between text-text-muted">
+                    <span>Cover page</span>
+                    <span>1 token</span>
+                  </div>
+                  <div className="flex justify-between text-text-muted">
+                    <span>Interior pages ({pageCount} pages)</span>
+                    <span>{pageCount} tokens</span>
+                  </div>
+                  <div className="border-t border-brand-purple-muted pt-2 mt-2 flex justify-between text-white font-bold">
+                    <span>Total</span>
+                    <span>{calculateTokenCost()} tokens</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Generate Button */}
+              <div className="text-center">
+                <button
+                  onClick={() => {
+                    // TODO: Implement actual generation
+                    alert("Generation coming soon! This will create your custom book.");
+                  }}
+                  className="bg-accent-gold text-brand-dark font-extrabold px-12 py-5 rounded-full text-xl hover:bg-accent-gold-light transition-colors inline-flex items-center gap-3"
+                >
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                  </svg>
+                  Generate My Book
+                </button>
+                <p className="text-text-muted text-sm mt-4">
+                  Generation typically takes 2-5 minutes depending on page count.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Step 6: Edit & Refine (Coming Soon) */}
+          {currentStep === "edit" && (
+            <div>
+              <div className="text-center mb-10">
+                <h1 className="text-4xl font-black text-white mb-3">
+                  Edit & Refine
+                </h1>
+                <p className="text-lg text-text-muted max-w-2xl mx-auto">
+                  Fine-tune your generated book pages and make adjustments.
+                </p>
+              </div>
+
+              {/* Coming Soon Banner */}
+              <div className="bg-gradient-to-br from-accent-gold/20 to-accent-teal/20 border-2 border-dashed border-accent-gold/50 rounded-3xl p-8 text-center">
+                <div className="text-6xl mb-4">✏️</div>
+                <h2 className="text-3xl font-black text-white mb-4">Coming Soon!</h2>
+                <p className="text-lg text-text-muted max-w-2xl mx-auto mb-6">
+                  After generation, you&apos;ll be able to edit individual pages, regenerate specific scenes,
+                  adjust text overlays, and perfect your book before printing.
+                </p>
+                <div className="flex flex-wrap justify-center gap-4 text-sm text-text-muted">
+                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                    <span>🔄</span> Regenerate pages
+                  </div>
+                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                    <span>📝</span> Edit text
+                  </div>
+                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                    <span>🎨</span> Adjust styles
+                  </div>
+                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                    <span>📖</span> Reorder pages
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Navigation buttons */}
           <div className="mt-10 flex justify-between items-center">
             <button
@@ -1161,7 +1389,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
               Back
             </button>
 
-            {(currentStep === "crew" || currentStep === "describe" || currentStep === "style") && (
+            {(currentStep === "crew" || currentStep === "describe" || currentStep === "style" || currentStep === "reference") && (
               <button
                 onClick={nextStep}
                 disabled={!canProceed()}
@@ -1171,7 +1399,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
                     : "bg-brand-purple-muted text-text-muted cursor-not-allowed"
                 }`}
               >
-                Continue
+                {currentStep === "reference" ? "Skip for Now" : "Continue"}
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M5 12h14M12 5l7 7-7 7" />
                 </svg>
