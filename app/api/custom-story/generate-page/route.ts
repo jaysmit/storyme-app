@@ -5,6 +5,7 @@ import { GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/li
 import { generateWorkerId, generateGenerationId, calculatePagesToTrigger } from "@/lib/generation-manager";
 import { startGenerationLog, completeGenerationLog, failGenerationLog } from "@/lib/generation-logs";
 import { getDefaultHeightFromAge } from "@/lib/book-blueprints";
+import { downloadImage, type ProcessedImage } from "@/lib/image-processing";
 
 interface ScriptPage {
   pageNumber: number;
@@ -479,23 +480,70 @@ A single illustration matching the scene description with all characters at thei
 
     const openai = getOpenAI();
 
+    // Download character caricature images as references
+    console.log(`[custom-story/generate-page] Downloading character caricatures...`);
+    const characterImages: ProcessedImage[] = [];
+    for (const char of orderedCharacters) {
+      if (char.generated_image_url) {
+        try {
+          const image = await downloadImage(
+            char.generated_image_url,
+            `Caricature of "${char.name}"`
+          );
+          characterImages.push(image);
+          console.log(`  ✓ Downloaded caricature for ${char.name} (${image.buffer.length} bytes)`);
+        } catch (err) {
+          console.warn(`  ✗ Failed to download caricature for ${char.name}:`, err);
+        }
+      } else {
+        console.log(`  ⚠ No caricature URL for ${char.name}`);
+      }
+    }
+
+    // Convert images to File objects for OpenAI
+    const imageFiles: File[] = characterImages.map((img, i) => {
+      const char = orderedCharacters[i];
+      // Convert Node.js Buffer to Uint8Array for File constructor
+      const uint8Array = new Uint8Array(img.buffer);
+      return new File([uint8Array], `character-${char?.name || i}.png`, { type: "image/png" });
+    });
+
+    console.log(`[custom-story/generate-page] Sending ${imageFiles.length} caricature(s) to OpenAI...`);
+
     // Generate with timeout
     const TIMEOUT_MS = 240000;
     const timeoutPromise = new Promise<never>((_, reject) => {
       setTimeout(() => reject(new Error(`OpenAI timeout after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS);
     });
 
-    const response = await Promise.race([
-      openai.images.generate({
-        model: "gpt-image-2.5-sunburst",
-        prompt,
-        n: 1,
-        size: isCover ? "1024x1024" : "1536x1024",
-        quality: "high",
-        output_format: "png",
-      }),
-      timeoutPromise,
-    ]);
+    // Use images.edit if we have character images, otherwise fall back to generate
+    let response;
+    if (imageFiles.length > 0) {
+      console.log(`[custom-story/generate-page] Using images.edit with ${imageFiles.length} reference image(s)`);
+      response = await Promise.race([
+        openai.images.edit({
+          model: "gpt-image-2.5-sunburst",
+          image: imageFiles,
+          prompt,
+          n: 1,
+          size: isCover ? "1024x1024" : "1536x1024",
+        }),
+        timeoutPromise,
+      ]);
+    } else {
+      console.log(`[custom-story/generate-page] Using images.generate (no reference images)`);
+      response = await Promise.race([
+        openai.images.generate({
+          model: "gpt-image-2.5-sunburst",
+          prompt,
+          n: 1,
+          size: isCover ? "1024x1024" : "1536x1024",
+          quality: "high",
+          output_format: "png",
+        }),
+        timeoutPromise,
+      ]);
+    }
 
     const imageData = response.data?.[0];
     let imageUrl: string | null = null;
