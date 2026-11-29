@@ -1467,8 +1467,11 @@ Use #01, #02 etc. to reference your uploaded images.`}
                               {page.pageNumber === 0 ? "📖" : page.pageNumber}
                             </div>
                             <div>
-                              <h3 className="font-bold text-white">
-                                {page.pageNumber === 0 ? "Cover" : page.title}
+                              <p className="text-xs text-text-muted">
+                                {page.pageNumber === 0 ? "Cover" : `Page ${page.pageNumber}`}
+                              </p>
+                              <h3 className="font-bold text-white text-lg">
+                                {page.title}
                               </h3>
                               {page.isApproved && (
                                 <span className="text-xs text-accent-gold">✓ Approved</span>
@@ -1550,6 +1553,59 @@ Use #01, #02 etc. to reference your uploaded images.`}
 
                         {/* Page Content */}
                         <div className="p-4 space-y-3">
+                          {/* Crew Characters in this page */}
+                          {orderedCharacterIds.length > 0 && (
+                            <div>
+                              <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Characters</label>
+                              <div className="flex flex-wrap gap-2">
+                                {getSelectedCharactersInOrder().map((char, idx) => (
+                                  <div
+                                    key={char.id}
+                                    className="flex items-center gap-1.5 bg-brand-dark rounded-full pl-0.5 pr-2 py-0.5"
+                                  >
+                                    <div className="w-6 h-6 rounded-full overflow-hidden bg-brand-purple-muted">
+                                      {char.generated_image_url || char.original_photo_url ? (
+                                        <img
+                                          src={char.generated_image_url || char.original_photo_url || ""}
+                                          alt={char.name}
+                                          className="w-full h-full object-cover"
+                                        />
+                                      ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-[10px] text-text-muted font-bold">
+                                          {char.name.charAt(0)}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <span className="text-white text-xs font-medium">{char.name}</span>
+                                    <span className="text-accent-gold text-[10px] font-bold">#{idx + 1}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Reference Images if any are mentioned in the description */}
+                          {referenceImages.length > 0 && referenceImages.some(ref => page.imageDescription.includes(ref.id)) && (
+                            <div>
+                              <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Referenced Images</label>
+                              <div className="flex flex-wrap gap-2">
+                                {referenceImages
+                                  .filter(ref => page.imageDescription.includes(ref.id))
+                                  .map(ref => (
+                                    <div
+                                      key={ref.id}
+                                      className="relative w-12 h-12 rounded-lg overflow-hidden border border-brand-purple-muted"
+                                    >
+                                      <img src={ref.url} alt={ref.name} className="w-full h-full object-cover" />
+                                      <div className="absolute top-0.5 left-0.5 bg-accent-gold text-brand-dark text-[8px] font-bold px-1 py-0.5 rounded">
+                                        {ref.id}
+                                      </div>
+                                    </div>
+                                  ))}
+                              </div>
+                            </div>
+                          )}
+
                           {/* Image Description */}
                           <div>
                             <label className="text-xs text-text-muted uppercase tracking-wide">Image Description</label>
@@ -1710,18 +1766,32 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   </div>
 
                   {/* Summary */}
-                  <div className="mt-6 bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-4">
+                  <div className={`mt-6 rounded-2xl p-6 ${
+                    scriptPages.every(p => p.isApproved)
+                      ? "bg-green-500/20 border-2 border-green-500/50"
+                      : "bg-red-500/20 border-2 border-red-500/50"
+                  }`}>
                     {scriptPages.every(p => p.isApproved) ? (
                       <div className="text-center">
                         <div className="text-4xl mb-2">✅</div>
-                        <p className="text-white font-bold">All pages approved!</p>
-                        <p className="text-sm text-text-muted">Click Continue to proceed to image generation.</p>
+                        <p className="text-white font-bold text-lg">All pages approved!</p>
+                        <p className="text-sm text-green-300">Click Continue to proceed to image generation.</p>
                       </div>
                     ) : (
                       <div className="text-center">
-                        <p className="text-text-muted">
-                          Approve all {scriptPages.filter(p => !p.isApproved).length} remaining page(s) to continue.
+                        <div className="text-4xl mb-2">⚠️</div>
+                        <p className="text-red-400 font-bold text-lg mb-2">
+                          {scriptPages.filter(p => !p.isApproved).length} page(s) need approval
                         </p>
+                        <p className="text-red-300 mb-4">
+                          You must approve all pages before you can continue to generate images.
+                        </p>
+                        <button
+                          onClick={approveAllPages}
+                          className="bg-accent-gold text-brand-dark font-bold px-6 py-3 rounded-full hover:bg-accent-gold-light transition-colors"
+                        >
+                          Approve All Pages
+                        </button>
                       </div>
                     )}
                   </div>

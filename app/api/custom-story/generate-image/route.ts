@@ -108,17 +108,27 @@ REQUIREMENTS:
     const openai = getOpenAI();
 
     const response = await openai.images.generate({
-      model: "gpt-image-1.5",
+      model: "gpt-image-2.5-sunburst",
       prompt,
       n: 1,
-      size: isCover ? "1024x1024" : "1792x1024", // Square for cover, landscape for pages
+      size: isCover ? "1024x1024" : "1536x1024", // Square for cover, landscape for pages
       quality: "high",
+      output_format: "jpeg",
     });
 
-    const imageUrl = response.data?.[0]?.url;
+    const imageData = response.data?.[0];
+    let imageUrl: string | null = null;
+
+    // Handle both b64_json and url responses
+    if (imageData?.b64_json) {
+      // Convert base64 to data URL for display
+      imageUrl = `data:image/jpeg;base64,${imageData.b64_json}`;
+    } else if (imageData?.url) {
+      imageUrl = imageData.url;
+    }
 
     if (!imageUrl) {
-      throw new Error("No image URL returned from OpenAI");
+      throw new Error("No image data returned from OpenAI");
     }
 
     console.log("[generate-image] Image generated successfully for page", pageNumber);

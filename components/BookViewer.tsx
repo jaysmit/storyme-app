@@ -171,10 +171,10 @@ export default function BookViewer({
           </div>
 
           <h2 className="text-2xl font-black text-white mb-2 text-center">
-            Creating your cover page
+            Creating your book
           </h2>
           <p className="text-text-muted mb-6 text-center">
-            Our AI artists are crafting your personalized illustration...
+            Our AI artists are crafting your personalized illustrations...
           </p>
 
           {/* Progress section */}
