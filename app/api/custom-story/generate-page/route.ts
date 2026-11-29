@@ -391,10 +391,6 @@ Create a children's book illustration for this page.
 
 ${scriptPage.imageDescription}
 ${characterSection}${referenceSection}
-## STORY TEXT FOR THIS PAGE
-
-"${scriptPage.storyText || ""}"
-
 ## ART STYLE
 
 ${stylePrompt}
@@ -409,6 +405,12 @@ ${stylePrompt}
 6. Create an engaging, story-driven illustration
 7. High quality children's picture book illustration
 
+## ⚠️ IMPORTANT: NO TEXT IN IMAGE
+
+DO NOT include any text, words, letters, titles, captions, or speech bubbles in the image.
+This is an ILLUSTRATION ONLY page. The story text will be added separately below the image.
+Generate a pure illustration with NO text elements whatsoever.
+
 ## CHARACTER HEIGHT REMINDER
 
 ${orderedCharacters.map((c) => {
@@ -420,7 +422,8 @@ ${orderedCharacters.map((c) => {
 
 ## OUTPUT
 
-A single illustration matching the scene description with all characters at their correct heights.`;
+A single illustration matching the scene description with all characters at their correct heights.
+NO TEXT in the image - illustration only.`;
 
     // === COMPREHENSIVE GENERATION LOGGING ===
     console.log(`\n${"=".repeat(60)}`);
