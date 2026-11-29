@@ -18,13 +18,26 @@ interface ReferenceImage {
   uploadedAt: Date;
 }
 
-type Step = "crew" | "describe" | "style" | "reference" | "generate" | "edit";
+// Script page - generated text content before images
+interface ScriptPage {
+  id: string;
+  pageNumber: number;
+  title: string;
+  imageDescription: string;
+  storyText: string;
+  isApproved: boolean;
+  isEditing: boolean;
+  editFeedback: string;
+  isRegenerating: boolean;
+}
+
+type Step = "crew" | "describe" | "style" | "script" | "generate" | "edit";
 
 const steps: { key: Step; label: string; number: number }[] = [
   { key: "crew", label: "Choose crew", number: 1 },
   { key: "describe", label: "Describe book", number: 2 },
   { key: "style", label: "Choose style", number: 3 },
-  { key: "reference", label: "AI Interview", number: 4 },  // Coming soon - AI asks clarifying questions
+  { key: "script", label: "Review script", number: 4 },
   { key: "generate", label: "Generate", number: 5 },
   { key: "edit", label: "Edit & refine", number: 6 },
 ];
@@ -99,6 +112,11 @@ function CustomStoryPageInner() {
   const [customStyleDescription, setCustomStyleDescription] = useState("");
   const [styleReferenceImages, setStyleReferenceImages] = useState<ReferenceImage[]>([]);
   const styleFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Step 4: Script review
+  const [scriptPages, setScriptPages] = useState<ScriptPage[]>([]);
+  const [isGeneratingScript, setIsGeneratingScript] = useState(false);
+  const [scriptGenerated, setScriptGenerated] = useState(false);
 
   // Step 2: Reference images (embedded in describe step)
   const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([]);
@@ -201,11 +219,148 @@ function CustomStoryPageInner() {
         return bookTitle.trim() !== "" && themeValid;
       case "style":
         return selectedStyle !== null && (selectedStyle !== "custom" || customStyleDescription.trim() !== "");
-      case "reference":
-        return true; // Optional step
+      case "script":
+        // All pages must be approved to proceed
+        return scriptGenerated && scriptPages.length > 0 && scriptPages.every(p => p.isApproved);
       default:
         return false;
     }
+  };
+
+  // Generate initial script from AI (placeholder for now)
+  const generateScript = async () => {
+    setIsGeneratingScript(true);
+
+    // TODO: Replace with actual AI API call
+    // For now, generate placeholder pages based on pageCount
+    await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate API delay
+
+    const generatedPages: ScriptPage[] = [];
+    for (let i = 0; i <= pageCount; i++) {
+      const isCover = i === 0;
+      generatedPages.push({
+        id: `page-${i}`,
+        pageNumber: i,
+        title: isCover ? bookTitle : `Chapter ${i}`,
+        imageDescription: isCover
+          ? `Cover illustration showing the main characters in an exciting pose with the title "${bookTitle}" prominently displayed.`
+          : `Scene ${i}: [AI will generate detailed image description based on your story]`,
+        storyText: isCover
+          ? ""
+          : `[AI will generate story text for page ${i} based on your description]`,
+        isApproved: false,
+        isEditing: false,
+        editFeedback: "",
+        isRegenerating: false,
+      });
+    }
+
+    setScriptPages(generatedPages);
+    setScriptGenerated(true);
+    setIsGeneratingScript(false);
+  };
+
+  // Toggle page approval
+  const togglePageApproval = (pageId: string) => {
+    setScriptPages(prev => prev.map(p =>
+      p.id === pageId ? { ...p, isApproved: !p.isApproved } : p
+    ));
+  };
+
+  // Approve all pages
+  const approveAllPages = () => {
+    setScriptPages(prev => prev.map(p => ({ ...p, isApproved: true })));
+  };
+
+  // Start editing a page
+  const startEditingPage = (pageId: string) => {
+    setScriptPages(prev => prev.map(p =>
+      p.id === pageId ? { ...p, isEditing: true } : p
+    ));
+  };
+
+  // Cancel editing a page
+  const cancelEditingPage = (pageId: string) => {
+    setScriptPages(prev => prev.map(p =>
+      p.id === pageId ? { ...p, isEditing: false, editFeedback: "" } : p
+    ));
+  };
+
+  // Update edit feedback for a page
+  const updateEditFeedback = (pageId: string, feedback: string) => {
+    setScriptPages(prev => prev.map(p =>
+      p.id === pageId ? { ...p, editFeedback: feedback } : p
+    ));
+  };
+
+  // Regenerate a single page with feedback
+  const regeneratePage = async (pageId: string) => {
+    const page = scriptPages.find(p => p.id === pageId);
+    if (!page || !page.editFeedback.trim()) return;
+
+    setScriptPages(prev => prev.map(p =>
+      p.id === pageId ? { ...p, isRegenerating: true } : p
+    ));
+
+    // TODO: Replace with actual AI API call
+    await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate API delay
+
+    setScriptPages(prev => prev.map(p =>
+      p.id === pageId ? {
+        ...p,
+        imageDescription: `[Updated based on feedback: "${page.editFeedback}"]`,
+        storyText: p.pageNumber === 0 ? "" : `[Updated story text based on feedback]`,
+        isRegenerating: false,
+        isEditing: false,
+        editFeedback: "",
+        isApproved: false, // Reset approval after edit
+      } : p
+    ));
+  };
+
+  // Delete a page
+  const deletePage = (pageId: string) => {
+    setScriptPages(prev => {
+      const filtered = prev.filter(p => p.id !== pageId);
+      // Renumber remaining pages
+      return filtered.map((p, index) => ({
+        ...p,
+        pageNumber: index,
+        title: index === 0 ? p.title : `Chapter ${index}`,
+      }));
+    });
+  };
+
+  // Move page up
+  const movePageUp = (pageId: string) => {
+    setScriptPages(prev => {
+      const index = prev.findIndex(p => p.id === pageId);
+      if (index <= 1) return prev; // Can't move cover or first chapter up
+      const newPages = [...prev];
+      [newPages[index - 1], newPages[index]] = [newPages[index], newPages[index - 1]];
+      // Renumber
+      return newPages.map((p, i) => ({
+        ...p,
+        pageNumber: i,
+        title: i === 0 ? p.title : `Chapter ${i}`,
+      }));
+    });
+  };
+
+  // Move page down
+  const movePageDown = (pageId: string) => {
+    setScriptPages(prev => {
+      const index = prev.findIndex(p => p.id === pageId);
+      if (index <= 0 || index >= prev.length - 1) return prev; // Can't move cover or last page down
+      const newPages = [...prev];
+      [newPages[index], newPages[index + 1]] = [newPages[index + 1], newPages[index]];
+      // Renumber
+      return newPages.map((p, i) => ({
+        ...p,
+        pageNumber: i,
+        title: i === 0 ? p.title : `Chapter ${i}`,
+      }));
+    });
   };
 
   // Calculate token cost for the book
@@ -1144,51 +1299,276 @@ Use #01, #02 etc. to reference your uploaded images.`}
             </div>
           )}
 
-          {/* Step 4: AI Interview (Coming Soon) */}
-          {currentStep === "reference" && (
+          {/* Step 4: Review Script */}
+          {currentStep === "script" && (
             <div>
               <div className="text-center mb-10">
                 <h1 className="text-4xl font-black text-white mb-3">
-                  AI Interview
+                  Review Your Script
                 </h1>
                 <p className="text-lg text-text-muted max-w-2xl mx-auto">
-                  Our AI will ask you clarifying questions to make sure your book turns out exactly as you imagined.
+                  Review each page of your story. Approve pages you like, or edit them to make changes.
+                  Images will be generated after you approve all pages.
                 </p>
               </div>
 
-              {/* Coming Soon Banner */}
-              <div className="bg-gradient-to-br from-accent-teal/20 to-accent-gold/20 border-2 border-dashed border-accent-teal/50 rounded-3xl p-8 text-center mb-8">
-                <div className="text-6xl mb-4">🤖</div>
-                <h2 className="text-3xl font-black text-white mb-4">Coming Soon!</h2>
-                <p className="text-lg text-text-muted max-w-2xl mx-auto mb-6">
-                  The AI Interview feature is under development. Soon, our AI will ask smart questions about your story
-                  to ensure every detail is perfect before generation begins.
-                </p>
-                <div className="flex flex-wrap justify-center gap-4 text-sm text-text-muted">
-                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
-                    <span>💬</span> Character relationships
-                  </div>
-                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
-                    <span>🎨</span> Visual preferences
-                  </div>
-                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
-                    <span>📖</span> Story pacing
-                  </div>
-                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
-                    <span>✨</span> Special moments
-                  </div>
+              {/* Generate Script Button (if not generated yet) */}
+              {!scriptGenerated && !isGeneratingScript && (
+                <div className="bg-gradient-to-br from-accent-gold/20 to-accent-teal/20 border border-accent-gold/30 rounded-3xl p-8 text-center mb-8">
+                  <div className="text-6xl mb-4">📜</div>
+                  <h2 className="text-2xl font-black text-white mb-4">Generate Your Script</h2>
+                  <p className="text-text-muted max-w-xl mx-auto mb-6">
+                    Click below to generate a text script for your {pageCount + 1}-page book.
+                    You&apos;ll be able to review and edit each page before any images are created.
+                  </p>
+                  <button
+                    onClick={generateScript}
+                    className="bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full text-lg hover:bg-accent-gold-light transition-colors inline-flex items-center gap-2"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                    </svg>
+                    Generate Script
+                  </button>
+                  <p className="text-sm text-text-muted mt-4">
+                    This generates text only - no tokens will be used yet.
+                  </p>
                 </div>
-              </div>
+              )}
 
-              {/* Skip for now notice */}
-              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 text-center">
-                <p className="text-white mb-4">
-                  For now, click <span className="text-accent-gold font-bold">Continue</span> to proceed to generation.
-                </p>
-                <p className="text-sm text-text-muted">
-                  Your book will be generated based on the description and style you&apos;ve provided.
-                </p>
-              </div>
+              {/* Loading State */}
+              {isGeneratingScript && (
+                <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-8 text-center mb-8">
+                  <div className="w-16 h-16 border-4 border-accent-gold border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+                  <h2 className="text-2xl font-black text-white mb-2">Generating Script...</h2>
+                  <p className="text-text-muted">Our AI is writing your story. This may take a moment.</p>
+                </div>
+              )}
+
+              {/* Script Pages */}
+              {scriptGenerated && scriptPages.length > 0 && (
+                <>
+                  {/* Stats bar */}
+                  <div className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-6">
+                      <div className="text-center">
+                        <p className="text-2xl font-black text-white">{scriptPages.length}</p>
+                        <p className="text-xs text-text-muted">Pages</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-black text-accent-gold">
+                          {scriptPages.filter(p => p.isApproved).length}
+                        </p>
+                        <p className="text-xs text-text-muted">Approved</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-black text-text-muted">
+                          {scriptPages.filter(p => !p.isApproved).length}
+                        </p>
+                        <p className="text-xs text-text-muted">Pending</p>
+                      </div>
+                    </div>
+                    {scriptPages.some(p => !p.isApproved) && (
+                      <button
+                        onClick={approveAllPages}
+                        className="text-accent-gold font-bold text-sm hover:underline"
+                      >
+                        Approve all pages
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Page Cards */}
+                  <div className="space-y-4">
+                    {scriptPages.map((page, index) => (
+                      <div
+                        key={page.id}
+                        className={`bg-brand-purple-light border-2 rounded-2xl overflow-hidden transition-colors ${
+                          page.isApproved
+                            ? "border-accent-gold/50"
+                            : "border-brand-purple-muted"
+                        }`}
+                      >
+                        {/* Page Header */}
+                        <div className="flex items-center justify-between p-4 bg-brand-dark/50">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${
+                              page.isApproved ? "bg-accent-gold text-brand-dark" : "bg-brand-purple-muted text-white"
+                            }`}>
+                              {page.pageNumber === 0 ? "📖" : page.pageNumber}
+                            </div>
+                            <div>
+                              <h3 className="font-bold text-white">
+                                {page.pageNumber === 0 ? "Cover" : page.title}
+                              </h3>
+                              {page.isApproved && (
+                                <span className="text-xs text-accent-gold">✓ Approved</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Action buttons */}
+                          <div className="flex items-center gap-2">
+                            {/* Move buttons (not for cover) */}
+                            {page.pageNumber > 0 && (
+                              <>
+                                <button
+                                  onClick={() => movePageUp(page.id)}
+                                  disabled={page.pageNumber <= 1}
+                                  className="p-2 text-text-muted hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                  title="Move up"
+                                >
+                                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M18 15l-6-6-6 6" />
+                                  </svg>
+                                </button>
+                                <button
+                                  onClick={() => movePageDown(page.id)}
+                                  disabled={index >= scriptPages.length - 1}
+                                  className="p-2 text-text-muted hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                  title="Move down"
+                                >
+                                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M6 9l6 6 6-6" />
+                                  </svg>
+                                </button>
+                              </>
+                            )}
+
+                            {/* Edit button */}
+                            <button
+                              onClick={() => startEditingPage(page.id)}
+                              disabled={page.isEditing || page.isRegenerating}
+                              className="p-2 text-text-muted hover:text-accent-teal disabled:opacity-30 transition-colors"
+                              title="Edit"
+                            >
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                              </svg>
+                            </button>
+
+                            {/* Delete button (not for cover, min 2 pages) */}
+                            {page.pageNumber > 0 && scriptPages.length > 2 && (
+                              <button
+                                onClick={() => deletePage(page.id)}
+                                className="p-2 text-text-muted hover:text-red-400 transition-colors"
+                                title="Delete"
+                              >
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                </svg>
+                              </button>
+                            )}
+
+                            {/* Approve/Unapprove button */}
+                            <button
+                              onClick={() => togglePageApproval(page.id)}
+                              disabled={page.isRegenerating}
+                              className={`p-2 rounded-lg transition-colors ${
+                                page.isApproved
+                                  ? "bg-accent-gold text-brand-dark"
+                                  : "bg-brand-dark text-text-muted hover:text-accent-gold"
+                              }`}
+                              title={page.isApproved ? "Unapprove" : "Approve"}
+                            >
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Page Content */}
+                        <div className="p-4 space-y-3">
+                          {/* Image Description */}
+                          <div>
+                            <label className="text-xs text-text-muted uppercase tracking-wide">Image Description</label>
+                            <p className="text-white mt-1 text-sm">{page.imageDescription}</p>
+                          </div>
+
+                          {/* Story Text (not for cover) */}
+                          {page.pageNumber > 0 && page.storyText && (
+                            <div>
+                              <label className="text-xs text-text-muted uppercase tracking-wide">Story Text</label>
+                              <p className="text-white mt-1 text-sm italic">&quot;{page.storyText}&quot;</p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Edit Panel */}
+                        {page.isEditing && (
+                          <div className="p-4 bg-brand-dark/30 border-t border-brand-purple-muted">
+                            <label className="text-sm text-white font-bold mb-2 block">
+                              What changes would you like?
+                            </label>
+                            <textarea
+                              value={page.editFeedback}
+                              onChange={(e) => updateEditFeedback(page.id, e.target.value)}
+                              placeholder="Describe the changes you want... e.g., 'Make the scene more dramatic' or 'Change the setting to a forest'"
+                              rows={3}
+                              className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none mb-3"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => regeneratePage(page.id)}
+                                disabled={!page.editFeedback.trim() || page.isRegenerating}
+                                className="bg-accent-teal text-white font-bold px-4 py-2 rounded-lg hover:bg-accent-teal/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                              >
+                                {page.isRegenerating ? (
+                                  <>
+                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                    Updating...
+                                  </>
+                                ) : (
+                                  <>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                      <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16" />
+                                    </svg>
+                                    Update Page
+                                  </>
+                                )}
+                              </button>
+                              <button
+                                onClick={() => cancelEditingPage(page.id)}
+                                disabled={page.isRegenerating}
+                                className="text-text-muted font-bold px-4 py-2 rounded-lg hover:text-white transition-colors"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Regenerating overlay */}
+                        {page.isRegenerating && !page.isEditing && (
+                          <div className="p-4 bg-accent-teal/10 border-t border-accent-teal/30 flex items-center gap-3">
+                            <div className="w-5 h-5 border-2 border-accent-teal border-t-transparent rounded-full animate-spin" />
+                            <span className="text-accent-teal text-sm">Updating this page...</span>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Summary */}
+                  <div className="mt-6 bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-4">
+                    {scriptPages.every(p => p.isApproved) ? (
+                      <div className="text-center">
+                        <div className="text-4xl mb-2">✅</div>
+                        <p className="text-white font-bold">All pages approved!</p>
+                        <p className="text-sm text-text-muted">Click Continue to proceed to image generation.</p>
+                      </div>
+                    ) : (
+                      <div className="text-center">
+                        <p className="text-text-muted">
+                          Approve all {scriptPages.filter(p => !p.isApproved).length} remaining page(s) to continue.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -1389,7 +1769,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
               Back
             </button>
 
-            {(currentStep === "crew" || currentStep === "describe" || currentStep === "style" || currentStep === "reference") && (
+            {(currentStep === "crew" || currentStep === "describe" || currentStep === "style" || currentStep === "script") && (
               <button
                 onClick={nextStep}
                 disabled={!canProceed()}
@@ -1399,7 +1779,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
                     : "bg-brand-purple-muted text-text-muted cursor-not-allowed"
                 }`}
               >
-                {currentStep === "reference" ? "Skip for Now" : "Continue"}
+                Continue
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M5 12h14M12 5l7 7-7 7" />
                 </svg>
