@@ -23,7 +23,7 @@ interface PreviewPage {
   title: string;
 }
 
-type Step = "characters" | "story" | "preview" | "generate";
+type Step = "choose" | "characters" | "story" | "preview" | "generate";
 
 // Category icons/emojis
 const categoryIcons: Record<string, string> = {
@@ -311,8 +311,19 @@ function CreatePageInner() {
   const router = useRouter();
   const resumeBookId = searchParams.get("book");
   const crewFromUrl = searchParams.get("crew"); // Crew IDs passed from custom page
+  const storyFromUrl = searchParams.get("story"); // Story slug passed from stories page
 
-  const [currentStep, setCurrentStep] = useState<Step>(crewFromUrl ? "story" : "characters");
+  // Determine initial step:
+  // - If story is pre-selected from URL, start at characters
+  // - If crew is passed from custom page, start at story
+  // - Otherwise, start at choose
+  const getInitialStep = (): Step => {
+    if (storyFromUrl) return "characters"; // Story pre-selected, choose crew
+    if (crewFromUrl) return "story"; // Crew selected, choose story
+    return "choose"; // Start at choose workflow
+  };
+
+  const [currentStep, setCurrentStep] = useState<Step>(getInitialStep());
   const [resumingBook, setResumingBook] = useState(false);
 
   // Existing characters from database
@@ -452,6 +463,9 @@ function CreatePageInner() {
   useEffect(() => {
     async function fetchStories() {
       setLoadingStories(true);
+      let fetchedStories: Story[] = [];
+      let fetchedBlueprints: Array<{ bookId: string; title: string; coverImage: string | null; format: string; pageCount: number }> = [];
+
       try {
         const [storiesRes, blueprintsRes] = await Promise.all([
           fetch("/api/stories"),
@@ -460,20 +474,37 @@ function CreatePageInner() {
 
         if (storiesRes.ok) {
           const data = await storiesRes.json();
-          setStories(data.stories || []);
+          fetchedStories = data.stories || [];
+          setStories(fetchedStories);
         }
 
         if (blueprintsRes.ok) {
           const data = await blueprintsRes.json();
-          setBlueprints(data.books || []);
+          fetchedBlueprints = data.books || [];
+          setBlueprints(fetchedBlueprints);
         }
       } catch (error) {
         console.error("Failed to fetch stories:", error);
       }
       setLoadingStories(false);
+
+      // Pre-select story from URL if provided
+      if (storyFromUrl) {
+        // Check if it matches a story slug or ID
+        const matchingStory = fetchedStories.find(s => s.slug === storyFromUrl || s.id === storyFromUrl);
+        if (matchingStory) {
+          setSelectedStory(matchingStory.id);
+        } else {
+          // Also check blueprints by bookId
+          const matchingBlueprint = fetchedBlueprints.find(b => b.bookId === storyFromUrl);
+          if (matchingBlueprint) {
+            setSelectedStory(matchingBlueprint.bookId);
+          }
+        }
+      }
     }
     fetchStories();
-  }, []);
+  }, [storyFromUrl]);
 
   // Handle sticky filter for story selection
   useEffect(() => {
@@ -618,12 +649,23 @@ function CreatePageInner() {
     resumeBook();
   }, [resumeBookId, user]);
 
-  const steps: { key: Step; label: string; number: number }[] = [
-    { key: "characters", label: "Add characters", number: 1 },
-    { key: "story", label: "Choose adventure", number: 2 },
-    { key: "preview", label: "Preview cover", number: 3 },
-    { key: "generate", label: "Generate book", number: 4 },
-  ];
+  // If story is pre-selected or coming from custom page, skip the choose step
+  const skipChooseStep = !!storyFromUrl || !!crewFromUrl;
+
+  const steps: { key: Step; label: string; number: number }[] = skipChooseStep
+    ? [
+        { key: "characters", label: "Choose crew", number: 1 },
+        { key: "story", label: "Choose adventure", number: 2 },
+        { key: "preview", label: "Preview cover", number: 3 },
+        { key: "generate", label: "Generate book", number: 4 },
+      ]
+    : [
+        { key: "choose", label: "Create book", number: 1 },
+        { key: "characters", label: "Choose crew", number: 2 },
+        { key: "story", label: "Choose adventure", number: 3 },
+        { key: "preview", label: "Preview cover", number: 4 },
+        { key: "generate", label: "Generate book", number: 5 },
+      ];
 
   const currentStepIndex = steps.findIndex((s) => s.key === currentStep);
 
@@ -1440,6 +1482,146 @@ function CreatePageInner() {
 
       <main className="flex-1 py-12 px-6">
         <div className="max-w-4xl mx-auto">
+          {/* Step 0: Choose Workflow */}
+          {currentStep === "choose" && (
+            <div>
+              <div className="text-center mb-12">
+                <h1 className="text-4xl font-black text-white mb-4">
+                  Create a Book
+                </h1>
+                <p className="text-lg text-text-muted max-w-2xl mx-auto">
+                  Choose how you&apos;d like to create your personalized storybook
+                </p>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+                {/* Create Your Own Story */}
+                <button
+                  onClick={() => router.push("/create/custom")}
+                  className="group bg-gradient-to-br from-accent-gold/20 to-amber-600/10 border-2 border-accent-gold/50 hover:border-accent-gold rounded-3xl p-8 text-left transition-all hover:scale-[1.02]"
+                >
+                  <div className="text-5xl mb-4">✨</div>
+                  <h2 className="text-2xl font-black text-white mb-3 group-hover:text-accent-gold transition-colors">
+                    Create Your Own Story
+                  </h2>
+                  <p className="text-text-muted mb-4">
+                    Write your own unique story with AI assistance. Describe your adventure and we&apos;ll bring it to life.
+                  </p>
+                  <ul className="space-y-2 text-sm text-text-muted">
+                    <li className="flex items-center gap-2">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      Write your own story description
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      AI generates the script
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      Upload reference images
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      Complete creative control
+                    </li>
+                  </ul>
+                  <div className="mt-6 flex items-center gap-2 text-accent-gold font-bold">
+                    Start creating
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </div>
+                </button>
+
+                {/* Choose Existing Adventure */}
+                <button
+                  onClick={() => setCurrentStep("characters")}
+                  className="group bg-gradient-to-br from-accent-teal/20 to-cyan-600/10 border-2 border-accent-teal/50 hover:border-accent-teal rounded-3xl p-8 text-left transition-all hover:scale-[1.02]"
+                >
+                  <div className="text-5xl mb-4">📚</div>
+                  <h2 className="text-2xl font-black text-white mb-3 group-hover:text-accent-teal transition-colors">
+                    Choose an Adventure
+                  </h2>
+                  <p className="text-text-muted mb-4">
+                    Pick from our collection of professionally written stories and customize with your characters.
+                  </p>
+                  <ul className="space-y-2 text-sm text-text-muted">
+                    <li className="flex items-center gap-2">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" strokeWidth="2">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      Pre-written story templates
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" strokeWidth="2">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      Multiple genres available
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" strokeWidth="2">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      Quick and easy setup
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" strokeWidth="2">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      Your characters, our story
+                    </li>
+                  </ul>
+                  <div className="mt-6 flex items-center gap-2 text-accent-teal font-bold">
+                    Browse adventures
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </div>
+                </button>
+              </div>
+
+              {/* Story Preview Cards */}
+              <div className="mt-12">
+                <h3 className="text-lg font-bold text-white text-center mb-6">
+                  Popular Adventures
+                </h3>
+                <div className="flex justify-center gap-4 flex-wrap">
+                  {stories.slice(0, 4).map((story) => (
+                    <button
+                      key={story.id}
+                      onClick={() => {
+                        setSelectedStory(story.id);
+                        setCurrentStep("characters");
+                      }}
+                      className="w-24 h-32 rounded-xl overflow-hidden relative group hover:scale-105 transition-transform"
+                    >
+                      <div className={`absolute inset-0 bg-gradient-to-br ${categoryColors[story.category] || "from-purple-600 to-indigo-800"}`} />
+                      {(story.cover_image_url || storyImages[story.slug]) && (
+                        <img
+                          src={story.cover_image_url || storyImages[story.slug]}
+                          alt={story.title}
+                          className="absolute inset-0 w-full h-full object-cover"
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+                      <div className="absolute bottom-2 left-2 right-2">
+                        <p className="text-white text-xs font-bold leading-tight">{story.title}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Step 1: Add Characters */}
           {currentStep === "characters" && (
             <div>
