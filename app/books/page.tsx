@@ -413,11 +413,24 @@ function BooksPageContent() {
     return books.filter((book) => {
       // Only trigger for books actively generating full book
       if (book.status !== "generating_full" && book.status !== "incomplete") return false;
-      // Must have pending pages
-      const hasPending = book.page_statuses?.some(
-        (p) => p.status === "pending" || p.status === "retrying"
-      );
-      return hasPending;
+
+      // Check for pages that need work: pending, retrying, OR stuck generating
+      const needsWork = book.page_statuses?.some((p) => {
+        // Pending or retrying pages need triggering
+        if (p.status === "pending" || p.status === "retrying") return true;
+
+        // Stuck "generating" pages (claim expired) also need triggering
+        // The trigger-generation endpoint will reset them to pending
+        if (p.status === "generating") {
+          if (!p.claimedAt) return true; // No claim = stuck
+          const claimAge = Date.now() - new Date(p.claimedAt).getTime();
+          return claimAge > GENERATION_CONFIG.CLAIM_TIMEOUT_MS;
+        }
+
+        return false;
+      });
+
+      return needsWork;
     });
   }, [books]);
 

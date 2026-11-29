@@ -263,51 +263,72 @@ export async function POST(request: NextRequest) {
     // Build the full prompt with comprehensive character consistency
     const isCover = pageStatus.pageNumber === 0;
 
-    // Build character section with emphatic height instructions
+    // Build character JSON profiles for each crew member
+    const characterProfiles = orderedCharacters.map((c) => {
+      const height = c.height_cm || getDefaultHeightFromAge(c.age);
+      return {
+        name: c.name,
+        age: c.age ?? null,
+        height_cm: height,
+        height_description: getHeightDescription(c.age, height),
+        identity: {
+          hair_color: c.identity_profile?.hair?.color || null,
+          hair_style: c.identity_profile?.hair?.style || null,
+          eye_color: c.identity_profile?.eyes?.color || null,
+          skin_tone: c.identity_profile?.skinTone || null,
+        },
+      };
+    });
+
+    // Build character section with full JSON profiles
     let characterSection = "";
     if (orderedCharacters.length > 0) {
       characterSection = `
 
-## ⚠️ CHARACTER IDENTITY & HEIGHT — CRITICAL INSTRUCTIONS ⚠️
+## CHARACTER PROFILES (JSON)
 
-You MUST draw each character with their EXACT appearance and CORRECT height/body proportions.
+Each character has a complete profile that MUST be followed exactly:
 
-**THE #1 MISTAKE TO AVOID:** Drawing children as adult-sized or adults as child-sized.
+\`\`\`json
+${JSON.stringify(characterProfiles, null, 2)}
+\`\`\`
 
-Each character's HEIGHT is determined by their AGE:
-- Young children (under 6) → SHORT, small body, childlike proportions
-- Children (6-11) → Shorter than teens/adults, child proportions
-- Teenagers (12-17) → Taller than children, lanky proportions
-- Adults (18+) → TALL, full adult body proportions
+## CHARACTER RENDERING RULES
 
-**CHARACTERS IN THIS SCENE:**
+For EACH character, use their profile data:
+- **Name**: Use as reference when describing the character
+- **Age**: Determines body proportions and size
+- **Height (height_cm, height_description)**: The EXACT height to draw them
+- **Identity (hair_color, hair_style, eye_color, skin_tone)**: Physical appearance - NEVER change these
 
-${characterDescriptions.join("\n")}
+## HEIGHT RULES
 
-## HEIGHT RELATIONSHIPS
-
-When multiple characters appear together:
-${orderedCharacters.map((c, i) => {
-  const age = c.age;
-  const height = c.height_cm || getDefaultHeightFromAge(age);
-  return `- "${c.name}": ${getHeightDescription(age, height)}`;
+${orderedCharacters.map((c) => {
+  const height = c.height_cm || getDefaultHeightFromAge(c.age);
+  const heightDesc = getHeightDescription(c.age, height);
+  return `- "${c.name}": ${heightDesc} (${height}cm)`;
 }).join("\n")}
 
-Children MUST be visibly SHORTER than adults in the same scene.
-Adults MUST be visibly TALLER than children in the same scene.
+When multiple characters appear together, their RELATIVE heights must be correct.
+A ${orderedCharacters.find(c => (c.age ?? 100) >= 18) ? '170cm adult' : ''} should be visibly taller than a ${orderedCharacters.find(c => (c.age ?? 100) < 12) ? '110cm child' : ''}.
 
 ## IDENTITY CONSISTENCY
 
-Each character must be RECOGNIZABLE across all pages:
+Each character MUST look the same on EVERY page:
 ${orderedCharacters.map((c) => {
   const profile = c.identity_profile;
   if (profile) {
-    return `- "${c.name}": ${profile.hair?.color || ""} ${profile.hair?.style || ""} hair, ${profile.eyes?.color || ""} eyes, ${profile.skinTone || ""} skin`;
+    const parts = [];
+    if (profile.hair?.color) parts.push(`${profile.hair.color} hair`);
+    if (profile.hair?.style) parts.push(`${profile.hair.style} style`);
+    if (profile.eyes?.color) parts.push(`${profile.eyes.color} eyes`);
+    if (profile.skinTone) parts.push(`${profile.skinTone} skin`);
+    return `- "${c.name}": ${parts.join(", ") || "use consistent features"}`;
   }
   return `- "${c.name}": maintain consistent features`;
 }).join("\n")}
 
-Do NOT change hair color, eye color, or skin tone between pages.
+NEVER change a character's hair color, eye color, or skin tone between pages.
 `;
     }
 
@@ -402,16 +423,10 @@ A single illustration matching the scene description with all characters at thei
 
     console.log(`[custom-story/generate-page] Generating image for page ${pageStatus.pageNumber}...`);
     console.log(`[custom-story/generate-page] Characters in scene: ${orderedCharacters.length}`);
-    for (const char of orderedCharacters) {
-      const heightDesc = getHeightDescription(char.age, char.height_cm);
-      const ageCategory = getAgeCategory(char.age);
-      console.log(`  - ${char.name}: age=${char.age}, height=${char.height_cm || "auto"}, category=${ageCategory}, desc=${heightDesc}`);
-      if (char.identity_profile) {
-        console.log(`    Identity: hair=${char.identity_profile.hair?.color}/${char.identity_profile.hair?.style}, eyes=${char.identity_profile.eyes?.color}, skin=${char.identity_profile.skinTone}`);
-      }
-    }
+    console.log(`[custom-story/generate-page] Character profiles (JSON):`);
+    console.log(JSON.stringify(characterProfiles, null, 2));
     console.log(`[custom-story/generate-page] Prompt length: ${prompt.length} chars`);
-    console.log(`[custom-story/generate-page] Prompt preview:\n${prompt.substring(0, 500)}...`);
+    console.log(`[custom-story/generate-page] Prompt preview:\n${prompt.substring(0, 800)}...`);
 
     const openai = getOpenAI();
 
