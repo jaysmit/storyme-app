@@ -421,12 +421,61 @@ ${orderedCharacters.map((c) => {
 
 A single illustration matching the scene description with all characters at their correct heights.`;
 
-    console.log(`[custom-story/generate-page] Generating image for page ${pageStatus.pageNumber}...`);
-    console.log(`[custom-story/generate-page] Characters in scene: ${orderedCharacters.length}`);
-    console.log(`[custom-story/generate-page] Character profiles (JSON):`);
+    // === COMPREHENSIVE GENERATION LOGGING ===
+    console.log(`\n${"=".repeat(60)}`);
+    console.log(`[custom-story/generate-page] GENERATING PAGE ${pageStatus.pageNumber}`);
+    console.log(`${"=".repeat(60)}`);
+
+    console.log(`\n[BOOK INFO]`);
+    console.log(`  Book ID: ${bookId}`);
+    console.log(`  Book Title: ${metadata.bookTitle}`);
+    console.log(`  Art Style: ${metadata.artStyle}`);
+    console.log(`  Is Cover: ${isCover}`);
+
+    console.log(`\n[SCRIPT PAGE]`);
+    console.log(`  Page Number: ${scriptPage.pageNumber}`);
+    console.log(`  Title: ${scriptPage.title}`);
+    console.log(`  Story Text: ${scriptPage.storyText?.substring(0, 100)}...`);
+    console.log(`  Image Description: ${scriptPage.imageDescription?.substring(0, 200)}...`);
+
+    console.log(`\n[CHARACTERS - ${orderedCharacters.length} total]`);
+    orderedCharacters.forEach((char, i) => {
+      console.log(`  Character ${i + 1}: ${char.name}`);
+      console.log(`    - ID: ${char.id}`);
+      console.log(`    - Age: ${char.age ?? "not set"}`);
+      console.log(`    - Height: ${char.height_cm ?? "auto"}cm`);
+      console.log(`    - Type: ${char.character_type || "person"}`);
+      if (char.identity_profile) {
+        const p = char.identity_profile;
+        console.log(`    - Hair: ${p.hair?.color || "?"} ${p.hair?.style || ""}`);
+        console.log(`    - Eyes: ${p.eyes?.color || "?"}`);
+        console.log(`    - Skin: ${p.skinTone || "?"}`);
+      } else {
+        console.log(`    - Identity Profile: NOT SET`);
+      }
+      console.log(`    - Generated Image: ${char.generated_image_url ? "YES" : "NO"}`);
+    });
+
+    console.log(`\n[CHARACTER PROFILES JSON]`);
     console.log(JSON.stringify(characterProfiles, null, 2));
-    console.log(`[custom-story/generate-page] Prompt length: ${prompt.length} chars`);
-    console.log(`[custom-story/generate-page] Prompt preview:\n${prompt.substring(0, 800)}...`);
+
+    console.log(`\n[REFERENCE IMAGES - ${metadata.referenceImages?.length || 0} total]`);
+    if (metadata.referenceImages && metadata.referenceImages.length > 0) {
+      metadata.referenceImages.forEach((ref) => {
+        console.log(`  ${ref.id}: ${ref.name} (${ref.url?.substring(0, 50)}...)`);
+      });
+    } else {
+      console.log(`  None provided`);
+    }
+
+    console.log(`\n[PROMPT]`);
+    console.log(`  Length: ${prompt.length} characters`);
+    console.log(`  Style Prompt: ${stylePrompt.substring(0, 100)}...`);
+    console.log(`\n  FULL PROMPT (first 2000 chars):`);
+    console.log(`  ${"-".repeat(50)}`);
+    console.log(prompt.substring(0, 2000));
+    console.log(`  ${"-".repeat(50)}`);
+    console.log(`${"=".repeat(60)}\n`);
 
     const openai = getOpenAI();
 

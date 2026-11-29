@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import BookViewer from "@/components/BookViewer";
+import CaricatureResultModal from "@/components/ui/CaricatureResultModal";
 import { createClient } from "@/lib/supabase/client";
-import type { Character } from "@/lib/types";
+import type { Character, IdentityProfile } from "@/lib/types";
 import type { User } from "@supabase/supabase-js";
 
 // Reference image with ID for insertion into description
@@ -131,6 +132,12 @@ function CustomStoryPageInner() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  // Character card UI state (matches create page)
+  const [flippedCards, setFlippedCards] = useState<Set<string>>(new Set());
+  const [generatingCharacterId, setGeneratingCharacterId] = useState<string | null>(null);
+  const [caricatureResultChar, setCaricatureResultChar] = useState<Character | null>(null);
+  const [showCaricatureResult, setShowCaricatureResult] = useState(false);
+
   // Auth check and character fetch
   useEffect(() => {
     async function init() {
@@ -213,6 +220,72 @@ function CustomStoryPageInner() {
       return next;
     });
   };
+
+  // Toggle card flip (show original vs caricature)
+  const toggleFlip = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setFlippedCards((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  // Open caricature result modal to edit/regenerate
+  const openCaricatureResult = (char: Character, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setCaricatureResultChar(char);
+    setShowCaricatureResult(true);
+  };
+
+  // Handle caricature regeneration from modal
+  const handleCaricatureRegenerate = useCallback(async (
+    editedProfile: IdentityProfile
+  ) => {
+    if (!caricatureResultChar) return;
+    const charId = caricatureResultChar.id;
+
+    setGeneratingCharacterId(charId);
+    setShowCaricatureResult(false);
+
+    try {
+      // Update identity profile
+      await fetch(`/api/characters/${charId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identity_profile: editedProfile }),
+      });
+
+      // Regenerate caricature
+      const res = await fetch(`/api/characters/${charId}/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      if (!res.ok) throw new Error("Failed to regenerate");
+
+      // Refresh characters
+      const charRes = await fetch("/api/characters");
+      if (charRes.ok) {
+        const data = await charRes.json();
+        setCharacters(data.characters || []);
+      }
+    } catch (err) {
+      console.error("Failed to regenerate:", err);
+    } finally {
+      setGeneratingCharacterId(null);
+    }
+  }, [caricatureResultChar]);
+
+  // Handle caricature confirm (no changes)
+  const handleCaricatureConfirm = useCallback(() => {
+    setShowCaricatureResult(false);
+    setCaricatureResultChar(null);
+  }, []);
 
   const canProceed = () => {
     switch (currentStep) {
@@ -948,54 +1021,106 @@ function CustomStoryPageInner() {
                   </Link>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                   {characters.map((char) => {
                     const isSelected = selectedCharacterIds.has(char.id);
-                    const orderIndex = orderedCharacterIds.indexOf(char.id);
+                    const isGenerating = generatingCharacterId === char.id || char.generation_status === "generating";
+                    const hasGeneratedImage = !!char.generated_image_url;
+                    const isFlipped = flippedCards.has(char.id);
+
                     return (
-                      <button
+                      <div
                         key={char.id}
-                        onClick={() => toggleCharacterSelection(char.id)}
-                        className={`relative p-4 rounded-2xl border-2 transition-all ${
+                        className={`relative bg-brand-purple-light border-2 rounded-2xl overflow-hidden transition-all ${
                           isSelected
-                            ? "border-accent-gold bg-accent-gold/10"
-                            : "border-brand-purple-muted bg-brand-purple-light hover:border-accent-gold/50"
+                            ? "border-accent-gold ring-2 ring-accent-gold"
+                            : "border-brand-purple-muted hover:border-accent-gold/50"
                         }`}
                       >
-                        {/* Selection badge */}
+                        {/* Clickable image area for selection */}
+                        <button
+                          onClick={() => toggleCharacterSelection(char.id)}
+                          className="w-full bg-brand-dark aspect-square relative"
+                        >
+                          {isGenerating ? (
+                            <div className="w-full h-full flex flex-col items-center justify-center">
+                              <div className="w-10 h-10 border-3 border-accent-gold border-t-transparent rounded-full animate-spin mb-2" />
+                              <p className="text-white font-bold text-sm">Creating...</p>
+                            </div>
+                          ) : hasGeneratedImage ? (
+                            <>
+                              <img
+                                src={isFlipped ? char.original_photo_url : char.generated_image_url!}
+                                alt={`${char.name} - ${isFlipped ? "Original" : "Illustrated"}`}
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute bottom-2 left-2 px-2 py-1 bg-black/60 rounded text-[10px] text-white font-medium">
+                                {isFlipped ? "Original" : "Illustrated"}
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <img
+                                src={char.original_photo_url}
+                                alt={char.name}
+                                className="w-full h-full object-cover opacity-60"
+                              />
+                              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40">
+                                <p className="text-white font-bold text-sm">Illustration pending</p>
+                              </div>
+                            </>
+                          )}
+                        </button>
+
+                        {/* Flip button (only when has generated image) */}
+                        {hasGeneratedImage && !isGenerating && (
+                          <button
+                            onClick={(e) => toggleFlip(char.id, e)}
+                            className="absolute top-2 left-2 w-7 h-7 rounded-full bg-black/60 text-white hover:bg-black/80 flex items-center justify-center transition-colors z-10"
+                            title={isFlipped ? "Show illustration" : "Show original"}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M17 1l4 4-4 4" />
+                              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                              <path d="M7 23l-4-4 4-4" />
+                              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                            </svg>
+                          </button>
+                        )}
+
+                        {/* Edit/Regenerate button (only when has generated image) */}
+                        {hasGeneratedImage && !isGenerating && (
+                          <button
+                            onClick={(e) => openCaricatureResult(char, e)}
+                            className="absolute top-2 right-10 w-7 h-7 rounded-full bg-black/60 text-accent-gold hover:bg-accent-gold hover:text-brand-dark flex items-center justify-center transition-colors z-10"
+                            title="Edit features"
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                          </button>
+                        )}
+
+                        {/* Selected checkmark */}
                         {isSelected && (
-                          <div className="absolute -top-2 -right-2 w-6 h-6 bg-accent-gold rounded-full flex items-center justify-center text-brand-dark font-bold text-sm">
-                            {orderIndex + 1}
+                          <div className="absolute top-2 right-2 w-7 h-7 rounded-full bg-accent-gold flex items-center justify-center pointer-events-none z-10">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14163A" strokeWidth="3">
+                              <path d="M20 6L9 17l-5-5" />
+                            </svg>
                           </div>
                         )}
 
-                        {/* Character image */}
-                        <div className="aspect-square rounded-xl overflow-hidden mb-3 bg-brand-dark">
-                          {char.generated_image_url ? (
-                            <img
-                              src={char.generated_image_url}
-                              alt={char.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : char.original_photo_url ? (
-                            <img
-                              src={char.original_photo_url}
-                              alt={char.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-4xl text-text-muted">
-                              {char.name.charAt(0).toUpperCase()}
-                            </div>
-                          )}
+                        {/* Name and info */}
+                        <div className="p-3">
+                          <h4 className="font-bold text-white text-sm truncate">{char.name}</h4>
+                          <p className="text-xs text-text-muted">
+                            {char.character_type === "pet" ? "Pet" : "Person"}
+                            {char.age ? ` • ${char.age}yo` : ""}
+                            {char.height_cm ? ` • ${char.height_cm}cm` : ""}
+                          </p>
                         </div>
-
-                        {/* Character info */}
-                        <h4 className="font-bold text-white text-sm truncate">{char.name}</h4>
-                        <p className="text-xs text-text-muted">
-                          {char.character_type === "pet" ? "Pet" : char.age ? `${char.age} years old` : ""}
-                        </p>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -2461,6 +2586,20 @@ Use #01, #02 etc. to reference your uploaded images.`}
           </div>
         </div>
       </main>
+
+      {/* Caricature Result Modal */}
+      <CaricatureResultModal
+        isOpen={showCaricatureResult}
+        character={caricatureResultChar}
+        onConfirm={handleCaricatureConfirm}
+        onRegenerate={handleCaricatureRegenerate}
+        onClose={() => {
+          setShowCaricatureResult(false);
+          setCaricatureResultChar(null);
+        }}
+        tokenBalance={99}
+        isRegenerating={!!generatingCharacterId}
+      />
 
       <Footer />
     </div>

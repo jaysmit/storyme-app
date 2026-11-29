@@ -1500,7 +1500,6 @@ function CreatePageInner() {
                   onClick={() => router.push("/create/custom")}
                   className="group bg-gradient-to-br from-accent-gold/20 to-amber-600/10 border-2 border-accent-gold/50 hover:border-accent-gold rounded-3xl p-8 text-left transition-all hover:scale-[1.02]"
                 >
-                  <div className="text-5xl mb-4">✨</div>
                   <h2 className="text-2xl font-black text-white mb-3 group-hover:text-accent-gold transition-colors">
                     Create Your Own Story
                   </h2>
@@ -1546,7 +1545,6 @@ function CreatePageInner() {
                   onClick={() => setCurrentStep("characters")}
                   className="group bg-gradient-to-br from-accent-teal/20 to-cyan-600/10 border-2 border-accent-teal/50 hover:border-accent-teal rounded-3xl p-8 text-left transition-all hover:scale-[1.02]"
                 >
-                  <div className="text-5xl mb-4">📚</div>
                   <h2 className="text-2xl font-black text-white mb-3 group-hover:text-accent-teal transition-colors">
                     Choose an Adventure
                   </h2>
@@ -1927,7 +1925,7 @@ function CreatePageInner() {
                 <div className="flex flex-col md:flex-row items-center gap-6">
                   <div className="flex-1 text-center md:text-left">
                     <h2 className="text-2xl font-black text-white mb-2">
-                      ✨ Create your own story
+                      Create your own story
                     </h2>
                     <p className="text-text-muted">
                       Design a completely custom adventure with your own plot, scenes, and characters.

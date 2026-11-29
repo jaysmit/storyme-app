@@ -456,21 +456,27 @@ function BooksPageContent() {
         debugLog(`POST ${endpoint} (custom: ${isCustomStoryBook(book)})`);
 
         if (isCustomStoryBook(book)) {
-          await fetch(endpoint, {
+          const res = await fetch(endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            credentials: "include",
             body: JSON.stringify({
               bookId: book.id,
             }),
           });
+          const data = await res.json();
+          debugLog(`Trigger response for ${book.id}`, data);
         } else {
-          await fetch(endpoint, {
+          const res = await fetch(endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            credentials: "include",
             body: JSON.stringify({
               concurrency: GENERATION_CONFIG.DEFAULT_CONCURRENCY,
             }),
           });
+          const data = await res.json();
+          debugLog(`Trigger response for ${book.id}`, data);
         }
       } catch (error) {
         debugLog(`Failed to trigger generation for ${book.id}`, error);

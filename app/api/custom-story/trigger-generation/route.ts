@@ -23,9 +23,13 @@ function isPageStuck(page: PageStatus): boolean {
 
 // POST /api/custom-story/trigger-generation - Trigger pending pages for a custom book
 export async function POST(request: NextRequest) {
+  console.log(`[custom-story/trigger] POST request received`);
+
   try {
     const body = await request.json();
     const { bookId, internalSecret } = body;
+
+    console.log(`[custom-story/trigger] bookId=${bookId?.substring(0, 8)}..., hasInternalSecret=${!!internalSecret}`);
 
     if (!bookId) {
       return NextResponse.json({ error: "Missing bookId" }, { status: 400 });
@@ -34,13 +38,17 @@ export async function POST(request: NextRequest) {
     // Allow internal calls or authenticated users
     let supabase;
     if (internalSecret === process.env.CRON_SECRET) {
+      console.log(`[custom-story/trigger] Using service client (internal call)`);
       supabase = createServiceClient();
     } else {
+      console.log(`[custom-story/trigger] Using user client (checking auth)`);
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
+        console.log(`[custom-story/trigger] Auth failed - no user`);
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
+      console.log(`[custom-story/trigger] Authenticated as user ${user.id.substring(0, 8)}...`);
     }
 
     // Get the book
@@ -70,10 +78,19 @@ export async function POST(request: NextRequest) {
 
     let pageStatuses = (book.page_statuses || []) as PageStatus[];
 
+    console.log(`[custom-story/trigger] Page statuses:`, pageStatuses.map(p => ({
+      pageId: p.pageId,
+      status: p.status,
+      claimedAt: p.claimedAt,
+      isStuck: isPageStuck(p)
+    })));
+
     // Check for stuck pages (generating but claim expired) and reset them to pending
     const stuckPages = pageStatuses.filter(isPageStuck);
+    console.log(`[custom-story/trigger] Found ${stuckPages.length} stuck pages out of ${pageStatuses.length} total`);
+
     if (stuckPages.length > 0) {
-      console.log(`[custom-story/trigger] Found ${stuckPages.length} stuck pages, resetting to pending`);
+      console.log(`[custom-story/trigger] Resetting stuck pages to pending:`, stuckPages.map(p => p.pageId));
 
       // Reset stuck pages to pending
       pageStatuses = pageStatuses.map((p) => {
