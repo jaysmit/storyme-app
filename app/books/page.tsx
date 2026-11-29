@@ -38,6 +38,10 @@ interface Book {
     bookId?: string;
     artStyle?: string;
     characterCount?: number;
+    // Custom story fields
+    isCustomStory?: boolean;
+    bookTitle?: string;
+    script?: { pageNumber: number; title: string; storyText: string; imageDescription?: string }[];
   };
   generation_config?: {
     bookId?: string;
@@ -91,6 +95,36 @@ function isCustomStoryBook(book: Book): boolean {
 
 // Determine which category a book belongs to
 function categorizeBook(book: Book): BookCategory {
+  // For custom stories, primarily trust preview_pages over page_statuses
+  // since page_statuses might be out of sync
+  if (isCustomStoryBook(book)) {
+    const script = book.metadata?.script || [];
+    const expectedPageCount = script.length; // Cover (0) + interior pages
+    const actualPageCount = book.preview_pages?.length || 0;
+
+    // If status is completed and we have all pages in preview_pages, it's complete
+    if (book.status === "completed" && actualPageCount >= expectedPageCount) {
+      return "book";
+    }
+
+    // If status is generating, it's generating
+    if (book.status === "generating_full" || book.status === "generating") {
+      return "generating";
+    }
+
+    // If we have preview_pages with images, consider it a book
+    if (actualPageCount >= expectedPageCount && actualPageCount > 0) {
+      return "book";
+    }
+
+    // Otherwise show as incomplete
+    if (book.status === "incomplete" || actualPageCount < expectedPageCount) {
+      return "incomplete";
+    }
+
+    return "generating";
+  }
+
   // Completed books - only fully complete books
   if (book.status === "completed" || book.status === "purchased") {
     // Double-check: verify no failed/missing pages
@@ -552,7 +586,9 @@ function BooksPageContent() {
     setPreviewOverlays(book.text_overlays || []);
 
     // For incomplete books, run reconciliation to identify all missing pages
-    if (category === "incomplete" || book.status === "incomplete" || book.status === "completed") {
+    // Skip for custom stories - they don't have blueprints
+    const isCustom = isCustomStoryBook(book);
+    if (!isCustom && (category === "incomplete" || book.status === "incomplete" || book.status === "completed")) {
       try {
         debugLog(`Reconciling book ${book.id.slice(0, 8)}...`);
         const reconcileRes = await fetch(`/api/books/${book.id}/reconcile`, {
@@ -606,6 +642,23 @@ function BooksPageContent() {
       title: p.title || `Page ${p.page_number}`,
       story_text: undefined as string | undefined,
     }));
+
+    // For custom stories, get story text from metadata.script
+    if (isCustom) {
+      const customMetadata = book.metadata as { script?: { pageNumber: number; title: string; storyText: string }[] };
+      if (customMetadata?.script) {
+        for (const page of pages) {
+          const scriptPage = customMetadata.script.find((sp) => sp.pageNumber === page.page_number);
+          if (scriptPage) {
+            page.title = scriptPage.title;
+            page.story_text = scriptPage.storyText;
+          }
+        }
+      }
+      setPreviewPages(pages);
+      setPreviewLoading(false);
+      return;
+    }
 
     // If book has personalized pages, merge the story text
     if (book.personalized_pages && book.personalized_pages.length > 0) {
