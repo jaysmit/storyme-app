@@ -1,0 +1,608 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getOpenAI, artStylePrompts } from "@/lib/openai";
+import { GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/lib/types";
+import { generateWorkerId, generateGenerationId, calculatePagesToTrigger } from "@/lib/generation-manager";
+import { startGenerationLog, completeGenerationLog, failGenerationLog } from "@/lib/generation-logs";
+import { getDefaultHeightFromAge } from "@/lib/book-blueprints";
+
+interface ScriptPage {
+  pageNumber: number;
+  title: string;
+  imageDescription: string;
+  storyText: string;
+}
+
+interface CustomBookMetadata {
+  isCustomStory: true;
+  bookTitle: string;
+  artStyle: string;
+  customStyleDescription?: string;
+  storyDescription?: string;
+  script: ScriptPage[];
+  referenceImages: { id: string; url: string; name: string }[];
+  characterIds: string[];
+}
+
+/**
+ * Get height description based on age and optional explicit height
+ * Matches the logic in lib/book-blueprints.ts
+ */
+function getHeightDescription(age: number | null | undefined, height_cm: number | null | undefined): string {
+  // Use provided height if available
+  if (height_cm) {
+    if (height_cm < 100) return `toddler height (${height_cm}cm)`;
+    if (height_cm < 120) return `small child height (${height_cm}cm)`;
+    if (height_cm < 140) return `child height (${height_cm}cm)`;
+    if (height_cm < 160) return `teen height (${height_cm}cm)`;
+    if (height_cm < 175) return `average adult height (${height_cm}cm)`;
+    return `tall adult height (${height_cm}cm)`;
+  }
+
+  // Estimate from age
+  if (age === null || age === undefined) return "adult height (~170cm)";
+  if (age < 3) return "toddler height (~90cm)";
+  if (age < 6) return "small child height (~110cm)";
+  if (age < 10) return "child height (~130cm)";
+  if (age < 14) return "tween height (~150cm)";
+  if (age < 18) return "teen height (~165cm)";
+  return "adult height (~170cm)";
+}
+
+/**
+ * Get age category for emphatic instructions
+ */
+function getAgeCategory(age: number | null | undefined): string {
+  if (age === null || age === undefined) return "ADULT";
+  if (age < 6) return "YOUNG CHILD";
+  if (age < 12) return "CHILD";
+  if (age < 18) return "TEENAGER";
+  return "ADULT";
+}
+
+/**
+ * Build comprehensive character description with identity profile and height
+ */
+function buildCharacterDescription(character: CharacterSnapshot, index: number): string {
+  const profile = character.identity_profile;
+  const age = character.age;
+  const height = character.height_cm || getDefaultHeightFromAge(age);
+  const heightDesc = getHeightDescription(age, height);
+  const ageCategory = getAgeCategory(age);
+
+  let description = `**CHARACTER ${index + 1}: "${character.name}"**\n`;
+
+  // Age and height - CRITICAL
+  description += `  - Age: ${age !== null && age !== undefined ? `${age} years old` : "adult"}\n`;
+  description += `  - Age Category: ${ageCategory}\n`;
+  description += `  - Height: ${heightDesc.toUpperCase()}\n`;
+
+  // Identity profile
+  if (profile) {
+    if (profile.hair?.color || profile.hair?.style) {
+      description += `  - Hair: ${profile.hair.color || ""} ${profile.hair.style || ""}\n`;
+    }
+    if (profile.eyes?.color) {
+      description += `  - Eyes: ${profile.eyes.color}\n`;
+    }
+    if (profile.skinTone) {
+      description += `  - Skin tone: ${profile.skinTone}\n`;
+    }
+  }
+
+  // Emphatic height warning
+  if (age !== null && age !== undefined) {
+    if (age < 10) {
+      description += `\n  ⚠️ CRITICAL: "${character.name}" is a ${age}-year-old ${ageCategory}. `;
+      description += `Draw them SHORT like a child (${heightDesc}), NOT adult-sized!\n`;
+    } else if (age >= 18) {
+      description += `\n  ⚠️ CRITICAL: "${character.name}" is an ${ageCategory}. `;
+      description += `Draw them TALL like an adult (${heightDesc}), NOT child-sized!\n`;
+    }
+  }
+
+  return description;
+}
+
+// POST /api/custom-story/generate-page - Generate a single page for a custom story book
+export async function POST(request: NextRequest) {
+  const startTime = Date.now();
+  let logId: string | undefined;
+
+  try {
+    const body = await request.json();
+    const { bookId, pageId, pageNumber, workerId: providedWorkerId, internalSecret } = body;
+
+    if (!bookId || pageId === undefined) {
+      return NextResponse.json(
+        { error: "Missing bookId or pageId" },
+        { status: 400 }
+      );
+    }
+
+    // For internal calls, use service client; otherwise require user auth
+    let supabase;
+    let userId: string;
+
+    if (internalSecret === process.env.CRON_SECRET) {
+      supabase = createServiceClient();
+      // Get user from book
+      const { data: bookCheck } = await supabase
+        .from("books")
+        .select("user_id")
+        .eq("id", bookId)
+        .single();
+      if (!bookCheck) {
+        return NextResponse.json({ error: "Book not found" }, { status: 404 });
+      }
+      userId = bookCheck.user_id;
+    } else {
+      supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      userId = user.id;
+    }
+
+    const workerId = providedWorkerId || generateWorkerId();
+    const generationId = generateGenerationId();
+
+    console.log(`[custom-story/generate-page] Starting page ${pageId} for book ${bookId.substring(0, 8)}... (worker: ${workerId})`);
+
+    // Get the book
+    const { data: book, error: fetchError } = await supabase
+      .from("books")
+      .select("*")
+      .eq("id", bookId)
+      .single();
+
+    if (fetchError || !book) {
+      console.error("[custom-story/generate-page] Book not found:", fetchError);
+      return NextResponse.json({ error: "Book not found" }, { status: 404 });
+    }
+
+    // Verify it's a custom story
+    const metadata = book.metadata as CustomBookMetadata;
+    if (!metadata?.isCustomStory) {
+      return NextResponse.json(
+        { error: "Not a custom story book" },
+        { status: 400 }
+      );
+    }
+
+    // Find the page status
+    const pageStatuses = (book.page_statuses || []) as PageStatus[];
+    const pageStatus = pageStatuses.find((p) => p.pageId === pageId);
+
+    if (!pageStatus) {
+      return NextResponse.json(
+        { error: `Page ${pageId} not found in book` },
+        { status: 404 }
+      );
+    }
+
+    // Check if already completed
+    if (pageStatus.status === "completed" && pageStatus.url) {
+      console.log(`[custom-story/generate-page] Page ${pageId} already completed, skipping`);
+      return NextResponse.json({
+        success: true,
+        alreadyComplete: true,
+        url: pageStatus.url,
+      });
+    }
+
+    // Check if claimed by another worker (unless claim expired)
+    const claimExpired = pageStatus.claimedAt
+      ? Date.now() - new Date(pageStatus.claimedAt).getTime() > GENERATION_CONFIG.CLAIM_TIMEOUT_MS
+      : true;
+
+    if (pageStatus.claimedBy && pageStatus.claimedBy !== workerId && !claimExpired) {
+      console.log(`[custom-story/generate-page] Page ${pageId} claimed by ${pageStatus.claimedBy}, skipping`);
+      return NextResponse.json({
+        success: false,
+        skipped: true,
+        reason: "claimed_by_other_worker",
+      });
+    }
+
+    // Claim this page
+    const updatedPageStatuses = pageStatuses.map((p) =>
+      p.pageId === pageId
+        ? {
+            ...p,
+            status: "generating" as const,
+            claimedBy: workerId,
+            claimedAt: new Date().toISOString(),
+            generationId,
+          }
+        : p
+    );
+
+    await supabase
+      .from("books")
+      .update({
+        page_statuses: updatedPageStatuses,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", bookId);
+
+    // Find the script page
+    const scriptPage = metadata.script.find((p) => p.pageNumber === pageStatus.pageNumber);
+    if (!scriptPage) {
+      throw new Error(`Script page ${pageStatus.pageNumber} not found`);
+    }
+
+    // Start logging
+    const logResult = await startGenerationLog({
+      user_id: userId,
+      book_id: bookId,
+      event_type: pageStatus.pageNumber === 0 ? "cover_generate" : "page_generate",
+      page_number: pageStatus.pageNumber,
+      character_count: metadata.characterIds.length,
+      blueprint_id: "custom",
+      blueprint_format: "v1", // Custom stories use v1-like structure
+    });
+    logId = logResult?.id;
+
+    // Build character descriptions with full identity profiles
+    const charactersSnapshot = (book.characters_snapshot || []) as CharacterSnapshot[];
+    const orderedCharacters = metadata.characterIds
+      .map((id) => charactersSnapshot.find((c) => c.id === id))
+      .filter((c): c is CharacterSnapshot => c !== undefined);
+
+    // Build comprehensive character descriptions
+    const characterDescriptions = orderedCharacters.map((c, i) => buildCharacterDescription(c, i));
+
+    // Build art style prompt
+    let stylePrompt = artStylePrompts[metadata.artStyle] || artStylePrompts.glow;
+    if (metadata.artStyle === "custom" && metadata.customStyleDescription) {
+      stylePrompt = metadata.customStyleDescription;
+    }
+
+    // Build the full prompt with comprehensive character consistency
+    const isCover = pageStatus.pageNumber === 0;
+
+    // Build character section with emphatic height instructions
+    let characterSection = "";
+    if (orderedCharacters.length > 0) {
+      characterSection = `
+
+## ⚠️ CHARACTER IDENTITY & HEIGHT — CRITICAL INSTRUCTIONS ⚠️
+
+You MUST draw each character with their EXACT appearance and CORRECT height/body proportions.
+
+**THE #1 MISTAKE TO AVOID:** Drawing children as adult-sized or adults as child-sized.
+
+Each character's HEIGHT is determined by their AGE:
+- Young children (under 6) → SHORT, small body, childlike proportions
+- Children (6-11) → Shorter than teens/adults, child proportions
+- Teenagers (12-17) → Taller than children, lanky proportions
+- Adults (18+) → TALL, full adult body proportions
+
+**CHARACTERS IN THIS SCENE:**
+
+${characterDescriptions.join("\n")}
+
+## HEIGHT RELATIONSHIPS
+
+When multiple characters appear together:
+${orderedCharacters.map((c, i) => {
+  const age = c.age;
+  const height = c.height_cm || getDefaultHeightFromAge(age);
+  return `- "${c.name}": ${getHeightDescription(age, height)}`;
+}).join("\n")}
+
+Children MUST be visibly SHORTER than adults in the same scene.
+Adults MUST be visibly TALLER than children in the same scene.
+
+## IDENTITY CONSISTENCY
+
+Each character must be RECOGNIZABLE across all pages:
+${orderedCharacters.map((c) => {
+  const profile = c.identity_profile;
+  if (profile) {
+    return `- "${c.name}": ${profile.hair?.color || ""} ${profile.hair?.style || ""} hair, ${profile.eyes?.color || ""} eyes, ${profile.skinTone || ""} skin`;
+  }
+  return `- "${c.name}": maintain consistent features`;
+}).join("\n")}
+
+Do NOT change hair color, eye color, or skin tone between pages.
+`;
+    }
+
+    // Build reference images section if any
+    let referenceSection = "";
+    if (metadata.referenceImages && metadata.referenceImages.length > 0) {
+      referenceSection = `
+
+## REFERENCE IMAGES PROVIDED
+
+The user has provided the following reference images for this story:
+${metadata.referenceImages.map((ref) => `- ${ref.id}: "${ref.name}"`).join("\n")}
+
+Use these as style/scene references where the script mentions them (e.g., "like in #01").
+`;
+    }
+
+    const prompt = isCover
+      ? `# CUSTOM CHILDREN'S BOOK COVER
+
+Create a professional children's book cover illustration.
+
+## BOOK TITLE (MUST APPEAR ON COVER)
+
+**"${metadata.bookTitle}"**
+
+The title MUST be:
+- Prominently displayed at the TOP of the cover
+- Large, decorative, child-friendly font
+- Clearly readable against the background
+- Styled to match the illustration aesthetic
+
+## SCENE DESCRIPTION
+
+${scriptPage.imageDescription}
+${characterSection}${referenceSection}
+## ART STYLE
+
+${stylePrompt}
+
+## COVER REQUIREMENTS
+
+1. Display the book title "${metadata.bookTitle}" prominently at the top
+2. Feature the main characters in exciting, inviting poses
+3. Each character drawn at their CORRECT height based on their age
+4. Maintain exact appearance (hair, eyes, skin) for each character
+5. Use warm, friendly colors suitable for ages 4-10
+6. Create a sense of wonder and adventure
+7. High quality, professional children's book cover illustration
+
+## OUTPUT
+
+A complete book cover with title and characters, ready for printing.`
+      : `# CUSTOM CHILDREN'S BOOK ILLUSTRATION — PAGE ${pageStatus.pageNumber}
+
+Create a children's book illustration for this page.
+
+## SCENE DESCRIPTION
+
+${scriptPage.imageDescription}
+${characterSection}${referenceSection}
+## STORY TEXT FOR THIS PAGE
+
+"${scriptPage.storyText || ""}"
+
+## ART STYLE
+
+${stylePrompt}
+
+## PAGE REQUIREMENTS
+
+1. Illustrate the scene exactly as described
+2. Each character drawn at their CORRECT height based on their age
+3. Maintain exact appearance (hair, eyes, skin) for each character
+4. Characters must look the SAME as on other pages (consistency!)
+5. Use warm, friendly colors suitable for ages 4-10
+6. Create an engaging, story-driven illustration
+7. High quality children's picture book illustration
+
+## CHARACTER HEIGHT REMINDER
+
+${orderedCharacters.map((c) => {
+  const age = c.age;
+  const heightDesc = getHeightDescription(age, c.height_cm);
+  const ageCategory = getAgeCategory(age);
+  return `⚠️ "${c.name}" is ${age !== null && age !== undefined ? `${age} years old` : "an adult"} (${ageCategory}) — draw them at ${heightDesc.toUpperCase()}`;
+}).join("\n")}
+
+## OUTPUT
+
+A single illustration matching the scene description with all characters at their correct heights.`;
+
+    console.log(`[custom-story/generate-page] Generating image for page ${pageStatus.pageNumber}...`);
+    console.log(`[custom-story/generate-page] Characters in scene: ${orderedCharacters.length}`);
+    for (const char of orderedCharacters) {
+      const heightDesc = getHeightDescription(char.age, char.height_cm);
+      const ageCategory = getAgeCategory(char.age);
+      console.log(`  - ${char.name}: age=${char.age}, height=${char.height_cm || "auto"}, category=${ageCategory}, desc=${heightDesc}`);
+      if (char.identity_profile) {
+        console.log(`    Identity: hair=${char.identity_profile.hair?.color}/${char.identity_profile.hair?.style}, eyes=${char.identity_profile.eyes?.color}, skin=${char.identity_profile.skinTone}`);
+      }
+    }
+    console.log(`[custom-story/generate-page] Prompt length: ${prompt.length} chars`);
+    console.log(`[custom-story/generate-page] Prompt preview:\n${prompt.substring(0, 500)}...`);
+
+    const openai = getOpenAI();
+
+    // Generate with timeout
+    const TIMEOUT_MS = 240000;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error(`OpenAI timeout after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS);
+    });
+
+    const response = await Promise.race([
+      openai.images.generate({
+        model: "gpt-image-2.5-sunburst",
+        prompt,
+        n: 1,
+        size: isCover ? "1024x1024" : "1536x1024",
+        quality: "high",
+        output_format: "png",
+      }),
+      timeoutPromise,
+    ]);
+
+    const imageData = response.data?.[0];
+    let imageUrl: string | null = null;
+
+    if (imageData?.b64_json) {
+      // Upload to Supabase storage
+      const filename = `custom-${bookId}/${pageId}-${Date.now()}.png`;
+      const buffer = Buffer.from(imageData.b64_json, "base64");
+
+      const { error: uploadError } = await supabase.storage
+        .from("previews")
+        .upload(filename, buffer, {
+          contentType: "image/png",
+          upsert: true,
+        });
+
+      if (uploadError) {
+        throw new Error(`Storage upload failed: ${uploadError.message}`);
+      }
+
+      const { data: urlData } = supabase.storage.from("previews").getPublicUrl(filename);
+      imageUrl = urlData.publicUrl;
+    } else if (imageData?.url) {
+      imageUrl = imageData.url;
+    }
+
+    if (!imageUrl) {
+      throw new Error("No image data returned from OpenAI");
+    }
+
+    const duration = Date.now() - startTime;
+    console.log(`[custom-story/generate-page] Page ${pageId} generated in ${duration}ms. URL: ${imageUrl.substring(0, 50)}...`);
+
+    // Update page status to completed
+    const { data: latestBook } = await supabase
+      .from("books")
+      .select("page_statuses, preview_pages")
+      .eq("id", bookId)
+      .single();
+
+    const latestStatuses = (latestBook?.page_statuses || pageStatuses) as PageStatus[];
+    const latestPreviews = (latestBook?.preview_pages || []) as { page_number: number; url: string; title?: string }[];
+
+    const finalPageStatuses = latestStatuses.map((p) =>
+      p.pageId === pageId
+        ? {
+            ...p,
+            status: "completed" as const,
+            url: imageUrl!,
+            completedAt: new Date().toISOString(),
+            claimedBy: undefined,
+            claimedAt: undefined,
+            generationId: undefined,
+          }
+        : p
+    );
+
+    // Add to preview_pages
+    const updatedPreviews = [
+      ...latestPreviews.filter((p) => p.page_number !== pageStatus.pageNumber),
+      { page_number: pageStatus.pageNumber, url: imageUrl, title: scriptPage.title },
+    ].sort((a, b) => a.page_number - b.page_number);
+
+    // Check if all pages are complete
+    const allComplete = finalPageStatuses.every((p) => p.status === "completed");
+    const newStatus = allComplete ? "completed" : "generating_full";
+
+    await supabase
+      .from("books")
+      .update({
+        status: newStatus,
+        page_statuses: finalPageStatuses,
+        preview_pages: updatedPreviews,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", bookId);
+
+    // Complete logging
+    if (logId) {
+      await completeGenerationLog(logId, {
+        tokens_used: 1,
+        output_url: imageUrl,
+        image_size: isCover ? "1024x1024" : "1536x1024",
+      });
+    }
+
+    // Trigger next pages if not all complete
+    if (!allComplete) {
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+      const { pagesToTrigger } = calculatePagesToTrigger(finalPageStatuses, GENERATION_CONFIG.DEFAULT_CONCURRENCY);
+
+      for (const nextPage of pagesToTrigger) {
+        fetch(`${baseUrl}/api/custom-story/generate-page`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            bookId,
+            pageId: nextPage.pageId,
+            pageNumber: nextPage.pageNumber,
+            workerId: generateWorkerId(),
+            internalSecret: process.env.CRON_SECRET,
+          }),
+        }).catch((err) => {
+          console.error(`[custom-story/generate-page] Failed to trigger ${nextPage.pageId}:`, err);
+        });
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      pageId,
+      url: imageUrl,
+      allComplete,
+    });
+  } catch (error) {
+    const duration = Date.now() - startTime;
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    console.error(`[custom-story/generate-page] Error after ${duration}ms:`, errorMessage);
+
+    // Log failure
+    if (logId) {
+      await failGenerationLog(logId, errorMessage);
+    }
+
+    // IMPORTANT: Update page status to failed so it doesn't stay stuck in "generating"
+    try {
+      const body = await request.clone().json().catch(() => ({}));
+      const { bookId, pageId } = body;
+
+      if (bookId && pageId) {
+        const supabase = createServiceClient();
+        const { data: book } = await supabase
+          .from("books")
+          .select("page_statuses")
+          .eq("id", bookId)
+          .single();
+
+        if (book?.page_statuses) {
+          const pageStatuses = book.page_statuses as PageStatus[];
+          const updatedStatuses = pageStatuses.map((p) =>
+            p.pageId === pageId
+              ? {
+                  ...p,
+                  status: "failed" as const,
+                  error: errorMessage,
+                  claimedBy: undefined,
+                  claimedAt: undefined,
+                  generationId: undefined,
+                  retryCount: (p.retryCount || 0) + 1,
+                }
+              : p
+          );
+
+          await supabase
+            .from("books")
+            .update({
+              page_statuses: updatedStatuses,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", bookId);
+
+          console.log(`[custom-story/generate-page] Marked page ${pageId} as failed`);
+        }
+      }
+    } catch (updateError) {
+      console.error(`[custom-story/generate-page] Failed to update page status:`, updateError);
+    }
+
+    return NextResponse.json(
+      { error: errorMessage },
+      { status: 500 }
+    );
+  }
+}

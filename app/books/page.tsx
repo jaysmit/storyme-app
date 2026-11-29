@@ -74,8 +74,19 @@ const storyTitles: Record<string, string> = {
 };
 
 function getStoryTitle(book: Book): string {
-  const slug = book.metadata?.bookId || book.metadata?.storySlug || "";
+  // Custom story books have their title in metadata
+  const metadata = book.metadata as { isCustomStory?: boolean; bookTitle?: string; bookId?: string; storySlug?: string } | undefined;
+  if (metadata?.isCustomStory && metadata?.bookTitle) {
+    return metadata.bookTitle;
+  }
+  const slug = metadata?.bookId || metadata?.storySlug || "";
   return storyTitles[slug] || "Custom Story";
+}
+
+// Check if a book is a custom story
+function isCustomStoryBook(book: Book): boolean {
+  const metadata = book.metadata as { isCustomStory?: boolean } | undefined;
+  return metadata?.isCustomStory === true;
 }
 
 // Determine which category a book belongs to
@@ -127,8 +138,22 @@ function categorizeBook(book: Book): BookCategory {
       (p) => p.status === "generating"
     );
 
-    // If pages are actively generating, show as generating
-    if (generating.length > 0) return "generating";
+    // Check if generating pages are actually stuck (claim expired - 5+ minutes)
+    const activelyGenerating = generating.filter((p) => {
+      if (!p.claimedAt) return false;
+      const claimAge = Date.now() - new Date(p.claimedAt).getTime();
+      return claimAge < GENERATION_CONFIG.CLAIM_TIMEOUT_MS;
+    });
+
+    // If pages are ACTIVELY generating (not stuck), show as generating
+    if (activelyGenerating.length > 0) return "generating";
+
+    // If pages are stuck in "generating" status, treat them as needing retry
+    const stuckGenerating = generating.length - activelyGenerating.length;
+    if (stuckGenerating > 0 && isGeneratingStatus) {
+      // Still has work to do - show as generating so trigger can fix it
+      return "generating";
+    }
 
     // If pages failed but nothing is generating, show as incomplete
     if (failedOrMissing.length > 0 && generating.length === 0 && !isGeneratingStatus) {
@@ -136,7 +161,15 @@ function categorizeBook(book: Book): BookCategory {
     }
 
     // If has generating status with pending work
-    if (isGeneratingStatus) return "generating";
+    if (isGeneratingStatus && failedOrMissing.length > 0) return "generating";
+
+    // If status is generating_full but all pages are either completed or failed
+    // and no pending pages, this is incomplete or complete
+    if (isGeneratingStatus && failedOrMissing.length === 0 && generating.length === 0) {
+      // All pages have resolved (completed or failed)
+      const allComplete = book.page_statuses.every((p) => p.status === "completed");
+      return allComplete ? "book" : "incomplete";
+    }
   }
 
   // If it has generating status but no page_statuses yet, still generating
@@ -402,14 +435,30 @@ function BooksPageContent() {
 
     for (const book of booksToTrigger) {
       try {
-        debugLog(`POST /api/books/${book.id}/trigger-generation`);
-        await fetch(`/api/books/${book.id}/trigger-generation`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            concurrency: GENERATION_CONFIG.DEFAULT_CONCURRENCY,
-          }),
-        });
+        // Use different endpoint for custom story books
+        const endpoint = isCustomStoryBook(book)
+          ? "/api/custom-story/trigger-generation"
+          : `/api/books/${book.id}/trigger-generation`;
+
+        debugLog(`POST ${endpoint} (custom: ${isCustomStoryBook(book)})`);
+
+        if (isCustomStoryBook(book)) {
+          await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              bookId: book.id,
+            }),
+          });
+        } else {
+          await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              concurrency: GENERATION_CONFIG.DEFAULT_CONCURRENCY,
+            }),
+          });
+        }
       } catch (error) {
         debugLog(`Failed to trigger generation for ${book.id}`, error);
       }

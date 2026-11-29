@@ -1,0 +1,222 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { checkTokens, deductTokens } from "@/lib/tokens";
+import { TOKEN_COSTS, GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/lib/types";
+import { generateWorkerId } from "@/lib/generation-manager";
+
+interface ScriptPage {
+  pageNumber: number;
+  title: string;
+  imageDescription: string;
+  storyText: string;
+}
+
+interface ReferenceImage {
+  id: string;
+  url: string;
+  name: string;
+}
+
+interface CustomBookMetadata {
+  isCustomStory: true;
+  bookTitle: string;
+  artStyle: string;
+  customStyleDescription?: string;
+  storyDescription?: string;
+  script: ScriptPage[];
+  referenceImages: ReferenceImage[];
+  characterIds: string[];
+}
+
+// POST /api/custom-story/create-book - Create a custom story book and start generation
+export async function POST(request: NextRequest) {
+  const supabase = await createClient();
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const {
+      bookTitle,
+      artStyle,
+      customStyleDescription,
+      storyDescription,
+      script,
+      referenceImages,
+      characterIds,
+    } = body as {
+      bookTitle: string;
+      artStyle: string;
+      customStyleDescription?: string;
+      storyDescription?: string;
+      script: ScriptPage[];
+      referenceImages: ReferenceImage[];
+      characterIds: string[];
+    };
+
+    // Validate required fields
+    if (!bookTitle || !artStyle || !script || script.length === 0 || !characterIds || characterIds.length === 0) {
+      return NextResponse.json(
+        { error: "Missing required fields: bookTitle, artStyle, script, characterIds" },
+        { status: 400 }
+      );
+    }
+
+    console.log(`[custom-story/create-book] Creating book "${bookTitle}" with ${script.length} pages for user ${user.id.substring(0, 8)}...`);
+
+    // Calculate total tokens needed (all pages including cover)
+    const totalPages = script.length;
+    const totalTokensNeeded = totalPages * TOKEN_COSTS.BOOK_PAGE;
+
+    // Check tokens
+    const { hasEnough, balance } = await checkTokens(supabase, user.id, totalTokensNeeded);
+    if (!hasEnough) {
+      return NextResponse.json(
+        {
+          error: "Insufficient tokens",
+          required: totalTokensNeeded,
+          balance,
+          message: `You need ${totalTokensNeeded} tokens to generate ${totalPages} pages, but you only have ${balance} tokens.`,
+        },
+        { status: 402 }
+      );
+    }
+
+    // Fetch character details for snapshot
+    const { data: characters } = await supabase
+      .from("characters")
+      .select("id, name, character_type, pet_type, sex, age, height_cm, generated_image_url, identity_profile, identity_confirmed")
+      .in("id", characterIds);
+
+    // Create character snapshot preserving order
+    const charactersSnapshot: CharacterSnapshot[] = characterIds
+      .map((id) => characters?.find((c) => c.id === id))
+      .filter((c): c is NonNullable<typeof c> => c !== undefined)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        character_type: c.character_type,
+        pet_type: c.pet_type,
+        sex: c.sex,
+        age: c.age,
+        height_cm: c.height_cm,
+        generated_image_url: c.generated_image_url,
+        identity_profile: c.identity_profile,
+        identity_confirmed: c.identity_confirmed,
+      }));
+
+    // Create metadata
+    const metadata: CustomBookMetadata = {
+      isCustomStory: true,
+      bookTitle,
+      artStyle,
+      customStyleDescription,
+      storyDescription,
+      script,
+      referenceImages,
+      characterIds,
+    };
+
+    // Create page statuses (all pending)
+    const pageStatuses: PageStatus[] = script.map((page) => ({
+      pageId: page.pageNumber === 0 ? "cover" : `page-${page.pageNumber}`,
+      pageNumber: page.pageNumber,
+      status: "pending" as const,
+      retryCount: 0,
+    }));
+
+    // Deduct tokens upfront
+    const deducted = await deductTokens(
+      supabase,
+      user.id,
+      totalTokensNeeded,
+      "custom_book",
+      undefined,
+      `Custom book: ${bookTitle} (${totalPages} pages)`
+    );
+    if (!deducted.success) {
+      return NextResponse.json(
+        { error: "Failed to reserve tokens" },
+        { status: 500 }
+      );
+    }
+
+    console.log(`[custom-story/create-book] Reserved ${totalTokensNeeded} tokens (balance: ${balance} -> ${deducted.newBalance})`);
+
+    // Create the book
+    const { data: book, error: insertError } = await supabase
+      .from("books")
+      .insert({
+        user_id: user.id,
+        status: "generating_full",
+        preview_pages: [], // Will be populated as pages are generated
+        page_statuses: pageStatuses,
+        characters_snapshot: charactersSnapshot,
+        metadata,
+        generation_config: {
+          bookId: "custom",
+          characterIds,
+          artStyle,
+          totalPages,
+          startedAt: new Date().toISOString(),
+          expectedPageIds: pageStatuses.map((p) => p.pageId),
+          expectedPageCount: totalPages,
+          blueprintFormat: "custom" as "v1" | "v2",
+          coverPageId: "cover",
+        },
+      })
+      .select()
+      .single();
+
+    if (insertError || !book) {
+      console.error("[custom-story/create-book] Insert error:", insertError);
+      return NextResponse.json(
+        { error: insertError?.message || "Failed to create book" },
+        { status: 500 }
+      );
+    }
+
+    console.log(`[custom-story/create-book] Created book ${book.id}`);
+
+    // Trigger initial batch of pages
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+    const workerId = generateWorkerId();
+    const initialBatch = pageStatuses.slice(0, GENERATION_CONFIG.DEFAULT_CONCURRENCY);
+
+    console.log(`[custom-story/create-book] Triggering ${initialBatch.length} pages to start generation`);
+
+    for (const page of initialBatch) {
+      fetch(`${baseUrl}/api/custom-story/generate-page`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookId: book.id,
+          pageId: page.pageId,
+          pageNumber: page.pageNumber,
+          workerId,
+          internalSecret: process.env.CRON_SECRET,
+        }),
+      }).catch((err) => {
+        console.error(`[custom-story/create-book] Failed to trigger page ${page.pageId}:`, err);
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      bookId: book.id,
+      totalPages,
+      tokensUsed: totalTokensNeeded,
+      newBalance: deducted.newBalance,
+      triggeredPages: initialBatch.map((p) => p.pageId),
+    });
+  } catch (error) {
+    console.error("[custom-story/create-book] Error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to create book" },
+      { status: 500 }
+    );
+  }
+}

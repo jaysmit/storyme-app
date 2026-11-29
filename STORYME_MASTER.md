@@ -886,7 +886,83 @@ When creating a new Master Book:
 
 ---
 
-## Appendix B: Common Mistakes
+## Appendix B: Custom Story Generation
+
+Custom stories allow users to create their own story scripts (via AI) and generate illustrations. Unlike existing books which use `images.edit` to swap characters into master pages, custom stories use `images.generate` to create illustrations from scratch.
+
+### Key Differences from Existing Books
+
+| Aspect | Existing Books | Custom Stories |
+|--------|----------------|----------------|
+| API Method | `images.edit` (edit master page) | `images.generate` (create from prompt) |
+| Reference Images | Master page + caricatures sent as images | Only text descriptions |
+| Character Placement | Blueprint defines exact positions | AI interprets from scene description |
+| Visual Style | Matches master page style | Defined by art style prompt |
+
+### Character Consistency in Custom Stories
+
+Since we cannot send caricature reference images to `images.generate`, we rely entirely on detailed text descriptions. The prompt includes:
+
+1. **Full Identity Profile**
+   - Hair color and style
+   - Eye color
+   - Skin tone
+
+2. **Age and Height (EMPHATIC)**
+   - Age in years
+   - Age category (YOUNG CHILD, CHILD, TEENAGER, ADULT)
+   - Height description with measurements
+   - Emphatic warnings about child vs adult sizing
+
+3. **Height Relationships**
+   - When multiple characters appear, explicitly state relative heights
+   - Children MUST be visibly SHORTER than adults
+
+### Custom Story API Endpoints
+
+| Endpoint | Purpose |
+|----------|---------|
+| `POST /api/custom-story/generate-script` | Generate story script from description |
+| `POST /api/custom-story/create-book` | Create book record and start generation |
+| `POST /api/custom-story/generate-page` | Generate a single page |
+| `POST /api/custom-story/trigger-generation` | Trigger pending pages |
+| `GET /api/custom-story/trigger-generation` | Get generation status |
+
+### Custom Book Metadata Structure
+
+```typescript
+interface CustomBookMetadata {
+  isCustomStory: true;
+  bookTitle: string;
+  artStyle: string;
+  customStyleDescription?: string;  // For "custom" art style
+  storyDescription?: string;        // User's original description
+  script: ScriptPage[];             // AI-generated script
+  referenceImages: ReferenceImage[]; // User-uploaded references
+  characterIds: string[];           // Crew member IDs in order
+}
+```
+
+### Character Consistency Rules for Custom Stories
+
+1. **Same rules apply as existing books:**
+   - Age determines height and body proportions
+   - Identity profile locks hair/eyes/skin colors
+   - Character order in `characterIds` determines protagonist order
+
+2. **Additional requirements for text-only generation:**
+   - Include emphatic height warnings in every prompt
+   - Explicitly state height relationships between characters
+   - Remind AI about consistency across pages
+
+3. **Known limitations:**
+   - Cannot send actual caricature images as references
+   - AI may vary character appearance slightly between pages
+   - Complex scenes with many characters may have less consistency
+
+---
+
+## Appendix C: Common Mistakes
 
 1. **Using master character age for generation** - Don't. Crew Member's age/height overrides everything.
 
@@ -898,7 +974,9 @@ When creating a new Master Book:
 
 5. **Forgetting character order matters** - The order in `characterIds` array determines slot assignment.
 
+6. **Minimal character descriptions in custom stories** - Don't. Include full identity profiles, age, height, and emphatic warnings.
+
 ---
 
-*Last updated: 2024-11-18*
-*Document version: 2.0*
+*Last updated: 2026-11-29*
+*Document version: 2.1*

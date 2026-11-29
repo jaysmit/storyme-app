@@ -107,8 +107,15 @@ function CustomStoryPageInner() {
   const [scriptPages, setScriptPages] = useState<ScriptPage[]>([]);
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
   const [scriptGenerated, setScriptGenerated] = useState(false);
+  const [editingTitlePageId, setEditingTitlePageId] = useState<string | null>(null);
+  const [editingTitleValue, setEditingTitleValue] = useState("");
+  const [scriptCountdown, setScriptCountdown] = useState(0); // 10 second countdown
 
-  // Step 4: Image generation
+  // Step 4: Book creation and generation
+  const [isCreatingBook, setIsCreatingBook] = useState(false);
+  const [bookCreationError, setBookCreationError] = useState<string | null>(null);
+
+  // Legacy: Image generation (keeping for now but will use new flow)
   const [generatedPages, setGeneratedPages] = useState<{ page_number: number; url: string; title: string; story_text?: string }[]>([]);
   const [isGeneratingImages, setIsGeneratingImages] = useState(false);
   const [generationProgress, setGenerationProgress] = useState(0);
@@ -243,23 +250,79 @@ function CustomStoryPageInner() {
         }
         return issues.length > 0 ? `Please ${issues.join(" and ")}` : null;
       }
-      case "script":
+      case "script": {
         if (!scriptGenerated) {
-          return "Generate your script first";
+          return null; // The generate button is obvious
         }
         const unapproved = scriptPages.filter(p => !p.isApproved).length;
         if (unapproved > 0) {
           return `Approve all ${unapproved} remaining page(s) to continue`;
         }
         return null;
+      }
       default:
         return null;
     }
   };
 
-  // Generate initial script from AI
+  // Check coherence (now just returns warnings for display, doesn't block)
+  const getCoherenceWarnings = (): string[] => {
+    const warnings: string[] = [];
+    const selectedChars = getSelectedCharactersInOrder();
+
+    // Check for characters without photos
+    const charsWithoutPhotos = selectedChars.filter(
+      c => !c.generated_image_url && !c.original_photo_url
+    );
+    if (charsWithoutPhotos.length > 0) {
+      warnings.push(
+        `${charsWithoutPhotos.length} character(s) without photos: ${charsWithoutPhotos.map(c => c.name).join(", ")}`
+      );
+    }
+
+    // Check for characters without caricatures (original photo only)
+    const charsWithoutCaricature = selectedChars.filter(
+      c => c.original_photo_url && !c.generated_image_url
+    );
+    if (charsWithoutCaricature.length > 0) {
+      warnings.push(
+        `${charsWithoutCaricature.length} character(s) without caricatures: ${charsWithoutCaricature.map(c => c.name).join(", ")}`
+      );
+    }
+
+    // Check if description is too short
+    if (bookDescription.trim().length < 50) {
+      warnings.push("Story description is short - add more detail for better results");
+    }
+
+    // Check for unmatched reference IDs in description
+    const refMatches = bookDescription.match(/#\d{2}/g) || [];
+    const unmatchedRefs = refMatches.filter(
+      ref => !referenceImages.some(img => img.id === ref)
+    );
+    if (unmatchedRefs.length > 0) {
+      warnings.push(`References ${unmatchedRefs.join(", ")} not found in uploaded images`);
+    }
+
+    return warnings;
+  };
+
+  // Generate initial script from AI with countdown
   const generateScript = async () => {
+    // Start countdown
+    setScriptCountdown(10);
     setIsGeneratingScript(true);
+
+    // Countdown timer
+    const countdownInterval = setInterval(() => {
+      setScriptCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(countdownInterval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
 
     try {
       const response = await fetch("/api/custom-story/generate-script", {
@@ -394,6 +457,34 @@ function CustomStoryPageInner() {
     ));
   };
 
+  // Start inline title editing
+  const startInlineTitleEdit = (pageId: string, currentTitle: string) => {
+    setEditingTitlePageId(pageId);
+    setEditingTitleValue(currentTitle);
+  };
+
+  // Save inline title edit
+  const saveInlineTitleEdit = (pageId: string) => {
+    if (editingTitleValue.trim()) {
+      setScriptPages(prev => prev.map(p =>
+        p.id === pageId ? {
+          ...p,
+          title: editingTitleValue.trim(),
+          editTitle: editingTitleValue.trim(),
+          isApproved: false, // Reset approval after title change
+        } : p
+      ));
+    }
+    setEditingTitlePageId(null);
+    setEditingTitleValue("");
+  };
+
+  // Cancel inline title edit
+  const cancelInlineTitleEdit = () => {
+    setEditingTitlePageId(null);
+    setEditingTitleValue("");
+  };
+
   // Regenerate a single page with feedback
   const regeneratePage = async (pageId: string) => {
     const page = scriptPages.find(p => p.id === pageId);
@@ -503,6 +594,12 @@ function CustomStoryPageInner() {
 
   // Generate images for the book
   const generateImages = async () => {
+    console.log("[generateImages] Starting book generation...");
+    console.log("[generateImages] Book title:", bookTitle);
+    console.log("[generateImages] Art style:", selectedStyle);
+    console.log("[generateImages] Character IDs:", orderedCharacterIds);
+    console.log("[generateImages] Script pages:", scriptPages.length);
+
     setIsGeneratingImages(true);
     setGenerationStartTime(Date.now());
     setGenerationError(null);
@@ -510,35 +607,48 @@ function CustomStoryPageInner() {
     setCurrentGeneratingPage(0);
 
     const totalPages = scriptPages.length;
+    console.log("[generateImages] Total pages to generate:", totalPages);
 
     try {
       // Generate images one at a time for progress tracking
       for (let i = 0; i < scriptPages.length; i++) {
         const page = scriptPages[i];
+        const pageStartTime = Date.now();
+        console.log(`[generateImages] Starting page ${i + 1}/${totalPages} (page ${page.pageNumber}): ${page.title}`);
+        console.log(`[generateImages] Image description:`, page.imageDescription.substring(0, 100) + "...");
+
         setCurrentGeneratingPage(page.pageNumber);
         setGenerationProgress(Math.round((i / totalPages) * 100));
+
+        const requestBody = {
+          pageNumber: page.pageNumber,
+          title: page.title,
+          imageDescription: page.imageDescription,
+          storyText: page.storyText,
+          artStyle: selectedStyle,
+          customStyleDescription: selectedStyle === "custom" ? customStyleDescription : undefined,
+          characterIds: orderedCharacterIds,
+          bookTitle,
+        };
+        console.log(`[generateImages] Request body:`, JSON.stringify(requestBody, null, 2));
 
         const response = await fetch("/api/custom-story/generate-image", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            pageNumber: page.pageNumber,
-            title: page.title,
-            imageDescription: page.imageDescription,
-            storyText: page.storyText,
-            artStyle: selectedStyle,
-            customStyleDescription: selectedStyle === "custom" ? customStyleDescription : undefined,
-            characterIds: orderedCharacterIds,
-            bookTitle,
-          }),
+          body: JSON.stringify(requestBody),
         });
+
+        const pageEndTime = Date.now();
+        const pageDuration = (pageEndTime - pageStartTime) / 1000;
 
         if (!response.ok) {
           const error = await response.json();
+          console.error(`[generateImages] Page ${page.pageNumber} FAILED after ${pageDuration}s:`, error);
           throw new Error(error.error || `Failed to generate image for page ${page.pageNumber}`);
         }
 
         const data = await response.json();
+        console.log(`[generateImages] Page ${page.pageNumber} completed in ${pageDuration}s. Image URL:`, data.imageUrl?.substring(0, 50) + "...");
 
         setGeneratedPages(prev => [...prev, {
           page_number: page.pageNumber,
@@ -548,12 +658,64 @@ function CustomStoryPageInner() {
         }]);
       }
 
+      const totalDuration = (Date.now() - (generationStartTime || Date.now())) / 1000;
+      console.log(`[generateImages] All ${totalPages} pages generated successfully in ${totalDuration}s`);
       setGenerationProgress(100);
     } catch (error) {
-      console.error("Image generation failed:", error);
+      console.error("[generateImages] Generation failed:", error);
       setGenerationError(error instanceof Error ? error.message : "Failed to generate images");
     } finally {
       setIsGeneratingImages(false);
+      console.log("[generateImages] Generation process ended");
+    }
+  };
+
+  // Create book record and start generation (new flow - redirects to My Books)
+  const createBookAndGenerate = async () => {
+    setIsCreatingBook(true);
+    setBookCreationError(null);
+
+    try {
+      console.log("[createBookAndGenerate] Creating book...");
+
+      const response = await fetch("/api/custom-story/create-book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookTitle,
+          artStyle: selectedStyle,
+          customStyleDescription: selectedStyle === "custom" ? customStyleDescription : undefined,
+          storyDescription: bookDescription,
+          script: scriptPages.map(p => ({
+            pageNumber: p.pageNumber,
+            title: p.title,
+            imageDescription: p.imageDescription,
+            storyText: p.storyText,
+          })),
+          referenceImages: referenceImages.map(r => ({
+            id: r.id,
+            url: r.url,
+            name: r.name,
+          })),
+          characterIds: orderedCharacterIds,
+        }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || data.message || "Failed to create book");
+      }
+
+      const data = await response.json();
+      console.log("[createBookAndGenerate] Book created:", data);
+
+      // Redirect to My Books page where user can see generation progress
+      router.push("/books");
+    } catch (error) {
+      console.error("[createBookAndGenerate] Error:", error);
+      setBookCreationError(error instanceof Error ? error.message : "Failed to create book");
+    } finally {
+      setIsCreatingBook(false);
     }
   };
 
@@ -1142,9 +1304,56 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   Reference Images <span className="text-text-muted font-normal">(optional)</span>
                 </label>
                 <p className="text-sm text-text-muted mb-4">
-                  Upload images to help the AI understand your vision. Max 10 images.
+                  Your crew photos are automatically included. Upload additional images to help the AI understand your vision.
                 </p>
 
+                {/* Crew photos as references */}
+                {orderedCharacterIds.length > 0 && (
+                  <div className="mb-4">
+                    <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Your Crew</label>
+                    <div className="flex flex-wrap gap-3">
+                      {getSelectedCharactersInOrder().map((char, idx) => (
+                        <div
+                          key={char.id}
+                          className="relative group w-24 h-24 rounded-xl overflow-hidden border-2 border-accent-gold/50 bg-brand-dark"
+                        >
+                          {char.generated_image_url || char.original_photo_url ? (
+                            <img
+                              src={char.generated_image_url || char.original_photo_url || ""}
+                              alt={char.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-3xl text-text-muted">
+                              {char.name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          {/* Character badge */}
+                          <div className="absolute top-1 left-1 bg-accent-gold text-brand-dark text-xs font-bold px-1.5 py-0.5 rounded">
+                            #{idx + 1}
+                          </div>
+                          {/* Name label */}
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-2 py-1">
+                            <span className="text-white text-xs font-medium truncate block">{char.name}</span>
+                          </div>
+                          {/* Warning if no image */}
+                          {!char.generated_image_url && !char.original_photo_url && (
+                            <div className="absolute inset-0 bg-red-500/20 flex items-center justify-center">
+                              <span className="text-red-400 text-xs font-bold">No photo</span>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Divider if crew exists */}
+                {orderedCharacterIds.length > 0 && (
+                  <div className="border-t border-brand-purple-muted my-4" />
+                )}
+
+                <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Additional References</label>
                 <div className="flex flex-wrap gap-3">
                   {/* Uploaded reference images */}
                   {referenceImages.map((ref) => (
@@ -1438,12 +1647,46 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 </div>
               )}
 
-              {/* Loading State */}
+              {/* Loading State with Countdown */}
               {isGeneratingScript && (
                 <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-8 text-center mb-8">
-                  <div className="w-16 h-16 border-4 border-accent-gold border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+                  {/* Countdown Circle */}
+                  <div className="relative w-24 h-24 mx-auto mb-6">
+                    <svg className="w-24 h-24 transform -rotate-90">
+                      <circle
+                        cx="48"
+                        cy="48"
+                        r="40"
+                        stroke="currentColor"
+                        strokeWidth="6"
+                        fill="none"
+                        className="text-brand-purple-muted"
+                      />
+                      <circle
+                        cx="48"
+                        cy="48"
+                        r="40"
+                        stroke="currentColor"
+                        strokeWidth="6"
+                        fill="none"
+                        strokeLinecap="round"
+                        className="text-accent-gold transition-all duration-1000"
+                        strokeDasharray={2 * Math.PI * 40}
+                        strokeDashoffset={2 * Math.PI * 40 * (1 - scriptCountdown / 10)}
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="text-3xl font-black text-accent-gold">
+                        {scriptCountdown > 0 ? scriptCountdown : "..."}
+                      </span>
+                    </div>
+                  </div>
                   <h2 className="text-2xl font-black text-white mb-2">Generating Script...</h2>
-                  <p className="text-text-muted">Our AI is writing your story. This may take a moment.</p>
+                  <p className="text-text-muted">
+                    {scriptCountdown > 0
+                      ? `Creating your ${pageCount + 1}-page story`
+                      : "Finalizing your script..."}
+                  </p>
                 </div>
               )}
 
@@ -1453,7 +1696,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   {/* Reference Images Bar */}
                   <div className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-4 mb-4">
                     <div className="flex items-center justify-between mb-3">
-                      <label className="text-white font-bold text-sm">Reference Images</label>
+                      <label className="text-white font-bold text-sm">References</label>
                       {referenceImages.length < 10 && (
                         <button
                           onClick={() => fileInputRef.current?.click()}
@@ -1466,32 +1709,73 @@ Use #01, #02 etc. to reference your uploaded images.`}
                         </button>
                       )}
                     </div>
-                    {referenceImages.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {referenceImages.map((ref) => (
-                          <div
-                            key={ref.id}
-                            className="relative group w-14 h-14 rounded-lg overflow-hidden border-2 border-brand-purple-muted hover:border-accent-gold transition-colors"
-                          >
-                            <img src={ref.url} alt={ref.name} className="w-full h-full object-cover" />
-                            <div className="absolute top-0.5 left-0.5 bg-accent-gold text-brand-dark text-[8px] font-bold px-1 py-0.5 rounded">
-                              {ref.id}
-                            </div>
-                            {/* Delete button */}
-                            <button
-                              onClick={() => deleteReferenceImage(ref.id)}
-                              className="absolute top-0.5 right-0.5 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+
+                    {/* Crew photos */}
+                    {orderedCharacterIds.length > 0 && (
+                      <div className="mb-3">
+                        <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Crew</label>
+                        <div className="flex flex-wrap gap-2">
+                          {getSelectedCharactersInOrder().map((char, idx) => (
+                            <div
+                              key={char.id}
+                              className="relative w-14 h-14 rounded-lg overflow-hidden border-2 border-accent-gold/50"
                             >
-                              <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
-                                <path d="M18 6L6 18M6 6l12 12" />
-                              </svg>
-                            </button>
-                          </div>
-                        ))}
+                              {char.generated_image_url || char.original_photo_url ? (
+                                <img
+                                  src={char.generated_image_url || char.original_photo_url || ""}
+                                  alt={char.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-brand-dark flex items-center justify-center text-xl text-text-muted">
+                                  {char.name.charAt(0)}
+                                </div>
+                              )}
+                              <div className="absolute top-0.5 left-0.5 bg-accent-gold text-brand-dark text-[8px] font-bold px-1 py-0.5 rounded">
+                                #{idx + 1}
+                              </div>
+                              {/* Warning for missing photo */}
+                              {!char.generated_image_url && !char.original_photo_url && (
+                                <div className="absolute inset-0 bg-red-500/30 flex items-center justify-center">
+                                  <span className="text-red-400 text-[8px] font-bold">!</span>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    ) : (
-                      <p className="text-text-muted text-xs">No reference images. Add images to help the AI understand your vision.</p>
                     )}
+
+                    {/* Reference images */}
+                    <div>
+                      <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Reference Images</label>
+                      {referenceImages.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                          {referenceImages.map((ref) => (
+                            <div
+                              key={ref.id}
+                              className="relative group w-14 h-14 rounded-lg overflow-hidden border-2 border-brand-purple-muted hover:border-accent-gold transition-colors"
+                            >
+                              <img src={ref.url} alt={ref.name} className="w-full h-full object-cover" />
+                              <div className="absolute top-0.5 left-0.5 bg-accent-gold text-brand-dark text-[8px] font-bold px-1 py-0.5 rounded">
+                                {ref.id}
+                              </div>
+                              {/* Delete button */}
+                              <button
+                                onClick={() => deleteReferenceImage(ref.id)}
+                                className="absolute top-0.5 right-0.5 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                              >
+                                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
+                                  <path d="M18 6L6 18M6 6l12 12" />
+                                </svg>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-text-muted text-xs">No reference images added.</p>
+                      )}
+                    </div>
                   </div>
 
                   {/* Stats bar */}
@@ -1543,13 +1827,59 @@ Use #01, #02 etc. to reference your uploaded images.`}
                             }`}>
                               {page.pageNumber === 0 ? "📖" : page.pageNumber}
                             </div>
-                            <div>
+                            <div className="flex-1 min-w-0">
                               <p className="text-xs text-text-muted">
                                 {page.pageNumber === 0 ? "Cover" : `Page ${page.pageNumber}`}
                               </p>
-                              <h3 className="font-bold text-white text-lg">
-                                {page.title}
-                              </h3>
+                              {/* Inline editable title */}
+                              {editingTitlePageId === page.id ? (
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    value={editingTitleValue}
+                                    onChange={(e) => setEditingTitleValue(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        saveInlineTitleEdit(page.id);
+                                      } else if (e.key === "Escape") {
+                                        cancelInlineTitleEdit();
+                                      }
+                                    }}
+                                    autoFocus
+                                    className="bg-brand-dark border border-accent-gold rounded-lg px-2 py-1 text-white font-bold text-lg focus:outline-none focus:ring-1 focus:ring-accent-gold max-w-[300px]"
+                                  />
+                                  <button
+                                    onClick={() => saveInlineTitleEdit(page.id)}
+                                    className="p-1 text-accent-gold hover:bg-accent-gold/20 rounded"
+                                    title="Save"
+                                  >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                      <polyline points="20 6 9 17 4 12" />
+                                    </svg>
+                                  </button>
+                                  <button
+                                    onClick={cancelInlineTitleEdit}
+                                    className="p-1 text-text-muted hover:text-white rounded"
+                                    title="Cancel"
+                                  >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                      <path d="M18 6L6 18M6 6l12 12" />
+                                    </svg>
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => startInlineTitleEdit(page.id, page.title)}
+                                  className="font-bold text-white text-lg hover:text-accent-gold transition-colors text-left flex items-center gap-2 group"
+                                  title="Click to edit title"
+                                >
+                                  {page.title}
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="opacity-0 group-hover:opacity-100 transition-opacity text-text-muted">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                  </svg>
+                                </button>
+                              )}
                               {page.isApproved && (
                                 <span className="text-xs text-accent-gold">✓ Approved</span>
                               )}
@@ -1882,27 +2212,24 @@ Use #01, #02 etc. to reference your uploaded images.`}
             <div>
               <div className="text-center mb-10">
                 <h1 className="text-4xl font-black text-white mb-3">
-                  {isGeneratingImages ? "Generating Your Book" : generatedPages.length > 0 ? "Your Book Preview" : "Generate Your Book"}
+                  {isCreatingBook ? "Creating Your Book..." : "Generate Your Book"}
                 </h1>
                 <p className="text-lg text-text-muted max-w-2xl mx-auto">
-                  {isGeneratingImages
-                    ? `Creating page ${currentGeneratingPage + 1} of ${scriptPages.length}...`
-                    : generatedPages.length > 0
-                    ? "Preview your generated book below."
-                    : "Review your book details and start generating images."
-                  }
+                  {isCreatingBook
+                    ? "Setting up your book for generation. You'll be redirected to My Books shortly."
+                    : "Review your book details and start generating images."}
                 </p>
               </div>
 
               {/* Error Display */}
-              {generationError && (
+              {bookCreationError && (
                 <div className="bg-red-500/20 border border-red-500/50 rounded-2xl p-4 mb-6 text-center">
-                  <p className="text-red-400 font-bold mb-2">Generation Error</p>
-                  <p className="text-red-300 text-sm">{generationError}</p>
+                  <p className="text-red-400 font-bold mb-2">Error Creating Book</p>
+                  <p className="text-red-300 text-sm">{bookCreationError}</p>
                   <button
                     onClick={() => {
-                      setGenerationError(null);
-                      generateImages();
+                      setBookCreationError(null);
+                      createBookAndGenerate();
                     }}
                     className="mt-3 px-4 py-2 bg-red-500 text-white font-bold rounded-lg hover:bg-red-400 transition-colors"
                   >
@@ -1911,21 +2238,17 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 </div>
               )}
 
-              {/* Book Viewer - Show during generation or after completion */}
-              {(isGeneratingImages || generatedPages.length > 0) && (
-                <div className="mb-8">
-                  <BookViewer
-                    pages={generatedPages}
-                    title={bookTitle}
-                    isGenerating={isGeneratingImages}
-                    generatingProgress={generationProgress}
-                    generationStartTime={generationStartTime || undefined}
-                  />
+              {/* Creating Book Loading State */}
+              {isCreatingBook && (
+                <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-8 text-center mb-8">
+                  <div className="w-16 h-16 border-4 border-accent-gold border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+                  <h2 className="text-2xl font-black text-white mb-2">Starting Generation...</h2>
+                  <p className="text-text-muted">Your book is being created. You&apos;ll see it on My Books shortly.</p>
                 </div>
               )}
 
               {/* Pre-generation Summary */}
-              {!isGeneratingImages && generatedPages.length === 0 && !generationError && (
+              {!isCreatingBook && !bookCreationError && (
                 <>
                   {/* Book Summary */}
                   <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
@@ -2028,8 +2351,8 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   {/* Generate Button */}
                   <div className="text-center">
                     <button
-                      onClick={generateImages}
-                      disabled={isGeneratingImages}
+                      onClick={createBookAndGenerate}
+                      disabled={isCreatingBook}
                       className="bg-accent-gold text-brand-dark font-extrabold px-12 py-5 rounded-full text-xl hover:bg-accent-gold-light transition-colors inline-flex items-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -2040,32 +2363,11 @@ Use #01, #02 etc. to reference your uploaded images.`}
                     <p className="text-text-muted text-sm mt-4">
                       This will generate {scriptPages.length} images using {scriptPages.length} tokens.
                     </p>
-                  </div>
-                </>
-              )}
-
-              {/* Post-generation Actions */}
-              {!isGeneratingImages && generatedPages.length > 0 && generatedPages.length === scriptPages.length && (
-                <div className="text-center">
-                  <div className="bg-green-500/20 border border-green-500/50 rounded-2xl p-6 mb-6">
-                    <div className="text-4xl mb-2">✅</div>
-                    <h3 className="text-xl font-black text-white mb-2">Book Generated!</h3>
-                    <p className="text-text-muted">
-                      All {generatedPages.length} pages have been generated successfully.
+                    <p className="text-text-muted text-xs mt-2">
+                      You&apos;ll be redirected to My Books to watch your book generate in real-time.
                     </p>
                   </div>
-                  <div className="flex justify-center gap-4">
-                    <button
-                      onClick={nextStep}
-                      className="bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full text-lg hover:bg-accent-gold-light transition-colors inline-flex items-center gap-2"
-                    >
-                      Continue to Edit
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M5 12h14M12 5l7 7-7 7" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
+                </>
               )}
             </div>
           )}
