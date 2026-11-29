@@ -422,6 +422,11 @@ function BooksPageContent() {
   const [previewPages, setPreviewPages] = useState<{ page_number: number; url: string; title: string; story_text?: string }[]>([]);
   const [previewOverlays, setPreviewOverlays] = useState<TextOverlay[]>([]);
   const [missingPages, setMissingPages] = useState<PageStatus[]>([]);
+
+  // Countdown modal state - shown when a new book starts generating
+  const [showCountdownModal, setShowCountdownModal] = useState(false);
+  const [countdownSeconds, setCountdownSeconds] = useState(120);
+  const [countdownBookTitle, setCountdownBookTitle] = useState("");
   const [autoPreviewHandled, setAutoPreviewHandled] = useState(false);
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
   const [regenerationErrors, setRegenerationErrors] = useState<Record<string, string>>({});
@@ -538,6 +543,15 @@ function BooksPageContent() {
     if (hasGeneratingBooks() && !loading) {
       debugLog("Starting auto-refresh for generating books");
 
+      // Show countdown modal if not already showing and there are generating books
+      const generatingBooks = books.filter(b => categorizeBook(b) === "generating");
+      if (generatingBooks.length > 0 && !showCountdownModal && countdownSeconds === 120) {
+        const firstGenerating = generatingBooks[0];
+        setCountdownBookTitle(getStoryTitle(firstGenerating));
+        setShowCountdownModal(true);
+        setCountdownSeconds(120);
+      }
+
       // Poll for status updates
       pollIntervalRef.current = setInterval(() => {
         debugLog("Auto-refresh: fetching books");
@@ -551,13 +565,33 @@ function BooksPageContent() {
 
       // Also trigger immediately
       triggerPendingGeneration();
+    } else if (!hasGeneratingBooks() && showCountdownModal) {
+      // All books done, close the modal
+      setShowCountdownModal(false);
+      setCountdownSeconds(120);
     }
 
     return () => {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
       if (triggerIntervalRef.current) clearInterval(triggerIntervalRef.current);
     };
-  }, [hasGeneratingBooks, loading, triggerPendingGeneration]);
+  }, [hasGeneratingBooks, loading, triggerPendingGeneration, books, showCountdownModal, countdownSeconds]);
+
+  // Countdown timer effect
+  useEffect(() => {
+    if (!showCountdownModal || countdownSeconds <= 0) return;
+
+    const timer = setInterval(() => {
+      setCountdownSeconds(prev => {
+        if (prev <= 1) {
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [showCountdownModal, countdownSeconds]);
 
   // Handle ?preview=bookId URL parameter
   useEffect(() => {
@@ -1059,6 +1093,52 @@ function BooksPageContent() {
                 isRegenerating={regenerating.size > 0}
               />
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Generation Countdown Modal */}
+      {showCountdownModal && (
+        <div className="fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-8 max-w-md w-full text-center relative">
+            {/* Close button */}
+            <button
+              onClick={() => {
+                setShowCountdownModal(false);
+                setCountdownSeconds(120);
+              }}
+              className="absolute top-4 right-4 p-2 rounded-lg hover:bg-brand-purple-muted transition-colors text-text-muted hover:text-white"
+              title="Close"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+
+            {/* Spinning loader */}
+            <div className="w-20 h-20 border-4 border-accent-gold border-t-transparent rounded-full animate-spin mx-auto mb-6" />
+
+            <h2 className="text-2xl font-black text-white mb-2">
+              Generating Your Book
+            </h2>
+            {countdownBookTitle && (
+              <p className="text-accent-gold font-bold mb-4">{countdownBookTitle}</p>
+            )}
+
+            {/* Countdown */}
+            <div className="bg-brand-dark rounded-2xl p-4 mb-6">
+              <p className="text-text-muted text-sm mb-2">Please keep this page open</p>
+              <div className="text-4xl font-black text-white">
+                {Math.floor(countdownSeconds / 60)}:{(countdownSeconds % 60).toString().padStart(2, '0')}
+              </div>
+              <p className="text-xs text-text-muted mt-2">
+                {countdownSeconds > 0 ? "Estimated time remaining" : "Taking longer than expected..."}
+              </p>
+            </div>
+
+            <p className="text-sm text-text-muted">
+              Your book is being generated in the background. You can close this dialog but keep the browser tab open for best results.
+            </p>
           </div>
         </div>
       )}
