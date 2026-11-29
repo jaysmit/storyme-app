@@ -107,6 +107,7 @@ export async function generateStoryScript(params: {
   pageCount: number;
   artStyle: string;
   characters: { name: string; description?: string }[];
+  letAIDecideTitle?: boolean;
 }): Promise<ScriptPageContent[]> {
   const openai = getOpenAI();
 
@@ -115,10 +116,14 @@ export async function generateStoryScript(params: {
     .map(c => `- ${c.name}${c.description ? `: ${c.description}` : ""}`)
     .join("\n");
 
+  const titleInstruction = params.letAIDecideTitle
+    ? `- Title: Create an engaging, memorable title based on the story idea below`
+    : `- Title: "${params.title}"`;
+
   const prompt = `You are a children's book author. Create a complete story script for a ${params.pageCount}-page picture book.
 
 BOOK DETAILS:
-- Title: "${params.title}"
+${titleInstruction}
 - Art Style: ${params.artStyle}
 - Main Characters: ${characterNames}
 
@@ -130,10 +135,10 @@ ${params.description}
 
 INSTRUCTIONS:
 1. Create exactly ${params.pageCount + 1} pages (including cover as page 0)
-2. Page 0 is the COVER - no story text, just an exciting image description featuring the main characters and title
+2. Page 0 is the COVER - ${params.letAIDecideTitle ? "use your created title as the page title, " : ""}no story text, just an exciting image description featuring the main characters and title
 3. Pages 1-${params.pageCount} tell the complete story with beginning, middle, and end
 4. Each page needs:
-   - A descriptive title (2-5 words)
+   - A descriptive title (2-5 words)${params.letAIDecideTitle ? " - For page 0, this should be the book's main title you've created" : ""}
    - A detailed image description (what the illustrator should draw - be specific about character positions, expressions, settings, lighting, mood)
    - Story text (1-3 sentences that would appear on the page - appropriate for ages 4-8)
 5. Make sure ALL characters appear in the story naturally
@@ -143,7 +148,7 @@ Respond with ONLY a JSON array in this exact format:
 [
   {
     "pageNumber": 0,
-    "title": "Cover Title",
+    "title": "${params.letAIDecideTitle ? "Your Created Book Title Here" : "Cover Title"}",
     "imageDescription": "Detailed description of the cover image...",
     "storyText": ""
   },

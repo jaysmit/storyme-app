@@ -13,12 +13,12 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { title, description, pageCount, artStyle, characterIds } = body;
+    const { title, description, pageCount, artStyle, characterIds, letAIDecideTitle } = body;
 
-    // Validate required fields
-    if (!title || !pageCount || !artStyle) {
+    // Validate required fields (title is optional if AI decides)
+    if ((!title && !letAIDecideTitle) || !pageCount || !artStyle) {
       return NextResponse.json(
-        { error: "Missing required fields: title, pageCount, artStyle" },
+        { error: "Missing required fields: title (or letAIDecideTitle), pageCount, artStyle" },
         { status: 400 }
       );
     }
@@ -50,8 +50,14 @@ export async function POST(request: NextRequest) {
         ? artStyle.charAt(0).toUpperCase() + artStyle.slice(1)
         : artStyle;
 
+    // Determine the title to use
+    const effectiveTitle = letAIDecideTitle
+      ? `[AI will create an engaging title based on: ${description || `A story featuring ${characters.map(c => c.name).join(", ")}`}]`
+      : title;
+
     console.log("[generate-script] Generating script:", {
-      title,
+      title: effectiveTitle,
+      letAIDecideTitle,
       pageCount,
       artStyle: artStyleName,
       characterCount: characters.length,
@@ -59,11 +65,12 @@ export async function POST(request: NextRequest) {
 
     // Generate the script using OpenAI
     const pages = await generateStoryScript({
-      title,
+      title: letAIDecideTitle ? "" : title, // Empty title tells the function to let AI decide
       description: description || `A story featuring ${characters.map(c => c.name).join(", ")}`,
       pageCount,
       artStyle: artStyleName,
       characters,
+      letAIDecideTitle,
     });
 
     console.log("[generate-script] Generated", pages.length, "pages");

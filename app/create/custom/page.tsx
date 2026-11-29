@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
+import BookViewer from "@/components/BookViewer";
 import { createClient } from "@/lib/supabase/client";
 import type { Character } from "@/lib/types";
 import type { User } from "@supabase/supabase-js";
@@ -27,7 +28,12 @@ interface ScriptPage {
   storyText: string;
   isApproved: boolean;
   isEditing: boolean;
+  editMode: "direct" | "ai"; // Direct text editing or AI regeneration
   editFeedback: string;
+  // Temporary edit values for direct editing
+  editTitle: string;
+  editImageDescription: string;
+  editStoryText: string;
   isRegenerating: boolean;
 }
 
@@ -88,6 +94,7 @@ function CustomStoryPageInner() {
 
   // Step 2: Book description + Art style
   const [bookTitle, setBookTitle] = useState("");
+  const [letAIDecideTitle, setLetAIDecideTitle] = useState(false);
   const [bookDescription, setBookDescription] = useState("");
   const [pageCount, setPageCount] = useState(10);
   const [showExampleModal, setShowExampleModal] = useState(false);
@@ -96,10 +103,18 @@ function CustomStoryPageInner() {
   const [styleReferenceImages, setStyleReferenceImages] = useState<ReferenceImage[]>([]);
   const styleFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Step 4: Script review
+  // Step 3: Script review
   const [scriptPages, setScriptPages] = useState<ScriptPage[]>([]);
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
   const [scriptGenerated, setScriptGenerated] = useState(false);
+
+  // Step 4: Image generation
+  const [generatedPages, setGeneratedPages] = useState<{ page_number: number; url: string; title: string; story_text?: string }[]>([]);
+  const [isGeneratingImages, setIsGeneratingImages] = useState(false);
+  const [generationProgress, setGenerationProgress] = useState(0);
+  const [generationStartTime, setGenerationStartTime] = useState<number | null>(null);
+  const [currentGeneratingPage, setCurrentGeneratingPage] = useState(0);
+  const [generationError, setGenerationError] = useState<string | null>(null);
 
   // Step 2: Reference images (embedded in describe step)
   const [referenceImages, setReferenceImages] = useState<ReferenceImage[]>([]);
@@ -197,9 +212,10 @@ function CustomStoryPageInner() {
       case "crew":
         return selectedCharacterIds.size > 0;
       case "describe":
-        // Need title, style, and if custom style then description
+        // Need title (or AI decides), style, and if custom style then description
+        const titleValid = letAIDecideTitle || bookTitle.trim() !== "";
         const styleValid = selectedStyle !== null && (selectedStyle !== "custom" || customStyleDescription.trim() !== "");
-        return bookTitle.trim() !== "" && styleValid;
+        return titleValid && styleValid;
       case "script":
         // All pages must be approved to proceed
         return scriptGenerated && scriptPages.length > 0 && scriptPages.every(p => p.isApproved);
@@ -217,11 +233,12 @@ function CustomStoryPageInner() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: bookTitle,
+          title: letAIDecideTitle ? "" : bookTitle,
           description: bookDescription,
           pageCount,
           artStyle: selectedStyle,
           characterIds: orderedCharacterIds,
+          letAIDecideTitle,
         }),
       });
 
@@ -239,9 +256,21 @@ function CustomStoryPageInner() {
         storyText: p.storyText,
         isApproved: false,
         isEditing: false,
+        editMode: "direct" as const,
         editFeedback: "",
+        editTitle: p.title,
+        editImageDescription: p.imageDescription,
+        editStoryText: p.storyText,
         isRegenerating: false,
       }));
+
+      // If AI decided the title, update the book title from cover page
+      if (letAIDecideTitle && data.pages.length > 0) {
+        const coverPage = data.pages.find((p: { pageNumber: number; title: string }) => p.pageNumber === 0);
+        if (coverPage?.title) {
+          setBookTitle(coverPage.title);
+        }
+      }
 
       setScriptPages(generatedPages);
       setScriptGenerated(true);
@@ -268,21 +297,67 @@ function CustomStoryPageInner() {
   // Start editing a page
   const startEditingPage = (pageId: string) => {
     setScriptPages(prev => prev.map(p =>
-      p.id === pageId ? { ...p, isEditing: true } : p
+      p.id === pageId ? {
+        ...p,
+        isEditing: true,
+        editMode: "direct",
+        editTitle: p.title,
+        editImageDescription: p.imageDescription,
+        editStoryText: p.storyText,
+        editFeedback: "",
+      } : p
     ));
   };
 
   // Cancel editing a page
   const cancelEditingPage = (pageId: string) => {
     setScriptPages(prev => prev.map(p =>
-      p.id === pageId ? { ...p, isEditing: false, editFeedback: "" } : p
+      p.id === pageId ? {
+        ...p,
+        isEditing: false,
+        editFeedback: "",
+        editTitle: p.title,
+        editImageDescription: p.imageDescription,
+        editStoryText: p.storyText,
+      } : p
     ));
   };
 
-  // Update edit feedback for a page
+  // Toggle between direct and AI edit modes
+  const toggleEditMode = (pageId: string) => {
+    setScriptPages(prev => prev.map(p =>
+      p.id === pageId ? {
+        ...p,
+        editMode: p.editMode === "direct" ? "ai" : "direct"
+      } : p
+    ));
+  };
+
+  // Update edit feedback for a page (AI mode)
   const updateEditFeedback = (pageId: string, feedback: string) => {
     setScriptPages(prev => prev.map(p =>
       p.id === pageId ? { ...p, editFeedback: feedback } : p
+    ));
+  };
+
+  // Update direct edit fields
+  const updateEditField = (pageId: string, field: "editTitle" | "editImageDescription" | "editStoryText", value: string) => {
+    setScriptPages(prev => prev.map(p =>
+      p.id === pageId ? { ...p, [field]: value } : p
+    ));
+  };
+
+  // Save direct edits
+  const saveDirectEdits = (pageId: string) => {
+    setScriptPages(prev => prev.map(p =>
+      p.id === pageId ? {
+        ...p,
+        title: p.editTitle,
+        imageDescription: p.editImageDescription,
+        storyText: p.editStoryText,
+        isEditing: false,
+        isApproved: false, // Reset approval after edit
+      } : p
     ));
   };
 
@@ -391,6 +466,62 @@ function CustomStoryPageInner() {
   const calculateTokenCost = () => {
     // Cover (1) + interior pages
     return 1 + (pageCount * TOKENS_PER_PAGE);
+  };
+
+  // Generate images for the book
+  const generateImages = async () => {
+    setIsGeneratingImages(true);
+    setGenerationStartTime(Date.now());
+    setGenerationError(null);
+    setGeneratedPages([]);
+    setCurrentGeneratingPage(0);
+
+    const totalPages = scriptPages.length;
+
+    try {
+      // Generate images one at a time for progress tracking
+      for (let i = 0; i < scriptPages.length; i++) {
+        const page = scriptPages[i];
+        setCurrentGeneratingPage(page.pageNumber);
+        setGenerationProgress(Math.round((i / totalPages) * 100));
+
+        const response = await fetch("/api/custom-story/generate-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pageNumber: page.pageNumber,
+            title: page.title,
+            imageDescription: page.imageDescription,
+            storyText: page.storyText,
+            artStyle: selectedStyle,
+            customStyleDescription: selectedStyle === "custom" ? customStyleDescription : undefined,
+            characterIds: orderedCharacterIds,
+            bookTitle,
+          }),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || `Failed to generate image for page ${page.pageNumber}`);
+        }
+
+        const data = await response.json();
+
+        setGeneratedPages(prev => [...prev, {
+          page_number: page.pageNumber,
+          url: data.imageUrl,
+          title: page.title,
+          story_text: page.storyText,
+        }]);
+      }
+
+      setGenerationProgress(100);
+    } catch (error) {
+      console.error("Image generation failed:", error);
+      setGenerationError(error instanceof Error ? error.message : "Failed to generate images");
+    } finally {
+      setIsGeneratingImages(false);
+    }
   };
 
   const nextStep = () => {
@@ -769,21 +900,6 @@ function CustomStoryPageInner() {
                 </div>
               </div>
 
-              {/* Book Title */}
-              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
-                <label className="block text-white font-bold mb-3">
-                  Book Title <span className="text-accent-gold">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={bookTitle}
-                  onChange={(e) => setBookTitle(e.target.value)}
-                  placeholder="Enter your book title..."
-                  className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors"
-                  maxLength={100}
-                />
-              </div>
-
               {/* Art Style Selection */}
               <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
                 <label className="block text-white font-bold mb-3">
@@ -1052,6 +1168,45 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   onChange={(e) => handleReferenceUpload(e.target.files)}
                   className="hidden"
                 />
+              </div>
+
+              {/* Book Title */}
+              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
+                <div className="flex items-center justify-between mb-3">
+                  <label className="text-white font-bold">
+                    Book Title {!letAIDecideTitle && <span className="text-accent-gold">*</span>}
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={letAIDecideTitle}
+                      onChange={(e) => {
+                        setLetAIDecideTitle(e.target.checked);
+                        if (e.target.checked) {
+                          setBookTitle(""); // Clear title when AI decides
+                        }
+                      }}
+                      className="w-4 h-4 rounded border-brand-purple-muted bg-brand-dark text-accent-gold focus:ring-accent-gold focus:ring-offset-0"
+                    />
+                    <span className="text-sm text-text-muted hover:text-white transition-colors">
+                      Let AI decide
+                    </span>
+                  </label>
+                </div>
+                {letAIDecideTitle ? (
+                  <div className="bg-brand-dark/50 border border-brand-purple-muted rounded-xl px-4 py-3 text-text-muted italic">
+                    The AI will create a title based on your story description. You can edit it in the script review step.
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    value={bookTitle}
+                    onChange={(e) => setBookTitle(e.target.value)}
+                    placeholder="Enter your book title..."
+                    className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors"
+                    maxLength={100}
+                  />
+                )}
               </div>
 
               {/* Page Count Slider */}
@@ -1413,44 +1568,133 @@ Use #01, #02 etc. to reference your uploaded images.`}
                         {/* Edit Panel */}
                         {page.isEditing && (
                           <div className="p-4 bg-brand-dark/30 border-t border-brand-purple-muted">
-                            <label className="text-sm text-white font-bold mb-2 block">
-                              What changes would you like?
-                            </label>
-                            <textarea
-                              value={page.editFeedback}
-                              onChange={(e) => updateEditFeedback(page.id, e.target.value)}
-                              placeholder="Describe the changes you want... e.g., 'Make the scene more dramatic' or 'Change the setting to a forest'"
-                              rows={3}
-                              className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none mb-3"
-                            />
-                            <div className="flex gap-2">
+                            {/* Edit Mode Toggle */}
+                            <div className="flex items-center gap-2 mb-4">
                               <button
-                                onClick={() => regeneratePage(page.id)}
-                                disabled={!page.editFeedback.trim() || page.isRegenerating}
-                                className="bg-accent-teal text-white font-bold px-4 py-2 rounded-lg hover:bg-accent-teal/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                                onClick={() => toggleEditMode(page.id)}
+                                className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-colors ${
+                                  page.editMode === "direct"
+                                    ? "bg-accent-gold text-brand-dark"
+                                    : "bg-brand-purple-muted text-text-muted hover:text-white"
+                                }`}
                               >
-                                {page.isRegenerating ? (
-                                  <>
-                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                    Updating...
-                                  </>
-                                ) : (
-                                  <>
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                      <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16" />
-                                    </svg>
-                                    Update Page
-                                  </>
-                                )}
+                                Edit Text
                               </button>
                               <button
-                                onClick={() => cancelEditingPage(page.id)}
-                                disabled={page.isRegenerating}
-                                className="text-text-muted font-bold px-4 py-2 rounded-lg hover:text-white transition-colors"
+                                onClick={() => toggleEditMode(page.id)}
+                                className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-colors ${
+                                  page.editMode === "ai"
+                                    ? "bg-accent-teal text-white"
+                                    : "bg-brand-purple-muted text-text-muted hover:text-white"
+                                }`}
                               >
-                                Cancel
+                                Ask AI
                               </button>
                             </div>
+
+                            {/* Direct Editing Mode */}
+                            {page.editMode === "direct" && (
+                              <div className="space-y-4">
+                                {/* Title */}
+                                <div>
+                                  <label className="text-xs text-text-muted uppercase tracking-wide mb-1 block">
+                                    {page.pageNumber === 0 ? "Cover Title" : "Page Title"}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={page.editTitle}
+                                    onChange={(e) => updateEditField(page.id, "editTitle", e.target.value)}
+                                    className="w-full bg-brand-dark border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors"
+                                  />
+                                </div>
+
+                                {/* Image Description */}
+                                <div>
+                                  <label className="text-xs text-text-muted uppercase tracking-wide mb-1 block">Image Description</label>
+                                  <textarea
+                                    value={page.editImageDescription}
+                                    onChange={(e) => updateEditField(page.id, "editImageDescription", e.target.value)}
+                                    rows={3}
+                                    className="w-full bg-brand-dark border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none"
+                                  />
+                                </div>
+
+                                {/* Story Text (not for cover) */}
+                                {page.pageNumber > 0 && (
+                                  <div>
+                                    <label className="text-xs text-text-muted uppercase tracking-wide mb-1 block">Story Text</label>
+                                    <textarea
+                                      value={page.editStoryText}
+                                      onChange={(e) => updateEditField(page.id, "editStoryText", e.target.value)}
+                                      rows={2}
+                                      className="w-full bg-brand-dark border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none"
+                                    />
+                                  </div>
+                                )}
+
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => saveDirectEdits(page.id)}
+                                    className="bg-accent-gold text-brand-dark font-bold px-4 py-2 rounded-lg hover:bg-accent-gold-light transition-colors flex items-center gap-2"
+                                  >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                      <polyline points="20 6 9 17 4 12" />
+                                    </svg>
+                                    Save Changes
+                                  </button>
+                                  <button
+                                    onClick={() => cancelEditingPage(page.id)}
+                                    className="text-text-muted font-bold px-4 py-2 rounded-lg hover:text-white transition-colors"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* AI Regeneration Mode */}
+                            {page.editMode === "ai" && (
+                              <div>
+                                <label className="text-sm text-white font-bold mb-2 block">
+                                  What changes would you like the AI to make?
+                                </label>
+                                <textarea
+                                  value={page.editFeedback}
+                                  onChange={(e) => updateEditFeedback(page.id, e.target.value)}
+                                  placeholder="Describe the changes you want... e.g., 'Make the scene more dramatic' or 'Change the setting to a forest'"
+                                  rows={3}
+                                  className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none mb-3"
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => regeneratePage(page.id)}
+                                    disabled={!page.editFeedback.trim() || page.isRegenerating}
+                                    className="bg-accent-teal text-white font-bold px-4 py-2 rounded-lg hover:bg-accent-teal/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                                  >
+                                    {page.isRegenerating ? (
+                                      <>
+                                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        Updating...
+                                      </>
+                                    ) : (
+                                      <>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                          <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16" />
+                                        </svg>
+                                        Regenerate with AI
+                                      </>
+                                    )}
+                                  </button>
+                                  <button
+                                    onClick={() => cancelEditingPage(page.id)}
+                                    disabled={page.isRegenerating}
+                                    className="text-text-muted font-bold px-4 py-2 rounded-lg hover:text-white transition-colors"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -1486,145 +1730,196 @@ Use #01, #02 etc. to reference your uploaded images.`}
             </div>
           )}
 
-          {/* Step 5: Generate */}
+          {/* Step 4: Generate */}
           {currentStep === "generate" && (
             <div>
               <div className="text-center mb-10">
                 <h1 className="text-4xl font-black text-white mb-3">
-                  Review & Generate
+                  {isGeneratingImages ? "Generating Your Book" : generatedPages.length > 0 ? "Your Book Preview" : "Generate Your Book"}
                 </h1>
                 <p className="text-lg text-text-muted max-w-2xl mx-auto">
-                  Review your book details and generate your custom storybook.
+                  {isGeneratingImages
+                    ? `Creating page ${currentGeneratingPage + 1} of ${scriptPages.length}...`
+                    : generatedPages.length > 0
+                    ? "Preview your generated book below."
+                    : "Review your book details and start generating images."
+                  }
                 </p>
               </div>
 
-              {/* Book Summary */}
-              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
-                <h3 className="text-xl font-black text-white mb-6">Your Book</h3>
-
-                {/* Title & Style */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                  <div className="bg-brand-dark rounded-xl p-4">
-                    <label className="text-xs text-text-muted uppercase tracking-wide">Title</label>
-                    <p className="text-white font-bold text-lg mt-1">{bookTitle}</p>
-                  </div>
-                  <div className="bg-brand-dark rounded-xl p-4">
-                    <label className="text-xs text-text-muted uppercase tracking-wide">Art Style</label>
-                    <p className="text-white font-bold text-lg mt-1">
-                      {selectedStyle === "custom"
-                        ? "🎨 Custom Style"
-                        : `🎨 ${artStyles.find(s => s.id === selectedStyle)?.name || "Not selected"}`
-                      }
-                    </p>
-                  </div>
+              {/* Error Display */}
+              {generationError && (
+                <div className="bg-red-500/20 border border-red-500/50 rounded-2xl p-4 mb-6 text-center">
+                  <p className="text-red-400 font-bold mb-2">Generation Error</p>
+                  <p className="text-red-300 text-sm">{generationError}</p>
+                  <button
+                    onClick={() => {
+                      setGenerationError(null);
+                      generateImages();
+                    }}
+                    className="mt-3 px-4 py-2 bg-red-500 text-white font-bold rounded-lg hover:bg-red-400 transition-colors"
+                  >
+                    Try Again
+                  </button>
                 </div>
+              )}
 
-                {/* Description */}
-                {bookDescription && (
-                  <div className="bg-brand-dark rounded-xl p-4 mb-6">
-                    <label className="text-xs text-text-muted uppercase tracking-wide">Story Description</label>
-                    <p className="text-white mt-2 text-sm whitespace-pre-line">{bookDescription}</p>
-                  </div>
-                )}
+              {/* Book Viewer - Show during generation or after completion */}
+              {(isGeneratingImages || generatedPages.length > 0) && (
+                <div className="mb-8">
+                  <BookViewer
+                    pages={generatedPages}
+                    title={bookTitle}
+                    isGenerating={isGeneratingImages}
+                    generatingProgress={generationProgress}
+                    generationStartTime={generationStartTime || undefined}
+                  />
+                </div>
+              )}
 
-                {/* Crew */}
-                <div className="mb-6">
-                  <label className="text-xs text-text-muted uppercase tracking-wide mb-3 block">Crew ({orderedCharacterIds.length} characters)</label>
-                  <div className="flex flex-wrap gap-3">
-                    {getSelectedCharactersInOrder().map((char, index) => (
-                      <div key={char.id} className="flex items-center gap-2 bg-brand-dark rounded-full pl-1 pr-3 py-1">
-                        <div className="w-8 h-8 rounded-full overflow-hidden bg-brand-purple-muted">
-                          {char.generated_image_url || char.original_photo_url ? (
-                            <img
-                              src={char.generated_image_url || char.original_photo_url || ""}
-                              alt={char.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs text-text-muted font-bold">
-                              {char.name.charAt(0)}
-                            </div>
-                          )}
-                        </div>
-                        <span className="text-white text-sm font-medium">{char.name}</span>
-                        <span className="text-accent-gold text-xs font-bold">#{index + 1}</span>
+              {/* Pre-generation Summary */}
+              {!isGeneratingImages && generatedPages.length === 0 && !generationError && (
+                <>
+                  {/* Book Summary */}
+                  <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
+                    <h3 className="text-xl font-black text-white mb-6">Your Book</h3>
+
+                    {/* Title & Style */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                      <div className="bg-brand-dark rounded-xl p-4">
+                        <label className="text-xs text-text-muted uppercase tracking-wide">Title</label>
+                        <p className="text-white font-bold text-lg mt-1">{bookTitle}</p>
                       </div>
-                    ))}
-                  </div>
-                </div>
+                      <div className="bg-brand-dark rounded-xl p-4">
+                        <label className="text-xs text-text-muted uppercase tracking-wide">Art Style</label>
+                        <p className="text-white font-bold text-lg mt-1">
+                          {selectedStyle === "custom"
+                            ? "🎨 Custom Style"
+                            : `🎨 ${artStyles.find(s => s.id === selectedStyle)?.name || "Not selected"}`
+                          }
+                        </p>
+                      </div>
+                    </div>
 
-                {/* Style */}
-                <div className="flex items-center gap-4 bg-brand-dark rounded-xl p-4">
-                  <div className="w-12 h-12 rounded-lg overflow-hidden bg-brand-purple-muted flex items-center justify-center shrink-0">
-                    {selectedStyle === "custom" ? (
-                      <span className="text-xl">🎨</span>
-                    ) : artStyles.find(s => s.id === selectedStyle)?.preview ? (
-                      <Image
-                        src={artStyles.find(s => s.id === selectedStyle)?.preview || ""}
-                        alt="Style"
-                        width={48}
-                        height={48}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-xl">🎨</span>
-                    )}
+                    {/* Script Pages Preview */}
+                    <div className="mb-6">
+                      <label className="text-xs text-text-muted uppercase tracking-wide mb-3 block">
+                        Script ({scriptPages.length} pages)
+                      </label>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        {scriptPages.slice(0, 8).map(page => (
+                          <div key={page.id} className="bg-brand-dark rounded-lg p-2">
+                            <div className="text-accent-gold text-xs font-bold mb-1">
+                              {page.pageNumber === 0 ? "Cover" : `Page ${page.pageNumber}`}
+                            </div>
+                            <div className="text-white text-xs truncate">{page.title}</div>
+                          </div>
+                        ))}
+                        {scriptPages.length > 8 && (
+                          <div className="bg-brand-dark rounded-lg p-2 flex items-center justify-center">
+                            <span className="text-text-muted text-xs">+{scriptPages.length - 8} more</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Crew */}
+                    <div className="mb-6">
+                      <label className="text-xs text-text-muted uppercase tracking-wide mb-3 block">Crew ({orderedCharacterIds.length} characters)</label>
+                      <div className="flex flex-wrap gap-3">
+                        {getSelectedCharactersInOrder().map((char, index) => (
+                          <div key={char.id} className="flex items-center gap-2 bg-brand-dark rounded-full pl-1 pr-3 py-1">
+                            <div className="w-8 h-8 rounded-full overflow-hidden bg-brand-purple-muted">
+                              {char.generated_image_url || char.original_photo_url ? (
+                                <img
+                                  src={char.generated_image_url || char.original_photo_url || ""}
+                                  alt={char.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-xs text-text-muted font-bold">
+                                  {char.name.charAt(0)}
+                                </div>
+                              )}
+                            </div>
+                            <span className="text-white text-sm font-medium">{char.name}</span>
+                            <span className="text-accent-gold text-xs font-bold">#{index + 1}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="text-xs text-text-muted uppercase tracking-wide">Art Style</label>
-                    <p className="text-white font-bold">
-                      {selectedStyle === "custom" ? "Custom Style" : artStyles.find(s => s.id === selectedStyle)?.name}
+
+                  {/* Token Cost */}
+                  <div className="bg-gradient-to-br from-accent-gold/20 to-accent-gold/5 border border-accent-gold/30 rounded-3xl p-6 mb-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-xl font-black text-white">Generation Cost</h3>
+                      <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
+                          <circle cx="12" cy="12" r="10" />
+                          <path d="M12 6v6l4 2" />
+                        </svg>
+                        <span className="text-accent-gold font-black text-xl">{scriptPages.length} tokens</span>
+                      </div>
+                    </div>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between text-text-muted">
+                        <span>Cover page</span>
+                        <span>1 token</span>
+                      </div>
+                      <div className="flex justify-between text-text-muted">
+                        <span>Interior pages ({scriptPages.length - 1} pages)</span>
+                        <span>{scriptPages.length - 1} tokens</span>
+                      </div>
+                      <div className="border-t border-brand-purple-muted pt-2 mt-2 flex justify-between text-white font-bold">
+                        <span>Total</span>
+                        <span>{scriptPages.length} tokens</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Generate Button */}
+                  <div className="text-center">
+                    <button
+                      onClick={generateImages}
+                      disabled={isGeneratingImages}
+                      className="bg-accent-gold text-brand-dark font-extrabold px-12 py-5 rounded-full text-xl hover:bg-accent-gold-light transition-colors inline-flex items-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                      </svg>
+                      Generate My Book
+                    </button>
+                    <p className="text-text-muted text-sm mt-4">
+                      This will generate {scriptPages.length} images using {scriptPages.length} tokens.
                     </p>
                   </div>
-                </div>
-              </div>
+                </>
+              )}
 
-              {/* Token Cost */}
-              <div className="bg-gradient-to-br from-accent-gold/20 to-accent-gold/5 border border-accent-gold/30 rounded-3xl p-6 mb-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-black text-white">Generation Cost</h3>
-                  <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
-                      <circle cx="12" cy="12" r="10" />
-                      <path d="M12 6v6l4 2" />
-                    </svg>
-                    <span className="text-accent-gold font-black text-xl">{calculateTokenCost()} tokens</span>
+              {/* Post-generation Actions */}
+              {!isGeneratingImages && generatedPages.length > 0 && generatedPages.length === scriptPages.length && (
+                <div className="text-center">
+                  <div className="bg-green-500/20 border border-green-500/50 rounded-2xl p-6 mb-6">
+                    <div className="text-4xl mb-2">✅</div>
+                    <h3 className="text-xl font-black text-white mb-2">Book Generated!</h3>
+                    <p className="text-text-muted">
+                      All {generatedPages.length} pages have been generated successfully.
+                    </p>
+                  </div>
+                  <div className="flex justify-center gap-4">
+                    <button
+                      onClick={nextStep}
+                      className="bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full text-lg hover:bg-accent-gold-light transition-colors inline-flex items-center gap-2"
+                    >
+                      Continue to Edit
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M5 12h14M12 5l7 7-7 7" />
+                      </svg>
+                    </button>
                   </div>
                 </div>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between text-text-muted">
-                    <span>Cover page</span>
-                    <span>1 token</span>
-                  </div>
-                  <div className="flex justify-between text-text-muted">
-                    <span>Interior pages ({pageCount} pages)</span>
-                    <span>{pageCount} tokens</span>
-                  </div>
-                  <div className="border-t border-brand-purple-muted pt-2 mt-2 flex justify-between text-white font-bold">
-                    <span>Total</span>
-                    <span>{calculateTokenCost()} tokens</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Generate Button */}
-              <div className="text-center">
-                <button
-                  onClick={() => {
-                    // TODO: Implement actual generation
-                    alert("Generation coming soon! This will create your custom book.");
-                  }}
-                  className="bg-accent-gold text-brand-dark font-extrabold px-12 py-5 rounded-full text-xl hover:bg-accent-gold-light transition-colors inline-flex items-center gap-3"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                  </svg>
-                  Generate My Book
-                </button>
-                <p className="text-text-muted text-sm mt-4">
-                  Generation typically takes 2-5 minutes depending on page count.
-                </p>
-              </div>
+              )}
             </div>
           )}
 
