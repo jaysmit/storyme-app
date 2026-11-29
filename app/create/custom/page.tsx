@@ -31,15 +31,14 @@ interface ScriptPage {
   isRegenerating: boolean;
 }
 
-type Step = "crew" | "describe" | "style" | "script" | "generate" | "edit";
+type Step = "crew" | "describe" | "script" | "generate" | "edit";
 
 const steps: { key: Step; label: string; number: number }[] = [
   { key: "crew", label: "Choose crew", number: 1 },
   { key: "describe", label: "Describe book", number: 2 },
-  { key: "style", label: "Choose style", number: 3 },
-  { key: "script", label: "Review script", number: 4 },
-  { key: "generate", label: "Generate", number: 5 },
-  { key: "edit", label: "Edit & refine", number: 6 },
+  { key: "script", label: "Review script", number: 3 },
+  { key: "generate", label: "Generate", number: 4 },
+  { key: "edit", label: "Edit & refine", number: 5 },
 ];
 
 // Pre-defined art styles
@@ -52,18 +51,6 @@ const artStyles = [
   { id: "custom", name: "Custom Style", desc: "Create your own style with reference images", preview: null },
 ];
 
-// Story themes
-const storyThemes = [
-  { id: "adventure", label: "Adventure", emoji: "⛵" },
-  { id: "fantasy", label: "Fantasy", emoji: "🐉" },
-  { id: "magical", label: "Magical", emoji: "✨" },
-  { id: "sports", label: "Sports", emoji: "🏆" },
-  { id: "superhero", label: "Superhero", emoji: "🦸" },
-  { id: "space", label: "Space", emoji: "🚀" },
-  { id: "animals", label: "Animals", emoji: "🐾" },
-  { id: "everyday", label: "Everyday Life", emoji: "🏠" },
-  { id: "other", label: "Other", emoji: "✏️" },
-];
 
 // Token cost per page for custom stories
 const TOKENS_PER_PAGE = 1;
@@ -99,15 +86,11 @@ function CustomStoryPageInner() {
   const [selectedCharacterIds, setSelectedCharacterIds] = useState<Set<string>>(new Set());
   const [orderedCharacterIds, setOrderedCharacterIds] = useState<string[]>([]);
 
-  // Step 2: Book description
+  // Step 2: Book description + Art style
   const [bookTitle, setBookTitle] = useState("");
   const [bookDescription, setBookDescription] = useState("");
-  const [selectedTheme, setSelectedTheme] = useState<string | null>(null);
-  const [customThemeText, setCustomThemeText] = useState("");
   const [pageCount, setPageCount] = useState(10);
   const [showExampleModal, setShowExampleModal] = useState(false);
-
-  // Step 3: Art style
   const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
   const [customStyleDescription, setCustomStyleDescription] = useState("");
   const [styleReferenceImages, setStyleReferenceImages] = useState<ReferenceImage[]>([]);
@@ -214,11 +197,9 @@ function CustomStoryPageInner() {
       case "crew":
         return selectedCharacterIds.size > 0;
       case "describe":
-        // If "other" theme selected, require custom theme text
-        const themeValid = selectedTheme !== null && (selectedTheme !== "other" || customThemeText.trim() !== "");
-        return bookTitle.trim() !== "" && themeValid;
-      case "style":
-        return selectedStyle !== null && (selectedStyle !== "custom" || customStyleDescription.trim() !== "");
+        // Need title, style, and if custom style then description
+        const styleValid = selectedStyle !== null && (selectedStyle !== "custom" || customStyleDescription.trim() !== "");
+        return bookTitle.trim() !== "" && styleValid;
       case "script":
         // All pages must be approved to proceed
         return scriptGenerated && scriptPages.length > 0 && scriptPages.every(p => p.isApproved);
@@ -227,37 +208,49 @@ function CustomStoryPageInner() {
     }
   };
 
-  // Generate initial script from AI (placeholder for now)
+  // Generate initial script from AI
   const generateScript = async () => {
     setIsGeneratingScript(true);
 
-    // TODO: Replace with actual AI API call
-    // For now, generate placeholder pages based on pageCount
-    await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate API delay
+    try {
+      const response = await fetch("/api/custom-story/generate-script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: bookTitle,
+          description: bookDescription,
+          pageCount,
+          artStyle: selectedStyle,
+          characterIds: orderedCharacterIds,
+        }),
+      });
 
-    const generatedPages: ScriptPage[] = [];
-    for (let i = 0; i <= pageCount; i++) {
-      const isCover = i === 0;
-      generatedPages.push({
-        id: `page-${i}`,
-        pageNumber: i,
-        title: isCover ? bookTitle : `Chapter ${i}`,
-        imageDescription: isCover
-          ? `Cover illustration showing the main characters in an exciting pose with the title "${bookTitle}" prominently displayed.`
-          : `Scene ${i}: [AI will generate detailed image description based on your story]`,
-        storyText: isCover
-          ? ""
-          : `[AI will generate story text for page ${i} based on your description]`,
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Failed to generate script");
+      }
+
+      const data = await response.json();
+      const generatedPages: ScriptPage[] = data.pages.map((p: { pageNumber: number; title: string; imageDescription: string; storyText: string }) => ({
+        id: `page-${p.pageNumber}`,
+        pageNumber: p.pageNumber,
+        title: p.title,
+        imageDescription: p.imageDescription,
+        storyText: p.storyText,
         isApproved: false,
         isEditing: false,
         editFeedback: "",
         isRegenerating: false,
-      });
-    }
+      }));
 
-    setScriptPages(generatedPages);
-    setScriptGenerated(true);
-    setIsGeneratingScript(false);
+      setScriptPages(generatedPages);
+      setScriptGenerated(true);
+    } catch (error) {
+      console.error("Failed to generate script:", error);
+      alert(error instanceof Error ? error.message : "Failed to generate script. Please try again.");
+    } finally {
+      setIsGeneratingScript(false);
+    }
   };
 
   // Toggle page approval
@@ -302,20 +295,51 @@ function CustomStoryPageInner() {
       p.id === pageId ? { ...p, isRegenerating: true } : p
     ));
 
-    // TODO: Replace with actual AI API call
-    await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate API delay
+    try {
+      const response = await fetch("/api/custom-story/regenerate-page", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPage: {
+            pageNumber: page.pageNumber,
+            title: page.title,
+            imageDescription: page.imageDescription,
+            storyText: page.storyText,
+          },
+          feedback: page.editFeedback,
+          bookTitle,
+          artStyle: selectedStyle,
+          characterIds: orderedCharacterIds,
+        }),
+      });
 
-    setScriptPages(prev => prev.map(p =>
-      p.id === pageId ? {
-        ...p,
-        imageDescription: `[Updated based on feedback: "${page.editFeedback}"]`,
-        storyText: p.pageNumber === 0 ? "" : `[Updated story text based on feedback]`,
-        isRegenerating: false,
-        isEditing: false,
-        editFeedback: "",
-        isApproved: false, // Reset approval after edit
-      } : p
-    ));
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Failed to regenerate page");
+      }
+
+      const data = await response.json();
+      const updatedPage = data.page;
+
+      setScriptPages(prev => prev.map(p =>
+        p.id === pageId ? {
+          ...p,
+          title: updatedPage.title,
+          imageDescription: updatedPage.imageDescription,
+          storyText: updatedPage.storyText,
+          isRegenerating: false,
+          isEditing: false,
+          editFeedback: "",
+          isApproved: false, // Reset approval after edit
+        } : p
+      ));
+    } catch (error) {
+      console.error("Failed to regenerate page:", error);
+      alert(error instanceof Error ? error.message : "Failed to regenerate page. Please try again.");
+      setScriptPages(prev => prev.map(p =>
+        p.id === pageId ? { ...p, isRegenerating: false } : p
+      ));
+    }
   };
 
   // Delete a page
@@ -367,35 +391,6 @@ function CustomStoryPageInner() {
   const calculateTokenCost = () => {
     // Cover (1) + interior pages
     return 1 + (pageCount * TOKENS_PER_PAGE);
-  };
-
-  // Handle style reference image upload
-  const handleStyleReferenceUpload = (files: FileList | null) => {
-    if (!files) return;
-
-    for (const file of Array.from(files)) {
-      if (!file.type.startsWith("image/")) continue;
-      if (styleReferenceImages.length >= 5) break; // Max 5 style references
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        const nextNum = styleReferenceImages.length + 1;
-        const paddedId = `#S${String(nextNum).padStart(2, "0")}`;
-
-        setStyleReferenceImages(prev => [...prev, {
-          id: paddedId,
-          url: reader.result as string,
-          name: file.name,
-          uploadedAt: new Date()
-        }]);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  // Delete style reference image
-  const deleteStyleReferenceImage = (id: string) => {
-    setStyleReferenceImages(prev => prev.filter(r => r.id !== id));
   };
 
   const nextStep = () => {
@@ -789,39 +784,115 @@ function CustomStoryPageInner() {
                 />
               </div>
 
-              {/* Theme Selection */}
+              {/* Art Style Selection */}
               <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
                 <label className="block text-white font-bold mb-3">
-                  Theme <span className="text-accent-gold">*</span>
+                  Art Style <span className="text-accent-gold">*</span>
                 </label>
-                <div className="grid grid-cols-3 md:grid-cols-9 gap-3">
-                  {storyThemes.map((theme) => (
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  {artStyles.map((style) => (
                     <button
-                      key={theme.id}
-                      onClick={() => setSelectedTheme(theme.id)}
-                      className={`flex flex-col items-center p-3 rounded-xl border-2 transition-all ${
-                        selectedTheme === theme.id
+                      key={style.id}
+                      onClick={() => setSelectedStyle(style.id)}
+                      className={`relative p-3 rounded-xl border-2 transition-all text-left ${
+                        selectedStyle === style.id
                           ? "border-accent-gold bg-accent-gold/10"
                           : "border-brand-purple-muted bg-brand-dark hover:border-accent-gold/50"
                       }`}
                     >
-                      <span className="text-2xl mb-1">{theme.emoji}</span>
-                      <span className="text-xs text-white font-medium truncate w-full text-center">
-                        {theme.label}
-                      </span>
+                      <div className="aspect-video rounded-lg overflow-hidden mb-2 bg-brand-purple-muted flex items-center justify-center">
+                        {style.preview ? (
+                          <Image
+                            src={style.preview}
+                            alt={style.name}
+                            width={200}
+                            height={113}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-3xl">🎨</span>
+                        )}
+                      </div>
+                      <h4 className="font-bold text-white text-sm">{style.name}</h4>
+                      <p className="text-xs text-text-muted">{style.desc}</p>
+                      {selectedStyle === style.id && (
+                        <div className="absolute top-2 right-2 w-5 h-5 bg-accent-gold rounded-full flex items-center justify-center">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="text-brand-dark">
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        </div>
+                      )}
                     </button>
                   ))}
                 </div>
-                {/* Custom theme text input */}
-                {selectedTheme === "other" && (
-                  <div className="mt-4">
+
+                {/* Custom Style Options */}
+                {selectedStyle === "custom" && (
+                  <div className="mt-4 p-4 bg-brand-dark rounded-xl border border-brand-purple-muted">
+                    <label className="block text-white font-bold mb-2 text-sm">Describe your style</label>
+                    <textarea
+                      value={customStyleDescription}
+                      onChange={(e) => setCustomStyleDescription(e.target.value)}
+                      placeholder="Describe the visual style you want. e.g., 'Soft pastel watercolors with dreamy lighting, similar to classic children's book illustrations...'"
+                      rows={3}
+                      className="w-full bg-brand-purple-light border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none text-sm mb-3"
+                    />
+
+                    {/* Style reference images */}
+                    <label className="block text-white font-bold mb-2 text-sm">Style references (optional)</label>
+                    <div className="flex flex-wrap gap-2">
+                      {styleReferenceImages.map((ref) => (
+                        <div
+                          key={ref.id}
+                          className="relative group w-16 h-16 rounded-lg overflow-hidden border border-brand-purple-muted"
+                        >
+                          <Image src={ref.url} alt={ref.name} fill className="object-cover" />
+                          <button
+                            onClick={() => setStyleReferenceImages(prev => prev.filter(r => r.id !== ref.id))}
+                            className="absolute top-0.5 right-0.5 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
+                              <path d="M18 6L6 18M6 6l12 12" />
+                            </svg>
+                          </button>
+                        </div>
+                      ))}
+                      {styleReferenceImages.length < 5 && (
+                        <button
+                          onClick={() => styleFileInputRef.current?.click()}
+                          className="w-16 h-16 rounded-lg border border-dashed border-brand-purple-muted hover:border-accent-gold bg-brand-purple-light flex items-center justify-center transition-colors"
+                        >
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-text-muted">
+                            <path d="M12 5v14M5 12h14" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                     <input
-                      type="text"
-                      value={customThemeText}
-                      onChange={(e) => setCustomThemeText(e.target.value)}
-                      placeholder="Describe your theme (e.g., 'Dinosaur adventure', 'Underwater exploration')..."
-                      className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors"
-                      maxLength={100}
+                      ref={styleFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={(e) => {
+                        const files = e.target.files;
+                        if (!files) return;
+                        for (const file of Array.from(files)) {
+                          if (!file.type.startsWith("image/")) continue;
+                          if (styleReferenceImages.length >= 5) break;
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const nextNum = styleReferenceImages.length + 1;
+                            setStyleReferenceImages(prev => [...prev, {
+                              id: `#S${String(nextNum).padStart(2, "0")}`,
+                              url: reader.result as string,
+                              name: file.name,
+                              uploadedAt: new Date()
+                            }]);
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                      className="hidden"
                     />
                   </div>
                 )}
@@ -1142,164 +1213,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
             </div>
           )}
 
-          {/* Step 3: Choose Art Style */}
-          {currentStep === "style" && (
-            <div>
-              <div className="text-center mb-10">
-                <h1 className="text-4xl font-black text-white mb-3">
-                  Choose your art style
-                </h1>
-                <p className="text-lg text-text-muted max-w-2xl mx-auto">
-                  Select a visual style for your book&apos;s illustrations, or create a custom style with reference images.
-                </p>
-              </div>
-
-              {/* Art Style Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-                {artStyles.map((style) => (
-                  <button
-                    key={style.id}
-                    onClick={() => setSelectedStyle(style.id)}
-                    className={`relative p-4 rounded-2xl border-2 transition-all text-left ${
-                      selectedStyle === style.id
-                        ? "border-accent-gold bg-accent-gold/10"
-                        : "border-brand-purple-muted bg-brand-purple-light hover:border-accent-gold/50"
-                    }`}
-                  >
-                    {/* Style preview */}
-                    <div className="aspect-video rounded-xl overflow-hidden mb-3 bg-brand-dark flex items-center justify-center">
-                      {style.preview ? (
-                        <Image
-                          src={style.preview}
-                          alt={style.name}
-                          width={300}
-                          height={169}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="text-4xl">🎨</div>
-                      )}
-                    </div>
-                    <h4 className="font-bold text-white text-sm">{style.name}</h4>
-                    <p className="text-xs text-text-muted mt-1">{style.desc}</p>
-                    {/* Selection indicator */}
-                    {selectedStyle === style.id && (
-                      <div className="absolute top-2 right-2 w-6 h-6 bg-accent-gold rounded-full flex items-center justify-center">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="text-brand-dark">
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      </div>
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              {/* Custom Style Options */}
-              {selectedStyle === "custom" && (
-                <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
-                  <h3 className="text-white font-bold mb-4">Describe your custom style</h3>
-
-                  {/* Style description */}
-                  <textarea
-                    value={customStyleDescription}
-                    onChange={(e) => setCustomStyleDescription(e.target.value)}
-                    placeholder="Describe the visual style you want. For example: 'Soft pastel colors with a dreamy watercolor feel, similar to classic children's book illustrations from the 1950s. Warm lighting with gentle shadows...'"
-                    rows={4}
-                    className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none mb-4"
-                  />
-
-                  {/* Style reference images */}
-                  <div>
-                    <label className="block text-white font-bold mb-3">
-                      Style Reference Images <span className="text-text-muted font-normal">(optional)</span>
-                    </label>
-                    <p className="text-sm text-text-muted mb-4">
-                      Upload images that show the visual style you want. Max 5 images.
-                    </p>
-
-                    <div className="flex flex-wrap gap-3">
-                      {styleReferenceImages.map((ref) => (
-                        <div
-                          key={ref.id}
-                          className="relative group w-24 h-24 rounded-xl overflow-hidden border-2 border-brand-purple-muted hover:border-accent-gold transition-colors"
-                        >
-                          <Image
-                            src={ref.url}
-                            alt={ref.name}
-                            fill
-                            className="object-cover"
-                          />
-                          <div className="absolute top-1 left-1 bg-accent-teal text-white text-xs font-bold px-1.5 py-0.5 rounded">
-                            {ref.id}
-                          </div>
-                          <button
-                            onClick={() => deleteStyleReferenceImage(ref.id)}
-                            className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
-                              <path d="M18 6L6 18M6 6l12 12" />
-                            </svg>
-                          </button>
-                        </div>
-                      ))}
-
-                      {styleReferenceImages.length < 5 && (
-                        <button
-                          onClick={() => styleFileInputRef.current?.click()}
-                          className="w-24 h-24 rounded-xl border-2 border-dashed border-brand-purple-muted hover:border-accent-gold bg-brand-dark flex flex-col items-center justify-center gap-1 transition-colors"
-                        >
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-text-muted">
-                            <path d="M12 5v14M5 12h14" />
-                          </svg>
-                          <span className="text-xs text-text-muted">Add style</span>
-                        </button>
-                      )}
-                    </div>
-
-                    <input
-                      ref={styleFileInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={(e) => handleStyleReferenceUpload(e.target.files)}
-                      className="hidden"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Summary */}
-              {selectedStyle && selectedStyle !== "custom" && (
-                <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6">
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-xl overflow-hidden bg-brand-dark flex items-center justify-center shrink-0">
-                      {artStyles.find(s => s.id === selectedStyle)?.preview ? (
-                        <Image
-                          src={artStyles.find(s => s.id === selectedStyle)?.preview || ""}
-                          alt="Selected style"
-                          width={64}
-                          height={64}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span className="text-2xl">🎨</span>
-                      )}
-                    </div>
-                    <div>
-                      <h4 className="text-white font-bold">
-                        {artStyles.find(s => s.id === selectedStyle)?.name}
-                      </h4>
-                      <p className="text-sm text-text-muted">
-                        {artStyles.find(s => s.id === selectedStyle)?.desc}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Step 4: Review Script */}
+          {/* Step 3: Review Script */}
           {currentStep === "script" && (
             <div>
               <div className="text-center mb-10">
@@ -1588,18 +1502,18 @@ Use #01, #02 etc. to reference your uploaded images.`}
               <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
                 <h3 className="text-xl font-black text-white mb-6">Your Book</h3>
 
-                {/* Title & Theme */}
+                {/* Title & Style */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                   <div className="bg-brand-dark rounded-xl p-4">
                     <label className="text-xs text-text-muted uppercase tracking-wide">Title</label>
                     <p className="text-white font-bold text-lg mt-1">{bookTitle}</p>
                   </div>
                   <div className="bg-brand-dark rounded-xl p-4">
-                    <label className="text-xs text-text-muted uppercase tracking-wide">Theme</label>
+                    <label className="text-xs text-text-muted uppercase tracking-wide">Art Style</label>
                     <p className="text-white font-bold text-lg mt-1">
-                      {selectedTheme === "other"
-                        ? `✏️ ${customThemeText}`
-                        : `${storyThemes.find(t => t.id === selectedTheme)?.emoji} ${storyThemes.find(t => t.id === selectedTheme)?.label}`
+                      {selectedStyle === "custom"
+                        ? "🎨 Custom Style"
+                        : `🎨 ${artStyles.find(s => s.id === selectedStyle)?.name || "Not selected"}`
                       }
                     </p>
                   </div>
@@ -1769,7 +1683,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
               Back
             </button>
 
-            {(currentStep === "crew" || currentStep === "describe" || currentStep === "style" || currentStep === "script") && (
+            {(currentStep === "crew" || currentStep === "describe" || currentStep === "script") && (
               <button
                 onClick={nextStep}
                 disabled={!canProceed()}

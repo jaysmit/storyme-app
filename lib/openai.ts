@@ -92,6 +92,161 @@ High quality children's picture book illustration.`;
   return response.data?.[0]?.url || "";
 }
 
+// Script page structure for custom stories
+export interface ScriptPageContent {
+  pageNumber: number;
+  title: string;
+  imageDescription: string;
+  storyText: string;
+}
+
+// Generate a full story script from user description
+export async function generateStoryScript(params: {
+  title: string;
+  description: string;
+  pageCount: number;
+  artStyle: string;
+  characters: { name: string; description?: string }[];
+}): Promise<ScriptPageContent[]> {
+  const openai = getOpenAI();
+
+  const characterNames = params.characters.map(c => c.name).join(", ");
+  const characterDetails = params.characters
+    .map(c => `- ${c.name}${c.description ? `: ${c.description}` : ""}`)
+    .join("\n");
+
+  const prompt = `You are a children's book author. Create a complete story script for a ${params.pageCount}-page picture book.
+
+BOOK DETAILS:
+- Title: "${params.title}"
+- Art Style: ${params.artStyle}
+- Main Characters: ${characterNames}
+
+CHARACTER DETAILS:
+${characterDetails}
+
+USER'S STORY IDEA:
+${params.description}
+
+INSTRUCTIONS:
+1. Create exactly ${params.pageCount + 1} pages (including cover as page 0)
+2. Page 0 is the COVER - no story text, just an exciting image description featuring the main characters and title
+3. Pages 1-${params.pageCount} tell the complete story with beginning, middle, and end
+4. Each page needs:
+   - A descriptive title (2-5 words)
+   - A detailed image description (what the illustrator should draw - be specific about character positions, expressions, settings, lighting, mood)
+   - Story text (1-3 sentences that would appear on the page - appropriate for ages 4-8)
+5. Make sure ALL characters appear in the story naturally
+6. The story should be heartwarming, age-appropriate, and have a satisfying conclusion
+
+Respond with ONLY a JSON array in this exact format:
+[
+  {
+    "pageNumber": 0,
+    "title": "Cover Title",
+    "imageDescription": "Detailed description of the cover image...",
+    "storyText": ""
+  },
+  {
+    "pageNumber": 1,
+    "title": "Chapter Title",
+    "imageDescription": "Detailed description of this page's illustration...",
+    "storyText": "The story text that appears on this page..."
+  }
+]`;
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-4o",
+    messages: [
+      {
+        role: "system",
+        content: "You are a creative children's book author. Always respond with valid JSON only, no markdown formatting."
+      },
+      {
+        role: "user",
+        content: prompt
+      }
+    ],
+    max_tokens: 4000,
+    temperature: 0.8,
+  });
+
+  const content = response.choices[0]?.message?.content || "[]";
+
+  // Parse JSON, removing any markdown code blocks if present
+  const cleanContent = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+
+  try {
+    const pages = JSON.parse(cleanContent) as ScriptPageContent[];
+    return pages;
+  } catch (e) {
+    console.error("Failed to parse script JSON:", e, "Content:", cleanContent);
+    throw new Error("Failed to generate story script");
+  }
+}
+
+// Regenerate a single page based on feedback
+export async function regenerateScriptPage(params: {
+  currentPage: ScriptPageContent;
+  feedback: string;
+  bookTitle: string;
+  artStyle: string;
+  characters: { name: string; description?: string }[];
+}): Promise<ScriptPageContent> {
+  const openai = getOpenAI();
+
+  const characterNames = params.characters.map(c => c.name).join(", ");
+
+  const prompt = `You are revising a page from a children's picture book.
+
+BOOK: "${params.bookTitle}"
+ART STYLE: ${params.artStyle}
+CHARACTERS: ${characterNames}
+
+CURRENT PAGE ${params.currentPage.pageNumber}:
+- Title: ${params.currentPage.title}
+- Image Description: ${params.currentPage.imageDescription}
+- Story Text: ${params.currentPage.storyText}
+
+USER FEEDBACK:
+${params.feedback}
+
+Please revise this page based on the feedback. Keep the same page number.
+Respond with ONLY a JSON object in this exact format:
+{
+  "pageNumber": ${params.currentPage.pageNumber},
+  "title": "New or same title",
+  "imageDescription": "Updated image description...",
+  "storyText": "Updated story text..."
+}`;
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-4o",
+    messages: [
+      {
+        role: "system",
+        content: "You are a creative children's book author. Always respond with valid JSON only, no markdown formatting."
+      },
+      {
+        role: "user",
+        content: prompt
+      }
+    ],
+    max_tokens: 1000,
+    temperature: 0.7,
+  });
+
+  const content = response.choices[0]?.message?.content || "{}";
+  const cleanContent = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+
+  try {
+    return JSON.parse(cleanContent) as ScriptPageContent;
+  } catch (e) {
+    console.error("Failed to parse page JSON:", e);
+    throw new Error("Failed to regenerate page");
+  }
+}
+
 // Generate a book page image
 export async function generatePageImage(
   sceneDescription: string,
