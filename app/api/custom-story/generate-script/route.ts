@@ -13,7 +13,23 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { title, description, pageCount, artStyle, characterIds, letAIDecideTitle } = body;
+    const {
+      title,
+      description,
+      pageCount,
+      artStyle,
+      characterIds,
+      letAIDecideTitle,
+      // New enhanced parameters
+      textLength,
+      readingAge,
+      writingStyle,
+      customWritingStyle,
+      toneMood,
+      lessonMoral,
+      includeDialogue,
+      avoidTopics,
+    } = body;
 
     // Validate required fields (title is optional if AI decides)
     if ((!title && !letAIDecideTitle) || !pageCount || !artStyle) {
@@ -61,6 +77,9 @@ export async function POST(request: NextRequest) {
       pageCount,
       artStyle: artStyleName,
       characterCount: characters.length,
+      textLength,
+      readingAge,
+      writingStyle,
     });
 
     // Generate the script using OpenAI
@@ -71,6 +90,15 @@ export async function POST(request: NextRequest) {
       artStyle: artStyleName,
       characters,
       letAIDecideTitle,
+      // New enhanced parameters
+      textLength,
+      readingAge,
+      writingStyle,
+      customWritingStyle,
+      toneMood,
+      lessonMoral,
+      includeDialogue,
+      avoidTopics,
     });
 
     console.log("[generate-script] Generated", pages.length, "pages");

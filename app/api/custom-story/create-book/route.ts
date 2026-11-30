@@ -26,6 +26,15 @@ interface CustomBookMetadata {
   script: ScriptPage[];
   referenceImages: ReferenceImage[];
   characterIds: string[];
+  // New enhanced parameters
+  textLength?: string;
+  readingAge?: string;
+  writingStyle?: string;
+  customWritingStyle?: string;
+  toneMood?: string;
+  lessonMoral?: string;
+  includeDialogue?: boolean;
+  avoidTopics?: string;
 }
 
 // POST /api/custom-story/create-book - Create a custom story book and start generation
@@ -47,6 +56,15 @@ export async function POST(request: NextRequest) {
       script,
       referenceImages,
       characterIds,
+      // New enhanced parameters
+      textLength,
+      readingAge,
+      writingStyle,
+      customWritingStyle,
+      toneMood,
+      lessonMoral,
+      includeDialogue,
+      avoidTopics,
     } = body as {
       bookTitle: string;
       artStyle: string;
@@ -55,6 +73,14 @@ export async function POST(request: NextRequest) {
       script: ScriptPage[];
       referenceImages: ReferenceImage[];
       characterIds: string[];
+      textLength?: string;
+      readingAge?: string;
+      writingStyle?: string;
+      customWritingStyle?: string;
+      toneMood?: string;
+      lessonMoral?: string;
+      includeDialogue?: boolean;
+      avoidTopics?: string;
     };
 
     // Validate required fields
@@ -118,6 +144,15 @@ export async function POST(request: NextRequest) {
       script,
       referenceImages,
       characterIds,
+      // New enhanced parameters
+      textLength,
+      readingAge,
+      writingStyle,
+      customWritingStyle,
+      toneMood,
+      lessonMoral,
+      includeDialogue,
+      avoidTopics,
     };
 
     // Create page statuses (all pending)

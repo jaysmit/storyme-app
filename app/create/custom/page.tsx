@@ -17,8 +17,49 @@ interface ReferenceImage {
   id: string;        // "#01", "#02", etc.
   url: string;       // Data URL or Supabase URL
   name: string;      // Original filename
+  displayName: string; // User-editable display name
   uploadedAt: Date;
 }
+
+// Text length options with examples
+const textLengthOptions = [
+  { id: "short", name: "Short", sentences: "1-2 sentences",
+    example: "Max found a golden key under the old tree. It sparkled in the sunlight." },
+  { id: "medium", name: "Medium", sentences: "3-4 sentences",
+    example: "Max discovered a golden key hidden beneath the twisted roots of the old oak tree. The key sparkled brilliantly as he held it up to the sunlight. His heart raced with excitement as he wondered what secret door it might unlock. This was going to be the greatest adventure ever!" },
+  { id: "long", name: "Long", sentences: "5-6 sentences",
+    example: "Max knelt down beside the twisted roots of the ancient oak tree, his fingers brushing against something cold and metallic buried in the soil. He carefully uncovered a magnificent golden key, its surface etched with mysterious symbols that seemed to dance in the dappled sunlight. His heart pounded with excitement as he turned the key over in his hands, marveling at its weight and beauty. What secrets did this key hold? What magical door was waiting to be opened? Max knew in that moment that everything was about to change forever." }
+];
+
+// Reading age options
+const readingAgeOptions = [
+  { id: "toddler", name: "Toddler", ages: "2-4", desc: "Very simple words, short sentences" },
+  { id: "preschool", name: "Preschool", ages: "4-6", desc: "Simple vocabulary, easy concepts" },
+  { id: "early-reader", name: "Early Reader", ages: "6-8", desc: "Growing vocabulary, clear narratives" },
+  { id: "chapter", name: "Chapter Book", ages: "8-10", desc: "Richer vocabulary, complex plots" },
+  { id: "advanced", name: "Advanced", ages: "10+", desc: "Advanced vocabulary, mature themes" }
+];
+
+// Writing style options
+const writingStyleOptions = [
+  { id: "rhyming", name: "Rhyming/Poem", desc: "Musical verse with rhymes", icon: "🎵" },
+  { id: "narrative", name: "Narrative", desc: "Classic storytelling prose", icon: "📖" },
+  { id: "humorous", name: "Humorous", desc: "Silly jokes and playful tone", icon: "😄" },
+  { id: "educational", name: "Educational", desc: "Learning embedded in story", icon: "🎓" },
+  { id: "dramatic", name: "Dramatic", desc: "Exciting and suspenseful", icon: "🎭" },
+  { id: "calming", name: "Calming/Bedtime", desc: "Soothing, peaceful tone", icon: "🌙" },
+  { id: "custom", name: "Custom Style", desc: "Describe your own style", icon: "✨" }
+];
+
+// Tone/mood options
+const toneMoodOptions = [
+  { id: "", name: "No preference" },
+  { id: "happy", name: "Happy" },
+  { id: "adventurous", name: "Adventurous" },
+  { id: "calming", name: "Calming" },
+  { id: "mysterious", name: "Mysterious" },
+  { id: "funny", name: "Funny" }
+];
 
 // Script page - generated text content before images
 interface ScriptPage {
@@ -103,6 +144,17 @@ function CustomStoryPageInner() {
   const [customStyleDescription, setCustomStyleDescription] = useState("");
   const [styleReferenceImages, setStyleReferenceImages] = useState<ReferenceImage[]>([]);
   const styleFileInputRef = useRef<HTMLInputElement>(null);
+
+  // New enhanced describe step state
+  const [textLength, setTextLength] = useState<"short" | "medium" | "long">("medium");
+  const [readingAge, setReadingAge] = useState<string>("preschool");
+  const [writingStyle, setWritingStyle] = useState<string>("narrative");
+  const [customWritingStyle, setCustomWritingStyle] = useState<string>("");
+  const [toneMood, setToneMood] = useState<string>("");
+  const [lessonMoral, setLessonMoral] = useState<string>("");
+  const [includeDialogue, setIncludeDialogue] = useState<boolean>(true);
+  const [avoidTopics, setAvoidTopics] = useState<string>("");
+  const [showAdditionalOptions, setShowAdditionalOptions] = useState(false);
 
   // Step 3: Script review
   const [scriptPages, setScriptPages] = useState<ScriptPage[]>([]);
@@ -292,10 +344,11 @@ function CustomStoryPageInner() {
       case "crew":
         return selectedCharacterIds.size > 0;
       case "describe":
-        // Need title (or AI decides), style, and if custom style then description
+        // Need title (or AI decides), style, and if custom style/writing then description
         const titleValid = letAIDecideTitle || bookTitle.trim() !== "";
         const styleValid = selectedStyle !== null && (selectedStyle !== "custom" || customStyleDescription.trim() !== "");
-        return titleValid && styleValid;
+        const writingStyleValid = writingStyle !== "custom" || customWritingStyle.trim() !== "";
+        return titleValid && styleValid && writingStyleValid;
       case "script":
         // All pages must be approved to proceed
         return scriptGenerated && scriptPages.length > 0 && scriptPages.every(p => p.isApproved);
@@ -320,6 +373,9 @@ function CustomStoryPageInner() {
           issues.push("select an art style");
         } else if (selectedStyle === "custom" && !customStyleDescription.trim()) {
           issues.push("describe your custom art style");
+        }
+        if (writingStyle === "custom" && !customWritingStyle.trim()) {
+          issues.push("describe your custom writing style");
         }
         return issues.length > 0 ? `Please ${issues.join(" and ")}` : null;
       }
@@ -408,6 +464,15 @@ function CustomStoryPageInner() {
           artStyle: selectedStyle,
           characterIds: orderedCharacterIds,
           letAIDecideTitle,
+          // New enhanced parameters
+          textLength,
+          readingAge,
+          writingStyle,
+          customWritingStyle: writingStyle === "custom" ? customWritingStyle : undefined,
+          toneMood: toneMood || undefined,
+          lessonMoral: lessonMoral.trim() || undefined,
+          includeDialogue,
+          avoidTopics: avoidTopics.trim() || undefined,
         }),
       });
 
@@ -843,6 +908,7 @@ function CustomStoryPageInner() {
           id: paddedId,
           url: reader.result as string,
           name: file.name,
+          displayName: "", // User can edit this
           uploadedAt: new Date()
         }]);
       };
@@ -1220,7 +1286,359 @@ function CustomStoryPageInner() {
                 </div>
               </div>
 
-              {/* Art Style Selection */}
+              {/* Text Length Slider with Live Preview */}
+              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
+                <label className="block text-white font-bold mb-3">
+                  Text Length per Page
+                </label>
+                <div className="flex gap-2 mb-4">
+                  {textLengthOptions.map((option) => (
+                    <button
+                      key={option.id}
+                      onClick={() => setTextLength(option.id as "short" | "medium" | "long")}
+                      className={`flex-1 py-3 px-4 rounded-xl border-2 transition-all text-center ${
+                        textLength === option.id
+                          ? "border-accent-gold bg-accent-gold/10"
+                          : "border-brand-purple-muted bg-brand-dark hover:border-accent-gold/50"
+                      }`}
+                    >
+                      <span className="font-bold text-white block">{option.name}</span>
+                      <span className="text-xs text-text-muted">{option.sentences}</span>
+                    </button>
+                  ))}
+                </div>
+                {/* Live preview */}
+                <div className="bg-brand-dark rounded-xl p-4 border border-brand-purple-muted">
+                  <p className="text-xs text-text-muted uppercase tracking-wide mb-2">Example:</p>
+                  <p className="text-white text-sm leading-relaxed italic">
+                    &ldquo;{textLengthOptions.find(o => o.id === textLength)?.example}&rdquo;
+                  </p>
+                </div>
+              </div>
+
+              {/* Reading Age Selection */}
+              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
+                <label className="block text-white font-bold mb-3">
+                  Reading Age
+                </label>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  {readingAgeOptions.map((option) => (
+                    <button
+                      key={option.id}
+                      onClick={() => setReadingAge(option.id)}
+                      className={`py-3 px-3 rounded-xl border-2 transition-all text-center ${
+                        readingAge === option.id
+                          ? "border-accent-gold bg-accent-gold/10"
+                          : "border-brand-purple-muted bg-brand-dark hover:border-accent-gold/50"
+                      }`}
+                    >
+                      <span className="font-bold text-white block text-sm">{option.name}</span>
+                      <span className="text-xs text-accent-gold">{option.ages}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-text-muted mt-3">
+                  {readingAgeOptions.find(o => o.id === readingAge)?.desc}
+                </p>
+              </div>
+
+              {/* Writing Style Selection */}
+              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
+                <label className="block text-white font-bold mb-3">
+                  Writing Style
+                </label>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {writingStyleOptions.map((option) => (
+                    <button
+                      key={option.id}
+                      onClick={() => setWritingStyle(option.id)}
+                      className={`py-3 px-3 rounded-xl border-2 transition-all text-left ${
+                        writingStyle === option.id
+                          ? "border-accent-gold bg-accent-gold/10"
+                          : "border-brand-purple-muted bg-brand-dark hover:border-accent-gold/50"
+                      }`}
+                    >
+                      <span className="text-2xl block mb-1">{option.icon}</span>
+                      <span className="font-bold text-white block text-sm">{option.name}</span>
+                      <span className="text-xs text-text-muted">{option.desc}</span>
+                    </button>
+                  ))}
+                </div>
+                {/* Custom Writing Style Description */}
+                {writingStyle === "custom" && (
+                  <div className="mt-4 p-4 bg-brand-dark rounded-xl border border-brand-purple-muted">
+                    <label className="block text-white font-bold mb-2 text-sm">
+                      Describe your writing style <span className="text-accent-gold">*</span>
+                    </label>
+                    <textarea
+                      value={customWritingStyle}
+                      onChange={(e) => setCustomWritingStyle(e.target.value)}
+                      placeholder="e.g., 'Write like Dr. Seuss with playful made-up words and bouncy rhythm' or 'Simple sentences like a Montessori reading book'"
+                      rows={2}
+                      className="w-full bg-brand-purple-light border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none text-sm"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Story Description with Reference Insertion */}
+              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
+                <div className="flex items-center justify-between mb-3">
+                  <label className="text-white font-bold">
+                    Story Description
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {/* Show Example button */}
+                    <button
+                      onClick={() => setShowExampleModal(true)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-accent-teal hover:bg-accent-teal/10 transition-colors"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 16v-4M12 8h.01" />
+                      </svg>
+                      Example
+                    </button>
+                    {/* Insert reference dropdown */}
+                    <div className="relative" ref={dropdownRef}>
+                      <button
+                        onClick={() => setShowReferenceDropdown(!showReferenceDropdown)}
+                        disabled={referenceImages.length === 0 && orderedCharacterIds.length === 0}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                          referenceImages.length === 0 && orderedCharacterIds.length === 0
+                            ? "text-text-muted cursor-not-allowed"
+                            : "text-accent-gold hover:bg-accent-gold/10"
+                        }`}
+                        title={referenceImages.length === 0 && orderedCharacterIds.length === 0 ? "Add crew or upload images first" : "Insert reference"}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                        </svg>
+                        Insert
+                      </button>
+
+                      {/* Reference dropdown - grouped by Crew and Uploaded */}
+                      {showReferenceDropdown && (orderedCharacterIds.length > 0 || referenceImages.length > 0) && (
+                        <div className="absolute right-0 top-full mt-2 bg-brand-dark border border-brand-purple-muted rounded-xl p-3 shadow-xl z-20 min-w-[280px] max-h-[400px] overflow-y-auto">
+                          {/* Crew section */}
+                          {orderedCharacterIds.length > 0 && (
+                            <>
+                              <p className="text-xs text-text-muted mb-2 uppercase tracking-wide">Crew</p>
+                              <div className="grid grid-cols-3 gap-2 mb-3">
+                                {getSelectedCharactersInOrder().map((char, idx) => (
+                                  <button
+                                    key={char.id}
+                                    onClick={() => insertReference(`#C${String(idx + 1).padStart(2, "0")}`)}
+                                    className="relative group aspect-square rounded-lg overflow-hidden border-2 border-accent-gold/30 hover:border-accent-gold transition-colors"
+                                  >
+                                    {char.generated_image_url || char.original_photo_url ? (
+                                      <img
+                                        src={char.generated_image_url || char.original_photo_url || ""}
+                                        alt={char.name}
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full bg-brand-purple-muted flex items-center justify-center text-xl text-text-muted">
+                                        {char.name.charAt(0)}
+                                      </div>
+                                    )}
+                                    <div className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5">
+                                      <span className="text-white text-[10px] font-medium truncate block">
+                                        #{idx + 1} ({char.name})
+                                      </span>
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                          {/* Uploaded section */}
+                          {referenceImages.length > 0 && (
+                            <>
+                              <p className="text-xs text-text-muted mb-2 uppercase tracking-wide">Uploaded</p>
+                              <div className="grid grid-cols-3 gap-2">
+                                {referenceImages.map((ref) => (
+                                  <button
+                                    key={ref.id}
+                                    onClick={() => insertReference(ref.id)}
+                                    className="relative group aspect-square rounded-lg overflow-hidden border-2 border-transparent hover:border-accent-gold transition-colors"
+                                  >
+                                    <Image
+                                      src={ref.url}
+                                      alt={ref.name}
+                                      fill
+                                      className="object-cover"
+                                    />
+                                    <div className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5">
+                                      <span className="text-white text-[10px] font-medium truncate block">
+                                        {ref.id}{ref.displayName ? ` (${ref.displayName})` : ""}
+                                      </span>
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <textarea
+                  ref={textareaRef}
+                  value={bookDescription}
+                  onChange={(e) => setBookDescription(e.target.value)}
+                  placeholder={`Describe your story in detail. Include:
+• The main plot and key scenes
+• Settings and environments
+• Character roles and interactions
+• Any specific visual elements you want
+
+Example: "Sophie finds a magical map in her attic that leads to a hidden treehouse kingdom. She meets the forest creatures who need her help to save their home from an approaching storm. The final scene shows everyone celebrating with lanterns lighting up the night sky like in #01..."
+
+Use #01, #02 etc. to reference your uploaded images.`}
+                  rows={8}
+                  className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none"
+                />
+                <p className="text-xs text-text-muted mt-2">
+                  Tip: The more detail you provide, the better your book will turn out. Click &quot;Example&quot; to see a well-written description.
+                </p>
+              </div>
+
+              {/* Reference Images Gallery */}
+              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
+                <label className="block text-white font-bold mb-3">
+                  Reference Images <span className="text-text-muted font-normal">(optional)</span>
+                </label>
+                <p className="text-sm text-text-muted mb-4">
+                  Your crew photos are automatically included. Upload additional images to help the AI understand your vision.
+                </p>
+
+                {/* Crew photos as references */}
+                {orderedCharacterIds.length > 0 && (
+                  <div className="mb-4">
+                    <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Your Crew</label>
+                    <div className="flex flex-wrap gap-3">
+                      {getSelectedCharactersInOrder().map((char, idx) => (
+                        <div
+                          key={char.id}
+                          className="relative group w-24 h-24 rounded-xl overflow-hidden border-2 border-accent-gold/50 bg-brand-dark"
+                        >
+                          {char.generated_image_url || char.original_photo_url ? (
+                            <img
+                              src={char.generated_image_url || char.original_photo_url || ""}
+                              alt={char.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-3xl text-text-muted">
+                              {char.name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          {/* Character badge */}
+                          <div className="absolute top-1 left-1 bg-accent-gold text-brand-dark text-xs font-bold px-1.5 py-0.5 rounded">
+                            #{idx + 1}
+                          </div>
+                          {/* Name label */}
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-2 py-1">
+                            <span className="text-white text-xs font-medium truncate block">{char.name}</span>
+                          </div>
+                          {/* Warning if no image */}
+                          {!char.generated_image_url && !char.original_photo_url && (
+                            <div className="absolute inset-0 bg-red-500/20 flex items-center justify-center">
+                              <span className="text-red-400 text-xs font-bold">No photo</span>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Divider if crew exists */}
+                {orderedCharacterIds.length > 0 && (
+                  <div className="border-t border-brand-purple-muted my-4" />
+                )}
+
+                <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Additional References</label>
+                <div className="flex flex-wrap gap-3">
+                  {/* Uploaded reference images with editable names */}
+                  {referenceImages.map((ref) => (
+                    <div key={ref.id} className="flex flex-col gap-1">
+                      <div
+                        className="relative group w-24 h-24 rounded-xl overflow-hidden border-2 border-brand-purple-muted hover:border-accent-gold transition-colors cursor-pointer"
+                        onClick={() => setPreviewImage(ref)}
+                      >
+                        <Image
+                          src={ref.url}
+                          alt={ref.name}
+                          fill
+                          className="object-cover"
+                        />
+                        {/* ID badge */}
+                        <div className="absolute top-1 left-1 bg-accent-gold text-brand-dark text-xs font-bold px-1.5 py-0.5 rounded">
+                          {ref.id}
+                        </div>
+                        {/* Delete button */}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteReferenceImage(ref.id);
+                          }}
+                          className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
+                            <path d="M18 6L6 18M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                      {/* Editable name input */}
+                      <input
+                        type="text"
+                        value={ref.displayName}
+                        onChange={(e) => {
+                          setReferenceImages(prev => prev.map(r =>
+                            r.id === ref.id ? { ...r, displayName: e.target.value } : r
+                          ));
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        placeholder="Name..."
+                        className="w-24 px-1.5 py-0.5 text-xs bg-brand-dark border border-brand-purple-muted rounded text-white placeholder-text-muted focus:border-accent-gold focus:outline-none"
+                        maxLength={20}
+                      />
+                    </div>
+                  ))}
+
+                  {/* Add image button */}
+                  {referenceImages.length < 10 && (
+                    <div className="flex flex-col gap-1">
+                      <button
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-24 h-24 rounded-xl border-2 border-dashed border-brand-purple-muted hover:border-accent-gold bg-brand-dark flex flex-col items-center justify-center gap-1 transition-colors"
+                      >
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-text-muted">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
+                        <span className="text-xs text-text-muted">Add image</span>
+                      </button>
+                      <div className="h-[22px]" /> {/* Spacer to align with named images */}
+                    </div>
+                  )}
+                </div>
+
+                {/* Hidden file input */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(e) => handleReferenceUpload(e.target.files)}
+                  className="hidden"
+                />
+              </div>
+
+              {/* Art Style Selection - moved here from top */}
               <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
                 <label className="block text-white font-bold mb-3">
                   Art Style <span className="text-accent-gold">*</span>
@@ -1322,6 +1740,7 @@ function CustomStoryPageInner() {
                               id: `#S${String(nextNum).padStart(2, "0")}`,
                               url: reader.result as string,
                               name: file.name,
+                              displayName: "",
                               uploadedAt: new Date()
                             }]);
                           };
@@ -1332,209 +1751,6 @@ function CustomStoryPageInner() {
                     />
                   </div>
                 )}
-              </div>
-
-              {/* Story Description with Reference Insertion */}
-              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
-                <div className="flex items-center justify-between mb-3">
-                  <label className="text-white font-bold">
-                    Story Description
-                  </label>
-                  <div className="flex items-center gap-2">
-                    {/* Show Example button */}
-                    <button
-                      onClick={() => setShowExampleModal(true)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-accent-teal hover:bg-accent-teal/10 transition-colors"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="12" cy="12" r="10" />
-                        <path d="M12 16v-4M12 8h.01" />
-                      </svg>
-                      Example
-                    </button>
-                    {/* Insert reference dropdown */}
-                    <div className="relative" ref={dropdownRef}>
-                      <button
-                        onClick={() => setShowReferenceDropdown(!showReferenceDropdown)}
-                        disabled={referenceImages.length === 0}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                          referenceImages.length === 0
-                            ? "text-text-muted cursor-not-allowed"
-                            : "text-accent-gold hover:bg-accent-gold/10"
-                        }`}
-                        title={referenceImages.length === 0 ? "Upload reference images first" : "Insert reference"}
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                        </svg>
-                        Insert
-                      </button>
-
-                      {/* Reference dropdown */}
-                      {showReferenceDropdown && referenceImages.length > 0 && (
-                        <div className="absolute right-0 top-full mt-2 bg-brand-dark border border-brand-purple-muted rounded-xl p-3 shadow-xl z-20 min-w-[200px]">
-                          <p className="text-xs text-text-muted mb-2">Click to insert reference:</p>
-                          <div className="grid grid-cols-3 gap-2">
-                            {referenceImages.map((ref) => (
-                              <button
-                                key={ref.id}
-                                onClick={() => insertReference(ref.id)}
-                                className="relative group aspect-square rounded-lg overflow-hidden border-2 border-transparent hover:border-accent-gold transition-colors"
-                              >
-                                <Image
-                                  src={ref.url}
-                                  alt={ref.name}
-                                  fill
-                                  className="object-cover"
-                                />
-                                <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <span className="text-white font-bold text-sm">{ref.id}</span>
-                                </div>
-                                <div className="absolute top-1 left-1 bg-accent-gold text-brand-dark text-xs font-bold px-1.5 py-0.5 rounded">
-                                  {ref.id}
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <textarea
-                  ref={textareaRef}
-                  value={bookDescription}
-                  onChange={(e) => setBookDescription(e.target.value)}
-                  placeholder={`Describe your story in detail. Include:
-• The main plot and key scenes
-• Settings and environments
-• Character roles and interactions
-• Any specific visual elements you want
-
-Example: "Sophie finds a magical map in her attic that leads to a hidden treehouse kingdom. She meets the forest creatures who need her help to save their home from an approaching storm. The final scene shows everyone celebrating with lanterns lighting up the night sky like in #01..."
-
-Use #01, #02 etc. to reference your uploaded images.`}
-                  rows={8}
-                  className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none"
-                />
-                <p className="text-xs text-text-muted mt-2">
-                  Tip: The more detail you provide, the better your book will turn out. Click &quot;Example&quot; to see a well-written description.
-                </p>
-              </div>
-
-              {/* Reference Images Gallery */}
-              <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
-                <label className="block text-white font-bold mb-3">
-                  Reference Images <span className="text-text-muted font-normal">(optional)</span>
-                </label>
-                <p className="text-sm text-text-muted mb-4">
-                  Your crew photos are automatically included. Upload additional images to help the AI understand your vision.
-                </p>
-
-                {/* Crew photos as references */}
-                {orderedCharacterIds.length > 0 && (
-                  <div className="mb-4">
-                    <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Your Crew</label>
-                    <div className="flex flex-wrap gap-3">
-                      {getSelectedCharactersInOrder().map((char, idx) => (
-                        <div
-                          key={char.id}
-                          className="relative group w-24 h-24 rounded-xl overflow-hidden border-2 border-accent-gold/50 bg-brand-dark"
-                        >
-                          {char.generated_image_url || char.original_photo_url ? (
-                            <img
-                              src={char.generated_image_url || char.original_photo_url || ""}
-                              alt={char.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-3xl text-text-muted">
-                              {char.name.charAt(0).toUpperCase()}
-                            </div>
-                          )}
-                          {/* Character badge */}
-                          <div className="absolute top-1 left-1 bg-accent-gold text-brand-dark text-xs font-bold px-1.5 py-0.5 rounded">
-                            #{idx + 1}
-                          </div>
-                          {/* Name label */}
-                          <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-2 py-1">
-                            <span className="text-white text-xs font-medium truncate block">{char.name}</span>
-                          </div>
-                          {/* Warning if no image */}
-                          {!char.generated_image_url && !char.original_photo_url && (
-                            <div className="absolute inset-0 bg-red-500/20 flex items-center justify-center">
-                              <span className="text-red-400 text-xs font-bold">No photo</span>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Divider if crew exists */}
-                {orderedCharacterIds.length > 0 && (
-                  <div className="border-t border-brand-purple-muted my-4" />
-                )}
-
-                <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Additional References</label>
-                <div className="flex flex-wrap gap-3">
-                  {/* Uploaded reference images */}
-                  {referenceImages.map((ref) => (
-                    <div
-                      key={ref.id}
-                      className="relative group w-24 h-24 rounded-xl overflow-hidden border-2 border-brand-purple-muted hover:border-accent-gold transition-colors cursor-pointer"
-                      onClick={() => setPreviewImage(ref)}
-                    >
-                      <Image
-                        src={ref.url}
-                        alt={ref.name}
-                        fill
-                        className="object-cover"
-                      />
-                      {/* ID badge */}
-                      <div className="absolute top-1 left-1 bg-accent-gold text-brand-dark text-xs font-bold px-1.5 py-0.5 rounded">
-                        {ref.id}
-                      </div>
-                      {/* Delete button */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteReferenceImage(ref.id);
-                        }}
-                        className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
-                          <path d="M18 6L6 18M6 6l12 12" />
-                        </svg>
-                      </button>
-                    </div>
-                  ))}
-
-                  {/* Add image button */}
-                  {referenceImages.length < 10 && (
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-24 h-24 rounded-xl border-2 border-dashed border-brand-purple-muted hover:border-accent-gold bg-brand-dark flex flex-col items-center justify-center gap-1 transition-colors"
-                    >
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-text-muted">
-                        <path d="M12 5v14M5 12h14" />
-                      </svg>
-                      <span className="text-xs text-text-muted">Add image</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Hidden file input */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={(e) => handleReferenceUpload(e.target.files)}
-                  className="hidden"
-                />
               </div>
 
               {/* Book Title */}
@@ -1606,6 +1822,108 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   Cost: 1 token for cover + {pageCount} tokens for interior pages = {calculateTokenCost()} tokens total
                 </p>
               </div>
+
+              {/* Additional Options - Collapsed Section */}
+              <details
+                className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl mt-6"
+                open={showAdditionalOptions}
+                onToggle={(e) => setShowAdditionalOptions((e.target as HTMLDetailsElement).open)}
+              >
+                <summary className="p-6 cursor-pointer list-none flex items-center justify-between">
+                  <span className="text-white font-bold flex items-center gap-2">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-text-muted">
+                      <circle cx="12" cy="12" r="3" />
+                      <path d="M12 1v6M12 17v6M4.22 4.22l4.24 4.24M15.54 15.54l4.24 4.24M1 12h6M17 12h6M4.22 19.78l4.24-4.24M15.54 8.46l4.24-4.24" />
+                    </svg>
+                    Additional Options
+                    <span className="text-xs text-text-muted font-normal">(optional)</span>
+                  </span>
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className={`text-text-muted transition-transform ${showAdditionalOptions ? "rotate-180" : ""}`}
+                  >
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </summary>
+
+                <div className="px-6 pb-6 space-y-6">
+                  {/* Tone/Mood Selection */}
+                  <div>
+                    <label className="block text-white font-bold mb-3 text-sm">Tone / Mood</label>
+                    <div className="flex flex-wrap gap-2">
+                      {toneMoodOptions.map((option) => (
+                        <button
+                          key={option.id}
+                          onClick={() => setToneMood(option.id)}
+                          className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                            toneMood === option.id
+                              ? "bg-accent-gold text-brand-dark"
+                              : "bg-brand-dark border border-brand-purple-muted text-white hover:border-accent-gold/50"
+                          }`}
+                        >
+                          {option.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Lesson/Moral Input */}
+                  <div>
+                    <label className="block text-white font-bold mb-2 text-sm">
+                      Lesson or Moral <span className="text-text-muted font-normal">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={lessonMoral}
+                      onChange={(e) => setLessonMoral(e.target.value)}
+                      placeholder="e.g., 'Teamwork makes the dream work' or 'Be kind to everyone'"
+                      className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors"
+                      maxLength={200}
+                    />
+                  </div>
+
+                  {/* Include Dialogue Toggle */}
+                  <div>
+                    <label className="flex items-center gap-3 cursor-pointer">
+                      <div
+                        onClick={() => setIncludeDialogue(!includeDialogue)}
+                        className={`w-12 h-6 rounded-full transition-colors relative ${
+                          includeDialogue ? "bg-accent-gold" : "bg-brand-purple-muted"
+                        }`}
+                      >
+                        <div
+                          className={`w-5 h-5 bg-white rounded-full absolute top-0.5 transition-transform ${
+                            includeDialogue ? "translate-x-6" : "translate-x-0.5"
+                          }`}
+                        />
+                      </div>
+                      <span className="text-white font-bold text-sm">Include Dialogue</span>
+                      <span className="text-xs text-text-muted">
+                        {includeDialogue ? "Characters will speak to each other" : "Narration only, no speech"}
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Avoid Topics Input */}
+                  <div>
+                    <label className="block text-white font-bold mb-2 text-sm">
+                      Avoid Topics <span className="text-text-muted font-normal">(optional)</span>
+                    </label>
+                    <textarea
+                      value={avoidTopics}
+                      onChange={(e) => setAvoidTopics(e.target.value)}
+                      placeholder="e.g., 'No scary monsters, no darkness, no being lost'"
+                      rows={2}
+                      className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors resize-none"
+                    />
+                  </div>
+                </div>
+              </details>
 
               {/* Image Preview Modal */}
               {previewImage && (

@@ -108,6 +108,15 @@ export async function generateStoryScript(params: {
   artStyle: string;
   characters: { name: string; description?: string }[];
   letAIDecideTitle?: boolean;
+  // New enhanced parameters
+  textLength?: "short" | "medium" | "long";
+  readingAge?: string;
+  writingStyle?: string;
+  customWritingStyle?: string;
+  toneMood?: string;
+  lessonMoral?: string;
+  includeDialogue?: boolean;
+  avoidTopics?: string;
 }): Promise<ScriptPageContent[]> {
   const openai = getOpenAI();
 
@@ -119,6 +128,69 @@ export async function generateStoryScript(params: {
   const titleInstruction = params.letAIDecideTitle
     ? `- Title: Create an engaging, memorable title based on the story idea below`
     : `- Title: "${params.title}"`;
+
+  // Build text length instruction
+  const textLengthInstruction = {
+    short: "1-2 sentences per page, very brief and simple",
+    medium: "3-4 sentences per page, balanced detail",
+    long: "5-6 sentences per page, more detailed and descriptive"
+  }[params.textLength || "medium"];
+
+  // Build reading age instruction
+  const readingAgeInstruction = {
+    toddler: "ages 2-4: very simple vocabulary (50-100 words), extremely short sentences, repetitive patterns, concrete concepts only",
+    preschool: "ages 4-6: simple vocabulary, short sentences, easy concepts, some repetition for engagement",
+    "early-reader": "ages 6-8: growing vocabulary, clear narrative structure, slightly longer sentences",
+    chapter: "ages 8-10: richer vocabulary, more complex plot elements, varied sentence structure",
+    advanced: "ages 10+: advanced vocabulary, mature themes appropriate for pre-teens, sophisticated narrative"
+  }[params.readingAge || "preschool"];
+
+  // Build writing style instruction
+  let writingStyleInstruction = "";
+  switch (params.writingStyle) {
+    case "rhyming":
+      writingStyleInstruction = "Write in RHYMING verse - every 2-4 lines should rhyme. Create musical, bouncy rhythm like classic nursery rhymes.";
+      break;
+    case "narrative":
+      writingStyleInstruction = "Write in classic narrative prose - clear storytelling with descriptive language.";
+      break;
+    case "humorous":
+      writingStyleInstruction = "Write with HUMOR - include silly situations, playful wordplay, and jokes that make kids giggle.";
+      break;
+    case "educational":
+      writingStyleInstruction = "Write with EDUCATIONAL elements woven naturally into the story - teach concepts through the narrative.";
+      break;
+    case "dramatic":
+      writingStyleInstruction = "Write with DRAMATIC flair - build suspense, excitement, and emotional peaks throughout the story.";
+      break;
+    case "calming":
+      writingStyleInstruction = "Write in a CALMING, bedtime style - soothing language, gentle pacing, peaceful imagery.";
+      break;
+    case "custom":
+      writingStyleInstruction = params.customWritingStyle
+        ? `Write in this CUSTOM STYLE: ${params.customWritingStyle}`
+        : "Write in classic narrative prose.";
+      break;
+    default:
+      writingStyleInstruction = "Write in classic narrative prose - clear storytelling with descriptive language.";
+  }
+
+  // Build optional sections
+  const toneMoodSection = params.toneMood
+    ? `\n- Tone/Mood: ${params.toneMood} - ensure the entire story maintains this feeling`
+    : "";
+
+  const lessonSection = params.lessonMoral
+    ? `\n- Lesson/Moral: Weave this message naturally into the story: "${params.lessonMoral}"`
+    : "";
+
+  const dialogueSection = params.includeDialogue === false
+    ? `\n- Dialogue: DO NOT include any character dialogue. Use only third-person narration.`
+    : `\n- Dialogue: Include natural character dialogue with speech marks where appropriate.`;
+
+  const avoidSection = params.avoidTopics
+    ? `\n- AVOID these topics/elements: ${params.avoidTopics}`
+    : "";
 
   const prompt = `You are a children's book author. Create a complete story script for a ${params.pageCount}-page picture book.
 
@@ -133,6 +205,11 @@ ${characterDetails}
 USER'S STORY IDEA:
 ${params.description}
 
+TEXT FORMATTING:
+- Text Length: ${textLengthInstruction}
+- Reading Level: ${readingAgeInstruction}
+- Writing Style: ${writingStyleInstruction}${toneMoodSection}${lessonSection}${dialogueSection}${avoidSection}
+
 INSTRUCTIONS:
 1. Create exactly ${params.pageCount + 1} pages (including cover as page 0)
 2. Page 0 is the COVER - ${params.letAIDecideTitle ? "use your created title as the page title, " : ""}no story text, just an exciting image description featuring the main characters and title
@@ -140,7 +217,7 @@ INSTRUCTIONS:
 4. Each page needs:
    - A descriptive title (2-5 words)${params.letAIDecideTitle ? " - For page 0, this should be the book's main title you've created" : ""}
    - A detailed image description (what the illustrator should draw - be specific about character positions, expressions, settings, lighting, mood)
-   - Story text (1-3 sentences that would appear on the page - appropriate for ages 4-8)
+   - Story text following the TEXT FORMATTING requirements above
 5. Make sure ALL characters appear in the story naturally
 6. The story should be heartwarming, age-appropriate, and have a satisfying conclusion
 
