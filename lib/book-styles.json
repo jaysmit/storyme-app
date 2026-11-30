@@ -1,0 +1,223 @@
+{
+  "schema_version": "1.0",
+  "style_count": 11,
+  "global_rules": [
+    "Use the style reference for artistic treatment only, never as the source of character identity or scene content.",
+    "Use character references for identity, age, hair, skin tone, body proportions and distinguishing features; use page JSON for scene, action, clothing and composition.",
+    "Do not import wizard clothing, castles, dragons, magic or other reference objects into unrelated scenes.",
+    "Preserve approved character continuity across pages; adapt lighting and palette to story context without changing medium.",
+    "Do not add text, watermarks, logos or extra characters unless explicitly requested.",
+    "The reference generation prompt is only for creating style-library images, not for generating customer book pages."
+  ],
+  "styles": [
+    {
+      "id": "toy-bricks",
+      "display_name": "Toy Bricks",
+      "description": "Interlocking molded plastic toy bricks and articulated toy figures",
+      "reference_image_filename": "toy-bricks.jpg",
+      "reference_status": "existing",
+      "character_design": "Rounded toy faces, printed expressive eyes, molded hair, jointed limbs",
+      "rendering": "Visible studs, brick seams, glossy plastic, modular scenery",
+      "colour_palette": "Saturated primary and secondary colours",
+      "lighting": "Warm cinematic miniature lighting, plastic reflections",
+      "environment_design": "Build every object from plausible interlocking pieces",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Interlocking molded plastic toy bricks and articulated toy figures. Rounded toy faces, printed expressive eyes, molded hair, jointed limbs. Visible studs, brick seams, glossy plastic, modular scenery. Saturated primary and secondary colours. Warm cinematic miniature lighting, plastic reflections. Build every object from plausible interlocking pieces. Apply global rules.",
+      "negative_prompt": "Organic skin, seamless realistic scenery, brand logos",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Interlocking molded plastic toy bricks and articulated toy figures. Visible studs, brick seams, glossy plastic, modular scenery. Warm cinematic miniature lighting, plastic reflections. Avoid Organic skin, seamless realistic scenery, brand logos."
+    },
+    {
+      "id": "watercolour-dream",
+      "display_name": "Watercolour Dream",
+      "description": "Traditional translucent watercolour on warm textured paper",
+      "reference_image_filename": "watercolour-dream.jpg",
+      "reference_status": "existing",
+      "character_design": "Soft expressive faces, gentle proportions, delicate facial details",
+      "rendering": "Wet-on-wet washes, pigment granulation, feathered edges, paper grain",
+      "colour_palette": "Muted pastels and gentle warm accents",
+      "lighting": "Diffuse luminous washes, soft shadows",
+      "environment_design": "Loose atmospheric landscapes, fading edges and layered washes",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Traditional translucent watercolour on warm textured paper. Soft expressive faces, gentle proportions, delicate facial details. Wet-on-wet washes, pigment granulation, feathered edges, paper grain. Muted pastels and gentle warm accents. Diffuse luminous washes, soft shadows. Loose atmospheric landscapes, fading edges and layered washes. Apply global rules.",
+      "negative_prompt": "Hard outlines, glossy CGI, heavy opaque shading",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Traditional translucent watercolour on warm textured paper. Wet-on-wet washes, pigment granulation, feathered edges, paper grain. Diffuse luminous washes, soft shadows. Avoid Hard outlines, glossy CGI, heavy opaque shading."
+    },
+    {
+      "id": "3d-animated",
+      "display_name": "3D Animated",
+      "description": "Premium stylised 3D animated feature-film rendering",
+      "reference_image_filename": "3d-animated.jpg",
+      "reference_status": "existing",
+      "character_design": "Expressive aligned eyes, rounded facial anatomy, stylised but recognisable likeness, age-appropriate proportions",
+      "rendering": "Detailed sculpted forms, hair strands, fabric and physically plausible materials",
+      "colour_palette": "Rich balanced cinematic colours",
+      "lighting": "Soft directional light, bounce light, rim highlights and depth",
+      "environment_design": "Immersive dimensional environments with foreground and background separation",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Premium stylised 3D animated feature-film rendering. Expressive aligned eyes, rounded facial anatomy, stylised but recognisable likeness, age-appropriate proportions. Detailed sculpted forms, hair strands, fabric and physically plausible materials. Rich balanced cinematic colours. Soft directional light, bounce light, rim highlights and depth. Immersive dimensional environments with foreground and background separation. Apply global rules.",
+      "negative_prompt": "Photorealistic humans, plastic toy joints, misaligned eyes",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Premium stylised 3D animated feature-film rendering. Detailed sculpted forms, hair strands, fabric and physically plausible materials. Soft directional light, bounce light, rim highlights and depth. Avoid Photorealistic humans, plastic toy joints, misaligned eyes."
+    },
+    {
+      "id": "enchanted-glow",
+      "display_name": "Enchanted Glow",
+      "description": "Rich painterly digital storybook illustration",
+      "reference_image_filename": "enchanted-glow.jpg",
+      "reference_status": "existing",
+      "character_design": "Expressive illustrated faces, flowing hair, softly modelled anatomy",
+      "rendering": "Visible brushwork, textured painted surfaces, fine illustrative details",
+      "colour_palette": "Deep jewel tones and warm golden accents",
+      "lighting": "Painterly luminous highlights and atmospheric contrast appropriate to scene",
+      "environment_design": "Detailed layered painted scenery with atmospheric perspective",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Rich painterly digital storybook illustration. Expressive illustrated faces, flowing hair, softly modelled anatomy. Visible brushwork, textured painted surfaces, fine illustrative details. Deep jewel tones and warm golden accents. Painterly luminous highlights and atmospheric contrast appropriate to scene. Detailed layered painted scenery with atmospheric perspective. Apply global rules.",
+      "negative_prompt": "Glossy CGI, flat vector shapes, unrequested magical effects",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Rich painterly digital storybook illustration. Visible brushwork, textured painted surfaces, fine illustrative details. Painterly luminous highlights and atmospheric contrast appropriate to scene. Avoid Glossy CGI, flat vector shapes, unrequested magical effects."
+    },
+    {
+      "id": "paper-cut",
+      "display_name": "Paper Cut",
+      "description": "Layered handcrafted cut-paper diorama",
+      "reference_image_filename": "paper-cut.jpg",
+      "reference_status": "existing",
+      "character_design": "Expressive faces assembled from shaped paper, layered hair and clothing",
+      "rendering": "Matte fibrous paper, cut edges, overlapping layers, subtle relief",
+      "colour_palette": "Muted earthy colours with warm accents",
+      "lighting": "Soft directional shadows between paper layers",
+      "environment_design": "Construct scenery from overlapping cut-paper shapes",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Layered handcrafted cut-paper diorama. Expressive faces assembled from shaped paper, layered hair and clothing. Matte fibrous paper, cut edges, overlapping layers, subtle relief. Muted earthy colours with warm accents. Soft directional shadows between paper layers. Construct scenery from overlapping cut-paper shapes. Apply global rules.",
+      "negative_prompt": "Glossy plastic, smooth CGI, photorealistic textures",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Layered handcrafted cut-paper diorama. Matte fibrous paper, cut edges, overlapping layers, subtle relief. Soft directional shadows between paper layers. Avoid Glossy plastic, smooth CGI, photorealistic textures."
+    },
+    {
+      "id": "pencil-sketch",
+      "display_name": "Pencil Sketch",
+      "description": "Detailed traditional graphite drawing on off-white paper",
+      "reference_image_filename": "pencil-sketch.jpg",
+      "reference_status": "existing",
+      "character_design": "Recognisable expressive faces with carefully drawn contours",
+      "rendering": "Fine graphite strokes, cross-hatching, tonal shading, paper grain",
+      "colour_palette": "Monochrome graphite and warm paper",
+      "lighting": "Tonal contrast through pencil density and reserved highlights",
+      "environment_design": "Detailed hand-drawn landscapes with lighter distant forms",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Detailed traditional graphite drawing on off-white paper. Recognisable expressive faces with carefully drawn contours. Fine graphite strokes, cross-hatching, tonal shading, paper grain. Monochrome graphite and warm paper. Tonal contrast through pencil density and reserved highlights. Detailed hand-drawn landscapes with lighter distant forms. Apply global rules.",
+      "negative_prompt": "Colour washes, digital gradients, ink-only outlines",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Detailed traditional graphite drawing on off-white paper. Fine graphite strokes, cross-hatching, tonal shading, paper grain. Tonal contrast through pencil density and reserved highlights. Avoid Colour washes, digital gradients, ink-only outlines."
+    },
+    {
+      "id": "shadow-silhouette",
+      "display_name": "Shadow Silhouette",
+      "description": "Graphic silhouette storybook art with layered atmospheric scenery",
+      "reference_image_filename": "shadow-silhouette.jpg",
+      "reference_status": "existing",
+      "character_design": "Recognisable profiles, hairstyles, body proportions and clothing outlines; facial details intentionally limited",
+      "rendering": "Crisp dark shapes, subtle printed texture, layered tonal silhouettes",
+      "colour_palette": "Deep black and warm amber, orange and rust tonal ramps adapted to scene",
+      "lighting": "Strong backlighting and luminous backgrounds",
+      "environment_design": "Readable silhouettes and progressively lighter distant layers",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Graphic silhouette storybook art with layered atmospheric scenery. Recognisable profiles, hairstyles, body proportions and clothing outlines; facial details intentionally limited. Crisp dark shapes, subtle printed texture, layered tonal silhouettes. Deep black and warm amber, orange and rust tonal ramps adapted to scene. Strong backlighting and luminous backgrounds. Readable silhouettes and progressively lighter distant layers. Apply global rules.",
+      "negative_prompt": "Detailed frontal faces, glossy 3D rendering, muddy overlapping silhouettes",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Graphic silhouette storybook art with layered atmospheric scenery. Crisp dark shapes, subtle printed texture, layered tonal silhouettes. Strong backlighting and luminous backgrounds. Avoid Detailed frontal faces, glossy 3D rendering, muddy overlapping silhouettes."
+    },
+    {
+      "id": "claymation",
+      "display_name": "Claymation",
+      "description": "Hand-sculpted stop-motion clay miniature aesthetic",
+      "reference_image_filename": "claymation.jpg",
+      "reference_status": "existing",
+      "character_design": "Rounded sculpted faces, expressive inset eyes, recognisable hair and proportions",
+      "rendering": "Matte modelling clay, subtle fingerprints, sculpting seams, handmade imperfections",
+      "colour_palette": "Rich playful clay pigments",
+      "lighting": "Soft studio miniature lighting and contact shadows",
+      "environment_design": "Hand-sculpted clay scenery with tangible dimensional forms",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Hand-sculpted stop-motion clay miniature aesthetic. Rounded sculpted faces, expressive inset eyes, recognisable hair and proportions. Matte modelling clay, subtle fingerprints, sculpting seams, handmade imperfections. Rich playful clay pigments. Soft studio miniature lighting and contact shadows. Hand-sculpted clay scenery with tangible dimensional forms. Apply global rules.",
+      "negative_prompt": "Plastic brick studs, paper layers, wool fibres, polished CGI",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Hand-sculpted stop-motion clay miniature aesthetic. Matte modelling clay, subtle fingerprints, sculpting seams, handmade imperfections. Soft studio miniature lighting and contact shadows. Avoid Plastic brick studs, paper layers, wool fibres, polished CGI."
+    },
+    {
+      "id": "anime-adventure",
+      "display_name": "Anime Adventure",
+      "description": "Expressive 2D anime adventure illustration",
+      "reference_image_filename": "anime-adventure.jpg",
+      "reference_status": "existing",
+      "character_design": "Clean expressive eyes, stylised facial features, readable hair shapes, age-appropriate anatomy",
+      "rendering": "Clean controlled linework, cel shading, hand-painted backgrounds",
+      "colour_palette": "Clear vibrant colours with harmonious atmospheric accents",
+      "lighting": "Graphic light and shadow shapes, restrained highlights",
+      "environment_design": "Detailed painted scenery with clean character silhouettes",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Expressive 2D anime adventure illustration. Clean expressive eyes, stylised facial features, readable hair shapes, age-appropriate anatomy. Clean controlled linework, cel shading, hand-painted backgrounds. Clear vibrant colours with harmonious atmospheric accents. Graphic light and shadow shapes, restrained highlights. Detailed painted scenery with clean character silhouettes. Apply global rules.",
+      "negative_prompt": "Photorealism, 3D materials, comic halftones, speech bubbles",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Expressive 2D anime adventure illustration. Clean controlled linework, cel shading, hand-painted backgrounds. Graphic light and shadow shapes, restrained highlights. Avoid Photorealism, 3D materials, comic halftones, speech bubbles."
+    },
+    {
+      "id": "pixel-adventure",
+      "display_name": "Pixel Adventure",
+      "description": "Detailed 16-bit inspired pixel-art adventure illustration",
+      "reference_image_filename": "pixel-adventure.jpg",
+      "reference_status": "existing",
+      "character_design": "Recognisable character sprites with expressive pixel clusters and readable silhouettes",
+      "rendering": "Crisp square pixels on a consistent grid, deliberate clusters, selective dithering",
+      "colour_palette": "Limited coordinated colour ramps",
+      "lighting": "Stepped pixel highlights and shadows without smooth gradients",
+      "environment_design": "Layered pixel-art scenery, detailed sprite-like objects",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Detailed 16-bit inspired pixel-art adventure illustration. Recognisable character sprites with expressive pixel clusters and readable silhouettes. Crisp square pixels on a consistent grid, deliberate clusters, selective dithering. Limited coordinated colour ramps. Stepped pixel highlights and shadows without smooth gradients. Layered pixel-art scenery, detailed sprite-like objects. Apply global rules.",
+      "negative_prompt": "Antialiasing, vector curves, smooth gradients, UI overlays",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Detailed 16-bit inspired pixel-art adventure illustration. Crisp square pixels on a consistent grid, deliberate clusters, selective dithering. Stepped pixel highlights and shadows without smooth gradients. Avoid Antialiasing, vector curves, smooth gradients, UI overlays."
+    },
+    {
+      "id": "comic-book",
+      "display_name": "Comic Book",
+      "description": "Bold Western comic-book illustration with expressive inked characters and vintage print textures",
+      "reference_image_filename": "comic-book.jpg",
+      "reference_status": "existing",
+      "character_design": "Recognisable expressive faces, strong silhouettes, bold contour lines and age-appropriate anatomy",
+      "rendering": "Variable-weight black ink outlines, solid spot blacks, Ben-Day dots, halftone shading and graphic colour blocks Add energetic radial action lines where appropriate, expressive ink hatching and dramatic graphic-novel spot blacks.",
+      "colour_palette": "Punchy saturated primary colours, warm accents and strong contrast",
+      "lighting": "Graphic hard-edged shadows and dramatic highlights appropriate to the scene",
+      "environment_design": "Detailed inked scenery, clear depth and strong graphic shapes in a single full-bleed illustration",
+      "master_style_prompt": "Render the requested story scene in this artistic medium: Bold Western comic-book illustration with expressive inked characters and vintage print textures. Recognisable expressive faces, strong silhouettes, bold contour lines and age-appropriate anatomy. Variable-weight black ink outlines, solid spot blacks, Ben-Day dots, halftone shading and graphic colour blocks. Punchy saturated primary colours, warm accents and strong contrast. Graphic hard-edged shadows and dramatic highlights appropriate to the scene. Detailed inked scenery, clear depth and strong graphic shapes in a single full-bleed illustration. Apply global rules. Use energetic radial action lines where appropriate, expressive ink hatching and dramatic graphic-novel spot blacks.",
+      "negative_prompt": "Anime facial conventions, glossy CGI, painterly washes, speech bubbles, lettering, panel borders, logos",
+      "consistency_rules": [
+        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
+        "Preserve character identity and approved continuity details within the limits of this medium."
+      ],
+      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in bold Western adventure comic-book style with thick black ink contours, Ben-Day dots, halftone textures, saturated graphic colours and dramatic spot blacks. Single full-bleed illustration, no panels, text or speech bubbles. Emphasise radial action lines, heavy ink hatching and dramatic graphic-novel spot blacks."
+    }
+  ]
+}

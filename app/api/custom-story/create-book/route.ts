@@ -15,12 +15,28 @@ interface ReferenceImage {
   id: string;
   url: string;
   name: string;
+  displayName?: string;
+}
+
+// Art style data with comprehensive prompts for image generation
+interface ArtStyleData {
+  id: string;
+  display_name: string;
+  master_style_prompt: string;
+  negative_prompt: string;
+  character_design?: string;
+  rendering?: string;
+  colour_palette?: string;
+  lighting?: string;
+  environment_design?: string;
+  reference_image_url: string;
 }
 
 interface CustomBookMetadata {
   isCustomStory: true;
   bookTitle: string;
   artStyle: string;
+  artStyleData?: ArtStyleData;
   customStyleDescription?: string;
   storyDescription?: string;
   script: ScriptPage[];
@@ -51,6 +67,7 @@ export async function POST(request: NextRequest) {
     const {
       bookTitle,
       artStyle,
+      artStyleData,
       customStyleDescription,
       storyDescription,
       script,
@@ -68,6 +85,7 @@ export async function POST(request: NextRequest) {
     } = body as {
       bookTitle: string;
       artStyle: string;
+      artStyleData?: ArtStyleData;
       customStyleDescription?: string;
       storyDescription?: string;
       script: ScriptPage[];
@@ -139,6 +157,7 @@ export async function POST(request: NextRequest) {
       isCustomStory: true,
       bookTitle,
       artStyle,
+      artStyleData,
       customStyleDescription,
       storyDescription,
       script,

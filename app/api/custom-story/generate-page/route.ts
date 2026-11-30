@@ -14,14 +14,29 @@ interface ScriptPage {
   storyText: string;
 }
 
+// Art style data with comprehensive prompts
+interface ArtStyleData {
+  id: string;
+  display_name: string;
+  master_style_prompt: string;
+  negative_prompt: string;
+  character_design?: string;
+  rendering?: string;
+  colour_palette?: string;
+  lighting?: string;
+  environment_design?: string;
+  reference_image_url: string;
+}
+
 interface CustomBookMetadata {
   isCustomStory: true;
   bookTitle: string;
   artStyle: string;
+  artStyleData?: ArtStyleData;
   customStyleDescription?: string;
   storyDescription?: string;
   script: ScriptPage[];
-  referenceImages: { id: string; url: string; name: string }[];
+  referenceImages: { id: string; url: string; name: string; displayName?: string }[];
   characterIds: string[];
 }
 
@@ -255,10 +270,25 @@ export async function POST(request: NextRequest) {
     // Build comprehensive character descriptions
     const characterDescriptions = orderedCharacters.map((c, i) => buildCharacterDescription(c, i));
 
-    // Build art style prompt
-    let stylePrompt = artStylePrompts[metadata.artStyle] || artStylePrompts.glow;
-    if (metadata.artStyle === "custom" && metadata.customStyleDescription) {
+    // Build art style prompt - use comprehensive data if available
+    let stylePrompt: string;
+    let styleNegativePrompt = "";
+
+    if (metadata.artStyleData) {
+      // Use the comprehensive art style data
+      stylePrompt = `${metadata.artStyleData.master_style_prompt}
+
+STYLE GUIDELINES:
+- Character Design: ${metadata.artStyleData.character_design || "Expressive, age-appropriate characters"}
+- Rendering: ${metadata.artStyleData.rendering || "High quality children's book illustration"}
+- Colour Palette: ${metadata.artStyleData.colour_palette || "Warm, friendly colours"}
+- Lighting: ${metadata.artStyleData.lighting || "Soft, inviting lighting"}
+- Environment: ${metadata.artStyleData.environment_design || "Detailed, immersive scenery"}`;
+      styleNegativePrompt = metadata.artStyleData.negative_prompt || "";
+    } else if (metadata.artStyle === "custom" && metadata.customStyleDescription) {
       stylePrompt = metadata.customStyleDescription;
+    } else {
+      stylePrompt = artStylePrompts[metadata.artStyle] || artStylePrompts.glow;
     }
 
     // Build the full prompt with comprehensive character consistency
@@ -369,7 +399,16 @@ ${characterSection}${referenceSection}
 ## ART STYLE
 
 ${stylePrompt}
-
+${styleNegativePrompt ? `\nAVOID: ${styleNegativePrompt}` : ""}
+${metadata.artStyleData?.reference_image_url ? `
+⚠️ STYLE REFERENCE IMAGE NOTE:
+The last reference image is for ARTISTIC STYLE ONLY. Use it to understand:
+- Rendering technique (brushwork, textures, materials)
+- Color palette and lighting approach
+- Level of detail and stylization
+DO NOT copy any characters, objects, poses, or scene content from the style reference.
+The scene content comes ONLY from the story description above.
+` : ""}
 ## COVER REQUIREMENTS
 
 1. Display the book title "${metadata.bookTitle}" prominently at the top
@@ -394,7 +433,16 @@ ${characterSection}${referenceSection}
 ## ART STYLE
 
 ${stylePrompt}
-
+${styleNegativePrompt ? `\nAVOID: ${styleNegativePrompt}` : ""}
+${metadata.artStyleData?.reference_image_url ? `
+⚠️ STYLE REFERENCE IMAGE NOTE:
+The last reference image is for ARTISTIC STYLE ONLY. Use it to understand:
+- Rendering technique (brushwork, textures, materials)
+- Color palette and lighting approach
+- Level of detail and stylization
+DO NOT copy any characters, objects, poses, or scene content from the style reference.
+The scene content comes ONLY from the story description above.
+` : ""}
 ## PAGE REQUIREMENTS
 
 1. Illustrate the scene exactly as described
@@ -503,7 +551,28 @@ NO TEXT in the image - illustration only.`;
       }
     }
 
+    // Download art style reference image if available
+    let styleReferenceImage: ProcessedImage | null = null;
+    if (metadata.artStyleData?.reference_image_url) {
+      try {
+        // Build absolute URL for style reference
+        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+        const styleRefUrl = metadata.artStyleData.reference_image_url.startsWith("http")
+          ? metadata.artStyleData.reference_image_url
+          : `${baseUrl}${metadata.artStyleData.reference_image_url}`;
+
+        styleReferenceImage = await downloadImage(
+          styleRefUrl,
+          `ART STYLE REFERENCE ONLY - "${metadata.artStyleData.display_name}" - Use for artistic treatment only, NOT for scene content, characters, or objects`
+        );
+        console.log(`  ✓ Downloaded style reference: ${metadata.artStyleData.display_name} (${styleReferenceImage.buffer.length} bytes)`);
+      } catch (err) {
+        console.warn(`  ✗ Failed to download style reference:`, err);
+      }
+    }
+
     // Convert images to File objects for OpenAI
+    // IMPORTANT: Style reference image goes LAST with clear labeling that it's only for artistic style
     const imageFiles: File[] = characterImages.map((img, i) => {
       const char = orderedCharacters[i];
       // Convert Node.js Buffer to Uint8Array for File constructor
@@ -511,7 +580,17 @@ NO TEXT in the image - illustration only.`;
       return new File([uint8Array], `character-${char?.name || i}.png`, { type: "image/png" });
     });
 
-    console.log(`[custom-story/generate-page] Sending ${imageFiles.length} caricature(s) to OpenAI...`);
+    // Add style reference image last (if available)
+    if (styleReferenceImage) {
+      const uint8Array = new Uint8Array(styleReferenceImage.buffer);
+      imageFiles.push(new File(
+        [uint8Array],
+        `STYLE-REFERENCE-ONLY-${metadata.artStyleData?.id || "custom"}.jpg`,
+        { type: "image/jpeg" }
+      ));
+    }
+
+    console.log(`[custom-story/generate-page] Sending ${imageFiles.length} image(s) to OpenAI (${characterImages.length} characters${styleReferenceImage ? " + 1 style ref" : ""})...`);
 
     // Generate with timeout
     const TIMEOUT_MS = 240000;

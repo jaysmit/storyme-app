@@ -89,14 +89,12 @@ const steps: { key: Step; label: string; number: number }[] = [
   { key: "edit", label: "Edit & refine", number: 5 },
 ];
 
-// Pre-defined art styles
+// Pre-defined art styles - imported from centralized config
+import { ART_STYLES_UI, getArtStyle, buildStyleInstruction, getStyleReferenceImageUrl } from "@/lib/art-styles";
+
 const artStyles = [
-  { id: "glow", name: "Enchanted Glow", desc: "Rich painted light with golden sparkles", preview: "/images/enchanted-glow.jpg" },
-  { id: "watercolour", name: "Watercolour Dream", desc: "Soft washes and pastel skies", preview: "/images/watercolour-dream.jpg" },
-  { id: "sketch", name: "Pencil Sketch", desc: "Hand-drawn graphite on cream paper", preview: "/images/pencil-sketch.jpg" },
-  { id: "anim", name: "3D Animated", desc: "Cinematic Pixar-style rendering", preview: "/images/3d-animated.jpg" },
-  { id: "papercut", name: "Paper-cut", desc: "Layered paper with depth and texture", preview: "/images/paper-cut.jpg" },
-  { id: "custom", name: "Custom Style", desc: "Create your own style with reference images", preview: null },
+  ...ART_STYLES_UI,
+  { id: "custom", name: "Custom Style", desc: "Create your own style with reference images", preview: null as string | null },
 ];
 
 
@@ -454,6 +452,9 @@ function CustomStoryPageInner() {
     }, 1000);
 
     try {
+      // Get the full art style data if not custom
+      const artStyleData = selectedStyle && selectedStyle !== "custom" ? getArtStyle(selectedStyle) : null;
+
       const response = await fetch("/api/custom-story/generate-script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -462,6 +463,14 @@ function CustomStoryPageInner() {
           description: bookDescription,
           pageCount,
           artStyle: selectedStyle,
+          artStyleData: artStyleData ? {
+            id: artStyleData.id,
+            display_name: artStyleData.display_name,
+            master_style_prompt: artStyleData.master_style_prompt,
+            negative_prompt: artStyleData.negative_prompt,
+            reference_image_url: getStyleReferenceImageUrl(artStyleData),
+          } : null,
+          customStyleDescription: selectedStyle === "custom" ? customStyleDescription : undefined,
           characterIds: orderedCharacterIds,
           letAIDecideTitle,
           // New enhanced parameters
@@ -816,12 +825,27 @@ function CustomStoryPageInner() {
     try {
       console.log("[createBookAndGenerate] Creating book...");
 
+      // Get the full art style data for image generation
+      const artStyleData = selectedStyle && selectedStyle !== "custom" ? getArtStyle(selectedStyle) : null;
+
       const response = await fetch("/api/custom-story/create-book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           bookTitle,
           artStyle: selectedStyle,
+          artStyleData: artStyleData ? {
+            id: artStyleData.id,
+            display_name: artStyleData.display_name,
+            master_style_prompt: artStyleData.master_style_prompt,
+            negative_prompt: artStyleData.negative_prompt,
+            character_design: artStyleData.character_design,
+            rendering: artStyleData.rendering,
+            colour_palette: artStyleData.colour_palette,
+            lighting: artStyleData.lighting,
+            environment_design: artStyleData.environment_design,
+            reference_image_url: getStyleReferenceImageUrl(artStyleData),
+          } : null,
           customStyleDescription: selectedStyle === "custom" ? customStyleDescription : undefined,
           storyDescription: bookDescription,
           script: scriptPages.map(p => ({
@@ -834,6 +858,7 @@ function CustomStoryPageInner() {
             id: r.id,
             url: r.url,
             name: r.name,
+            displayName: r.displayName,
           })),
           characterIds: orderedCharacterIds,
         }),
@@ -861,6 +886,8 @@ function CustomStoryPageInner() {
     const nextIndex = currentStepIndex + 1;
     if (nextIndex < steps.length) {
       setCurrentStep(steps[nextIndex].key);
+      // Scroll to top on mobile
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
@@ -868,6 +895,8 @@ function CustomStoryPageInner() {
     const prevIndex = currentStepIndex - 1;
     if (prevIndex >= 0) {
       setCurrentStep(steps[prevIndex].key);
+      // Scroll to top on mobile
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
