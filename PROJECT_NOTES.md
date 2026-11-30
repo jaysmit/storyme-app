@@ -191,6 +191,49 @@ vercel logs storyme-app-roan.vercel.app --follow
 - [x] Header navigation updated with "My Books" link
 - [x] Error states and loading indicators throughout
 
+### Recent Changes (2026-11-30 Night) - Landing Page Restructure and Per-Page Image References
+
+- [x] **Landing Page Restructure** - Merged "Create Your Own Story" into Step 2
+  - Step 2 now titled "Choose your story" with two large clickable cards:
+    - "Create Your Own Story" - Uses `/images/create-own-story.png` as background
+    - "Choose an Adventure" - Uses `/images/the-dragon-of-castle-valley.jpg` as background
+  - Both cards have gradient overlays, hover scaling, badges (NEW/TEMPLATES)
+  - Removed standalone "Create Your Own Story" section
+
+- [x] **Create Page "Choose" Step** - Background images added
+  - Updated choice buttons to use full-bleed background images matching landing page
+  - Cards are 320px tall with gradient overlays
+  - Content positioned at bottom with badges and CTAs
+
+- [x] **Custom Story Step 3: Per-Page Image References**
+  - Each page card now shows "Image References" section with:
+    - Thumbnails of images referenced in that page's imageDescription
+    - Display name tooltip on each image
+    - Delete button to remove reference from page
+  - "Add image" button opens Image Picker Modal
+  - **Image Picker Modal**:
+    - Shows existing reference images as selectable grid
+    - Click to add image to current page
+    - Upload option for new images
+    - Naming prompt for new uploads
+    - New uploads added to main reference pool for reuse across pages
+  - New functions: `addImageReferenceToPage()`, `removeImageReferenceFromPage()`, `handlePageImageUpload()`, `confirmPageImageUpload()`, `getPageImageReferences()`, `getAvailableImagesForPage()`
+  - New state: `imagePickerPageId`, `pageImageInputRef`
+
+- [x] **Preview Watermarking System** (from earlier today)
+  - New `/api/preview-image/[bookId]/[pageNumber]` endpoint
+  - Uses Sharp to resize (max 800px), add "PREVIEW" watermark, compress to 40% JPEG
+  - Caches watermarked versions in Supabase `previews` bucket
+  - Owners see full quality, non-owners see watermarked until `purchased=true`
+  - Migration 021 adds `purchased` boolean column to books table
+  - BookViewer `purchased` prop routes images through preview API
+
+- [x] **Token Coupon System** (from earlier today)
+  - New `/api/tokens/redeem` endpoint validates coupon codes
+  - "JAKESFRIEND" coupon gives 100 tokens (dev)
+  - Modal prompts for coupon when tokens insufficient
+  - Added "coupon" to TokenAction type
+
 ### Recent Changes (2026-11-24 Night) - Navigation Restructure and Custom Story Architecture
 - [x] **Header Navigation Changes**
   - Renamed "Worlds" to "Stories" (href: /stories)
