@@ -162,6 +162,10 @@ function CustomStoryPageInner() {
   const [editingTitleValue, setEditingTitleValue] = useState("");
   const [scriptCountdown, setScriptCountdown] = useState(0); // 10 second countdown
 
+  // Step 3: Per-page image reference picker modal
+  const [imagePickerPageId, setImagePickerPageId] = useState<string | null>(null);
+  const pageImageInputRef = useRef<HTMLInputElement>(null);
+
   // Step 4: Book creation and generation
   const [isCreatingBook, setIsCreatingBook] = useState(false);
   const [bookCreationError, setBookCreationError] = useState<string | null>(null);
@@ -757,6 +761,82 @@ function CustomStoryPageInner() {
         title: i === 0 ? p.title : `Chapter ${i}`,
       }));
     });
+  };
+
+  // Add image reference to a page's imageDescription
+  const addImageReferenceToPage = (pageId: string, refId: string) => {
+    setScriptPages(prev => prev.map(p => {
+      if (p.id !== pageId) return p;
+      // Check if already referenced
+      if (p.imageDescription.includes(refId)) return p;
+      // Add reference at the end of imageDescription
+      const newDescription = p.imageDescription.trim() + ` Use reference image ${refId}.`;
+      return { ...p, imageDescription: newDescription };
+    }));
+    setImagePickerPageId(null);
+  };
+
+  // Remove image reference from a page's imageDescription
+  const removeImageReferenceFromPage = (pageId: string, refId: string) => {
+    setScriptPages(prev => prev.map(p => {
+      if (p.id !== pageId) return p;
+      // Remove all occurrences of this reference
+      let newDescription = p.imageDescription;
+      // Remove patterns like "Use reference image #01." or just "#01"
+      newDescription = newDescription.replace(new RegExp(`\\s*Use reference image ${refId.replace('#', '\\#')}\\.?`, 'gi'), '');
+      newDescription = newDescription.replace(new RegExp(`\\s*${refId.replace('#', '\\#')}`, 'gi'), '');
+      return { ...p, imageDescription: newDescription.trim() };
+    }));
+  };
+
+  // Handle upload from page image picker
+  const handlePageImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !imagePickerPageId) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      // Show naming modal
+      setPendingUpload({ url: dataUrl, name: file.name });
+      setPendingUploadName("");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Confirm upload from page picker - adds to references and to the page
+  const confirmPageImageUpload = () => {
+    if (!pendingUpload || !imagePickerPageId) return;
+
+    const nextId = `#${String(referenceImages.length + 1).padStart(2, '0')}`;
+    const newRef: ReferenceImage = {
+      id: nextId,
+      url: pendingUpload.url,
+      name: pendingUpload.name,
+      displayName: pendingUploadName.trim() || pendingUpload.name,
+      uploadedAt: new Date(),
+    };
+
+    setReferenceImages(prev => [...prev, newRef]);
+    // Add to the page
+    addImageReferenceToPage(imagePickerPageId, nextId);
+
+    setPendingUpload(null);
+    setPendingUploadName("");
+  };
+
+  // Get image references in a page
+  const getPageImageReferences = (pageId: string): ReferenceImage[] => {
+    const page = scriptPages.find(p => p.id === pageId);
+    if (!page) return [];
+    return referenceImages.filter(ref => page.imageDescription.includes(ref.id));
+  };
+
+  // Get available images (not yet in this page)
+  const getAvailableImagesForPage = (pageId: string): ReferenceImage[] => {
+    const page = scriptPages.find(p => p.id === pageId);
+    if (!page) return referenceImages;
+    return referenceImages.filter(ref => !page.imageDescription.includes(ref.id));
   };
 
   // Calculate token cost for the book
@@ -2899,27 +2979,52 @@ Use #01, #02 etc. to reference your uploaded images.`}
                             </div>
                           )}
 
-                          {/* Reference Images if any are mentioned in the description */}
-                          {referenceImages.length > 0 && referenceImages.some(ref => page.imageDescription.includes(ref.id)) && (
-                            <div>
-                              <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Referenced Images</label>
-                              <div className="flex flex-wrap gap-2">
-                                {referenceImages
-                                  .filter(ref => page.imageDescription.includes(ref.id))
-                                  .map(ref => (
-                                    <div
-                                      key={ref.id}
-                                      className="relative w-12 h-12 rounded-lg overflow-hidden border border-brand-purple-muted"
-                                    >
-                                      <img src={ref.url} alt={ref.name} className="w-full h-full object-cover" />
-                                      <div className="absolute top-0.5 left-0.5 bg-accent-gold text-brand-dark text-[8px] font-bold px-1 py-0.5 rounded">
-                                        {ref.id}
-                                      </div>
-                                    </div>
-                                  ))}
-                              </div>
+                          {/* Reference Images for this page */}
+                          <div>
+                            <div className="flex items-center justify-between mb-2">
+                              <label className="text-xs text-text-muted uppercase tracking-wide">Image References</label>
+                              <button
+                                onClick={() => setImagePickerPageId(page.id)}
+                                className="text-accent-gold text-xs font-bold hover:underline flex items-center gap-1"
+                              >
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M12 5v14M5 12h14" />
+                                </svg>
+                                Add image
+                              </button>
                             </div>
-                          )}
+                            {getPageImageReferences(page.id).length > 0 ? (
+                              <div className="flex flex-wrap gap-2">
+                                {getPageImageReferences(page.id).map(ref => (
+                                  <div
+                                    key={ref.id}
+                                    className="relative group w-14 h-14 rounded-lg overflow-hidden border-2 border-accent-gold/50"
+                                  >
+                                    <img src={ref.url} alt={ref.displayName} className="w-full h-full object-cover" />
+                                    <div className="absolute top-0.5 left-0.5 bg-accent-gold text-brand-dark text-[8px] font-bold px-1 py-0.5 rounded">
+                                      {ref.id}
+                                    </div>
+                                    {/* Delete button */}
+                                    <button
+                                      onClick={() => removeImageReferenceFromPage(page.id, ref.id)}
+                                      className="absolute top-0.5 right-0.5 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                                      title="Remove from page"
+                                    >
+                                      <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
+                                        <path d="M18 6L6 18M6 6l12 12" />
+                                      </svg>
+                                    </button>
+                                    {/* Display name tooltip */}
+                                    <div className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5 text-[8px] text-white truncate">
+                                      {ref.displayName}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-text-muted text-xs italic">No image references for this page</p>
+                            )}
+                          </div>
 
                           {/* Image Description */}
                           <div>
@@ -3383,6 +3488,139 @@ Use #01, #02 etc. to reference your uploaded images.`}
         tokenBalance={99}
         isRegenerating={!!generatingCharacterId}
       />
+
+      {/* Image Picker Modal for adding references to pages */}
+      {imagePickerPageId && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-6">
+          <div className="bg-brand-purple-light rounded-3xl max-w-lg w-full max-h-[80vh] overflow-y-auto">
+            <div className="p-6 border-b border-brand-purple-muted sticky top-0 bg-brand-purple-light">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xl font-black text-white">Add Image Reference</h3>
+                <button
+                  onClick={() => {
+                    setImagePickerPageId(null);
+                    setPendingUpload(null);
+                    setPendingUploadName("");
+                  }}
+                  className="text-text-muted hover:text-white p-2"
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M18 6L6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <p className="text-text-muted text-sm mt-1">
+                Select an existing reference or upload a new one
+              </p>
+            </div>
+
+            <div className="p-6">
+              {/* Upload New Button */}
+              <div className="mb-6">
+                <input
+                  ref={pageImageInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePageImageUpload}
+                  className="hidden"
+                />
+                <button
+                  onClick={() => pageImageInputRef.current?.click()}
+                  className="w-full border-2 border-dashed border-accent-gold/50 hover:border-accent-gold rounded-xl p-4 text-center transition-colors"
+                >
+                  <div className="text-accent-gold mb-2">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mx-auto">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </div>
+                  <span className="text-white font-bold">Upload New Image</span>
+                  <span className="block text-text-muted text-sm mt-1">JPG, PNG up to 10MB</span>
+                </button>
+              </div>
+
+              {/* Pending Upload - Naming */}
+              {pendingUpload && (
+                <div className="mb-6 bg-brand-dark rounded-xl p-4">
+                  <p className="text-white font-bold mb-3">Name this reference:</p>
+                  <div className="flex gap-3 items-start">
+                    <div className="w-16 h-16 rounded-lg overflow-hidden shrink-0">
+                      <img src={pendingUpload.url} alt="Preview" className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex-1">
+                      <input
+                        type="text"
+                        value={pendingUploadName}
+                        onChange={(e) => setPendingUploadName(e.target.value)}
+                        placeholder="e.g., Paris sunset, Forest path..."
+                        className="w-full bg-brand-purple-light border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none"
+                      />
+                      <div className="flex gap-2 mt-2">
+                        <button
+                          onClick={confirmPageImageUpload}
+                          className="bg-accent-gold text-brand-dark font-bold px-4 py-2 rounded-lg text-sm hover:bg-accent-gold-light transition-colors"
+                        >
+                          Add to page
+                        </button>
+                        <button
+                          onClick={() => {
+                            setPendingUpload(null);
+                            setPendingUploadName("");
+                          }}
+                          className="text-text-muted font-bold px-4 py-2 rounded-lg text-sm hover:text-white"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Existing References */}
+              {getAvailableImagesForPage(imagePickerPageId).length > 0 && (
+                <div>
+                  <p className="text-white font-bold mb-3">Or choose existing:</p>
+                  <div className="grid grid-cols-3 gap-3">
+                    {getAvailableImagesForPage(imagePickerPageId).map(ref => (
+                      <button
+                        key={ref.id}
+                        onClick={() => addImageReferenceToPage(imagePickerPageId, ref.id)}
+                        className="group relative aspect-square rounded-xl overflow-hidden border-2 border-brand-purple-muted hover:border-accent-gold transition-colors"
+                      >
+                        <img src={ref.url} alt={ref.displayName} className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                          <span className="text-white font-bold opacity-0 group-hover:opacity-100 transition-opacity">
+                            + Add
+                          </span>
+                        </div>
+                        <div className="absolute top-1 left-1 bg-accent-gold text-brand-dark text-xs font-bold px-1.5 py-0.5 rounded">
+                          {ref.id}
+                        </div>
+                        <div className="absolute inset-x-0 bottom-0 bg-black/70 px-2 py-1 text-xs text-white truncate">
+                          {ref.displayName}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* No images available */}
+              {getAvailableImagesForPage(imagePickerPageId).length === 0 && !pendingUpload && referenceImages.length > 0 && (
+                <p className="text-text-muted text-center py-4">
+                  All available references are already added to this page
+                </p>
+              )}
+
+              {referenceImages.length === 0 && !pendingUpload && (
+                <p className="text-text-muted text-center py-4">
+                  No reference images uploaded yet. Upload one above!
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

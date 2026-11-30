@@ -1498,90 +1498,68 @@ function CreatePageInner() {
                 {/* Create Your Own Story */}
                 <button
                   onClick={() => router.push("/create/custom")}
-                  className="group bg-gradient-to-br from-accent-gold/20 to-amber-600/10 border-2 border-accent-gold/50 hover:border-accent-gold rounded-3xl p-8 text-left transition-all hover:scale-[1.02]"
+                  className="group relative rounded-3xl overflow-hidden h-[320px] border-2 border-accent-gold/50 hover:border-accent-gold text-left transition-all hover:scale-[1.02]"
                 >
-                  <h2 className="text-2xl font-black text-white mb-3 group-hover:text-accent-gold transition-colors">
-                    Create Your Own Story
-                  </h2>
-                  <p className="text-text-muted mb-4">
-                    Write your own unique story with AI assistance. Describe your adventure and we&apos;ll bring it to life.
-                  </p>
-                  <ul className="space-y-2 text-sm text-text-muted">
-                    <li className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2">
-                        <polyline points="20 6 9 17 4 12" />
+                  {/* Background image */}
+                  <div className="absolute inset-0">
+                    <img
+                      src="/images/create-own-story.png"
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-brand-dark via-brand-dark/80 to-brand-dark/40" />
+                  </div>
+                  {/* Content */}
+                  <div className="relative h-full p-8 flex flex-col justify-end">
+                    <span className="inline-block bg-accent-gold text-brand-dark font-extrabold text-xs px-3 py-1 rounded-full mb-3 w-fit">
+                      NEW
+                    </span>
+                    <h2 className="text-2xl font-black text-white mb-2 group-hover:text-accent-gold transition-colors">
+                      Create Your Own Story
+                    </h2>
+                    <p className="text-text-muted mb-4">
+                      Write your own unique story with AI assistance. Complete creative control.
+                    </p>
+                    <div className="flex items-center gap-2 text-accent-gold font-bold">
+                      Start creating
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M5 12h14M12 5l7 7-7 7" />
                       </svg>
-                      Write your own story description
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      AI generates the script
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      Upload reference images
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      Complete creative control
-                    </li>
-                  </ul>
-                  <div className="mt-6 flex items-center gap-2 text-accent-gold font-bold">
-                    Start creating
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M5 12h14M12 5l7 7-7 7" />
-                    </svg>
+                    </div>
                   </div>
                 </button>
 
                 {/* Choose Existing Adventure */}
                 <button
                   onClick={() => setCurrentStep("characters")}
-                  className="group bg-gradient-to-br from-accent-teal/20 to-cyan-600/10 border-2 border-accent-teal/50 hover:border-accent-teal rounded-3xl p-8 text-left transition-all hover:scale-[1.02]"
+                  className="group relative rounded-3xl overflow-hidden h-[320px] border-2 border-accent-teal/50 hover:border-accent-teal text-left transition-all hover:scale-[1.02]"
                 >
-                  <h2 className="text-2xl font-black text-white mb-3 group-hover:text-accent-teal transition-colors">
-                    Choose an Adventure
-                  </h2>
-                  <p className="text-text-muted mb-4">
-                    Pick from our collection of professionally written stories and customize with your characters.
-                  </p>
-                  <ul className="space-y-2 text-sm text-text-muted">
-                    <li className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" strokeWidth="2">
-                        <polyline points="20 6 9 17 4 12" />
+                  {/* Background image */}
+                  <div className="absolute inset-0">
+                    <img
+                      src="/images/the-dragon-of-castle-valley.jpg"
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-brand-dark via-brand-dark/80 to-brand-dark/40" />
+                  </div>
+                  {/* Content */}
+                  <div className="relative h-full p-8 flex flex-col justify-end">
+                    <span className="inline-block bg-accent-teal text-white font-extrabold text-xs px-3 py-1 rounded-full mb-3 w-fit">
+                      TEMPLATES
+                    </span>
+                    <h2 className="text-2xl font-black text-white mb-2 group-hover:text-accent-teal transition-colors">
+                      Choose an Adventure
+                    </h2>
+                    <p className="text-text-muted mb-4">
+                      Pick from professionally written stories and customize with your characters.
+                    </p>
+                    <div className="flex items-center gap-2 text-accent-teal font-bold">
+                      Browse adventures
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M5 12h14M12 5l7 7-7 7" />
                       </svg>
-                      Pre-written story templates
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" strokeWidth="2">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      Multiple genres available
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" strokeWidth="2">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      Quick and easy setup
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2DD4BF" strokeWidth="2">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      Your characters, our story
-                    </li>
-                  </ul>
-                  <div className="mt-6 flex items-center gap-2 text-accent-teal font-bold">
-                    Browse adventures
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M5 12h14M12 5l7 7-7 7" />
-                    </svg>
+                    </div>
                   </div>
                 </button>
               </div>
