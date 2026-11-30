@@ -85,8 +85,8 @@ export const GENERATION_CONFIG = {
   // Timing settings (in milliseconds)
   CLAIM_TIMEOUT_MS: 5 * 60 * 1000,     // 5 minutes - how long a claim is valid
   STALLED_THRESHOLD_MS: 4 * 60 * 1000, // 4 minutes - when to consider a job stalled
-  POLL_INTERVAL_MS: 3000,              // 3 seconds - how often to poll for status
-  TRIGGER_INTERVAL_MS: 5000,           // 5 seconds - how often orchestrator triggers
+  POLL_INTERVAL_MS: 10000,             // 10 seconds - how often to poll for status
+  TRIGGER_INTERVAL_MS: 15000,          // 15 seconds - how often orchestrator triggers
 
   // Retry settings
   MAX_RETRIES: 3,

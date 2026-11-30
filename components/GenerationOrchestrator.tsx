@@ -54,11 +54,27 @@ export function GenerationOrchestrator({
   const pathname = usePathname();
   const checkIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const triggerIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Check for incomplete books
   const checkForIncompleteBooks = useCallback(async () => {
+    // Cancel any previous request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+
     try {
-      const res = await fetch("/api/books?status=incomplete,generating_full");
+      const res = await fetch("/api/books?status=incomplete,generating_full", {
+        signal: abortControllerRef.current.signal,
+      });
+
+      // Handle auth errors silently (user signed out)
+      if (res.status === 401) {
+        setActiveBooks([]);
+        return;
+      }
+
       if (!res.ok) return;
 
       const data = await res.json();
@@ -108,6 +124,10 @@ export function GenerationOrchestrator({
       setActiveBooks(incompleteBooks);
       setLastCheck(new Date());
     } catch (error) {
+      // Ignore abort errors (expected when component unmounts or user signs out)
+      if (error instanceof Error && error.name === "AbortError") {
+        return;
+      }
       console.error("[ORCHESTRATOR] Error checking books:", error);
     }
   }, [activeBooks, onBookComplete]);
@@ -153,6 +173,7 @@ export function GenerationOrchestrator({
     return () => {
       if (checkIntervalRef.current) clearInterval(checkIntervalRef.current);
       if (triggerIntervalRef.current) clearInterval(triggerIntervalRef.current);
+      if (abortControllerRef.current) abortControllerRef.current.abort();
     };
   }, [checkForIncompleteBooks, triggerGeneration]);
 

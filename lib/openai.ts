@@ -100,6 +100,18 @@ export interface ScriptPageContent {
   storyText: string;
 }
 
+// Reference image types for script generation
+interface ReferenceImageInfo {
+  id: string;
+  displayName: string;
+}
+
+interface CrewReference {
+  id: string;
+  name: string;
+  type: string;
+}
+
 // Generate a full story script from user description
 export async function generateStoryScript(params: {
   title: string;
@@ -108,6 +120,9 @@ export async function generateStoryScript(params: {
   artStyle: string;
   characters: { name: string; description?: string }[];
   letAIDecideTitle?: boolean;
+  // Reference images mentioned in description
+  referenceImages?: ReferenceImageInfo[];
+  crewReferences?: CrewReference[];
   // New enhanced parameters
   textLength?: "short" | "medium" | "long";
   readingAge?: string;
@@ -192,6 +207,31 @@ export async function generateStoryScript(params: {
     ? `\n- AVOID these topics/elements: ${params.avoidTopics}`
     : "";
 
+  // Build reference images section
+  let referenceImagesSection = "";
+  if ((params.referenceImages && params.referenceImages.length > 0) || (params.crewReferences && params.crewReferences.length > 0)) {
+    referenceImagesSection = "\n\nREFERENCE IMAGES PROVIDED:\n";
+    referenceImagesSection += "The user has provided reference images that may be mentioned in their story description.\n";
+    referenceImagesSection += "When you see a reference ID (like #01) in the description, include that reference in the imageDescription for that page.\n\n";
+
+    if (params.crewReferences && params.crewReferences.length > 0) {
+      referenceImagesSection += "CREW MEMBERS (automatically included):\n";
+      params.crewReferences.forEach(ref => {
+        referenceImagesSection += `- ${ref.id}: ${ref.name}\n`;
+      });
+    }
+
+    if (params.referenceImages && params.referenceImages.length > 0) {
+      referenceImagesSection += "\nUPLOADED REFERENCE IMAGES:\n";
+      params.referenceImages.forEach(ref => {
+        referenceImagesSection += `- ${ref.id}: ${ref.displayName}\n`;
+      });
+      referenceImagesSection += "\nIMPORTANT: When the user mentions a reference ID in their description (e.g., 'make the castle look like #01'),\n";
+      referenceImagesSection += "you MUST include that reference in the imageDescription for the relevant page.\n";
+      referenceImagesSection += "Format: 'Use reference #01 for the [element]' in the image description.\n";
+    }
+  }
+
   const prompt = `You are a children's book author. Create a complete story script for a ${params.pageCount}-page picture book.
 
 BOOK DETAILS:
@@ -204,7 +244,7 @@ ${characterDetails}
 
 USER'S STORY IDEA:
 ${params.description}
-
+${referenceImagesSection}
 TEXT FORMATTING:
 - Text Length: ${textLengthInstruction}
 - Reading Level: ${readingAgeInstruction}
