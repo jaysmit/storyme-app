@@ -51,6 +51,7 @@ interface BookViewerProps {
   regeneratingPages?: Set<string>; // Pages currently being regenerated
   onRegenerateAll?: () => void; // Callback to regenerate all missing pages
   isRegenerating?: boolean; // Whether regeneration is in progress
+  purchased?: boolean; // If false, show watermarked low-res previews
 }
 
 export default function BookViewer({
@@ -70,7 +71,15 @@ export default function BookViewer({
   regeneratingPages = new Set(),
   onRegenerateAll,
   isRegenerating = false,
+  purchased = true, // Default to true for backwards compatibility
 }: BookViewerProps) {
+  // Get image URL - use preview API for unpurchased books (watermarked, low-res)
+  const getImageUrl = useCallback((pageNum: number, originalUrl: string) => {
+    // If purchased or no bookId, use original URL
+    if (purchased || !bookId) return originalUrl;
+    // Route through preview API for watermarked version
+    return `/api/preview-image/${bookId}/${pageNum}`;
+  }, [purchased, bookId]);
   const [currentPage, setCurrentPage] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -426,7 +435,7 @@ export default function BookViewer({
           {/* Page image */}
           <div className={`relative ${isFullscreen ? "flex-1" : "aspect-[3/2]"} bg-black flex items-center justify-center`}>
             <img
-              src={page.url}
+              src={getImageUrl(page.page_number, page.url)}
               alt={page.title}
               className="max-w-full max-h-full object-contain"
             />
@@ -502,7 +511,7 @@ export default function BookViewer({
                     }`}
                   >
                     <img
-                      src={p.url}
+                      src={getImageUrl(p.page_number, p.url)}
                       alt={p.title}
                       className="w-16 h-10 object-cover"
                     />

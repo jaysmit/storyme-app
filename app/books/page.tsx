@@ -49,6 +49,7 @@ interface Book {
     expectedPageIds?: string[];
   };
   created_at: string;
+  purchased?: boolean; // If true, show full quality images
 }
 
 type BookCategory = "cover" | "book" | "generating" | "incomplete";
@@ -101,13 +102,18 @@ function categorizeBook(book: Book): BookCategory {
     const script = book.metadata?.script || [];
     const expectedPageCount = script.length; // Cover (0) + interior pages
     const actualPageCount = book.preview_pages?.length || 0;
+    const pageStatuses = book.page_statuses || [];
 
-    // If status is completed and we have all pages in preview_pages, it's complete
-    if (book.status === "completed" && actualPageCount >= expectedPageCount) {
+    // Check if all pages in page_statuses are completed
+    const allPagesCompleted = pageStatuses.length > 0 &&
+      pageStatuses.every((p) => p.status === "completed");
+
+    // If status is completed OR all pages are done, it's a book
+    if (book.status === "completed" || (allPagesCompleted && actualPageCount >= expectedPageCount)) {
       return "book";
     }
 
-    // If status is generating, it's generating
+    // If status is generating and NOT all pages are done, it's generating
     if (book.status === "generating_full" || book.status === "generating") {
       return "generating";
     }
@@ -427,6 +433,7 @@ function BooksPageContent() {
   const [showCountdownModal, setShowCountdownModal] = useState(false);
   const [countdownSeconds, setCountdownSeconds] = useState(120);
   const [countdownBookTitle, setCountdownBookTitle] = useState("");
+  const [countdownDismissed, setCountdownDismissed] = useState(false);
   const [autoPreviewHandled, setAutoPreviewHandled] = useState(false);
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
   const [regenerationErrors, setRegenerationErrors] = useState<Record<string, string>>({});
@@ -543,9 +550,9 @@ function BooksPageContent() {
     if (hasGeneratingBooks() && !loading) {
       debugLog("Starting auto-refresh for generating books");
 
-      // Show countdown modal if not already showing and there are generating books
+      // Show countdown modal if not already showing and not dismissed
       const generatingBooks = books.filter(b => categorizeBook(b) === "generating");
-      if (generatingBooks.length > 0 && !showCountdownModal && countdownSeconds === 120) {
+      if (generatingBooks.length > 0 && !showCountdownModal && !countdownDismissed) {
         const firstGenerating = generatingBooks[0];
         setCountdownBookTitle(getStoryTitle(firstGenerating));
         setShowCountdownModal(true);
@@ -565,17 +572,20 @@ function BooksPageContent() {
 
       // Also trigger immediately
       triggerPendingGeneration();
-    } else if (!hasGeneratingBooks() && showCountdownModal) {
-      // All books done, close the modal
-      setShowCountdownModal(false);
-      setCountdownSeconds(120);
+    } else if (!hasGeneratingBooks()) {
+      // All books done, close the modal and reset dismissed state for next time
+      if (showCountdownModal) {
+        setShowCountdownModal(false);
+        setCountdownSeconds(120);
+      }
+      setCountdownDismissed(false);
     }
 
     return () => {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
       if (triggerIntervalRef.current) clearInterval(triggerIntervalRef.current);
     };
-  }, [hasGeneratingBooks, loading, triggerPendingGeneration, books, showCountdownModal, countdownSeconds]);
+  }, [hasGeneratingBooks, loading, triggerPendingGeneration, books, showCountdownModal, countdownDismissed]);
 
   // Countdown timer effect
   useEffect(() => {
@@ -746,6 +756,23 @@ function BooksPageContent() {
     debugLog("GET /api/books - fetching books", { isAutoRefresh });
     try {
       const res = await fetch("/api/books");
+
+      // Handle auth errors silently (user signed out)
+      if (res.status === 401) {
+        debugLog("GET /api/books - unauthorized (user signed out)");
+        // Clear intervals to stop polling
+        if (pollIntervalRef.current) {
+          clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+        }
+        if (triggerIntervalRef.current) {
+          clearInterval(triggerIntervalRef.current);
+          triggerIntervalRef.current = null;
+        }
+        setBooks([]);
+        return;
+      }
+
       const data = await res.json();
       debugLog("GET /api/books - response", { status: res.status, bookCount: data.books?.length });
       if (res.ok) {
@@ -1091,6 +1118,7 @@ function BooksPageContent() {
                 regeneratingPages={regenerating}
                 onRegenerateAll={missingPages.length > 0 ? () => regenerateAllMissing(previewBook.id) : undefined}
                 isRegenerating={regenerating.size > 0}
+                purchased={previewBook.purchased ?? false}
               />
             )}
           </div>
@@ -1105,6 +1133,7 @@ function BooksPageContent() {
             <button
               onClick={() => {
                 setShowCountdownModal(false);
+                setCountdownDismissed(true);
                 setCountdownSeconds(120);
               }}
               className="absolute top-4 right-4 p-2 rounded-lg hover:bg-brand-purple-muted transition-colors text-text-muted hover:text-white"

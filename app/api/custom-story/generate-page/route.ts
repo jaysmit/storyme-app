@@ -363,17 +363,26 @@ NEVER change a character's hair color, eye color, or skin tone between pages.
 `;
     }
 
-    // Build reference images section if any
+    // Build reference images section if any - only include refs mentioned in this page
     let referenceSection = "";
-    if (metadata.referenceImages && metadata.referenceImages.length > 0) {
+    const mentionedInPage = (metadata.referenceImages || []).filter(
+      ref => scriptPage.imageDescription?.toUpperCase().includes(ref.id.toUpperCase())
+    );
+    if (mentionedInPage.length > 0) {
       referenceSection = `
 
-## REFERENCE IMAGES PROVIDED
+## SCENE REFERENCE IMAGES
 
-The user has provided the following reference images for this story:
-${metadata.referenceImages.map((ref) => `- ${ref.id}: "${ref.name}"`).join("\n")}
+The user has provided SCENE REFERENCE images that are included as input images.
+These images show what the user wants specific elements to look like:
 
-Use these as style/scene references where the script mentions them (e.g., "like in #01").
+${mentionedInPage.map((ref) => `- ${ref.id}: "${ref.displayName || ref.name}" - Use as reference for the scene/setting`).join("\n")}
+
+⚠️ SCENE REFERENCE USAGE:
+- These images (labeled "scene-ref-X.png") show WHAT SOMETHING SHOULD LOOK LIKE
+- Use them to match the style, colors, or appearance of locations, objects, or backgrounds
+- DO NOT put the reference image itself into the scene - use it as inspiration
+- The characters in the scene should still be the crew members (character caricatures)
 `;
     }
 
@@ -531,10 +540,15 @@ NO TEXT in the image - illustration only.`;
 
     const openai = getOpenAI();
 
-    // Download character caricature images as references
-    console.log(`[custom-story/generate-page] Downloading character caricatures...`);
+    // Constants for image limits
+    const MAX_CREW_IMAGES = 5;
+    const MAX_SCENE_REFS = 3;
+
+    // Download character caricature images as references (max 5)
+    console.log(`[custom-story/generate-page] Downloading character caricatures (max ${MAX_CREW_IMAGES})...`);
     const characterImages: ProcessedImage[] = [];
-    for (const char of orderedCharacters) {
+    const crewToDownload = orderedCharacters.slice(0, MAX_CREW_IMAGES);
+    for (const char of crewToDownload) {
       if (char.generated_image_url) {
         try {
           const image = await downloadImage(
@@ -549,6 +563,60 @@ NO TEXT in the image - illustration only.`;
       } else {
         console.log(`  ⚠ No caricature URL for ${char.name}`);
       }
+    }
+    if (orderedCharacters.length > MAX_CREW_IMAGES) {
+      console.log(`  ℹ Skipped ${orderedCharacters.length - MAX_CREW_IMAGES} characters (over limit)`);
+    }
+
+    // Find reference images mentioned in this page's imageDescription
+    const mentionedRefIds = new Set<string>();
+    const pageImageDesc = scriptPage.imageDescription || "";
+    const refMatches = pageImageDesc.match(/#\d{1,2}/g) || [];
+    refMatches.forEach((match) => mentionedRefIds.add(match.toUpperCase()));
+
+    // Download user reference images mentioned in page (max 3)
+    console.log(`[custom-story/generate-page] Downloading scene reference images (max ${MAX_SCENE_REFS})...`);
+    const sceneRefImages: ProcessedImage[] = [];
+    if (metadata.referenceImages && metadata.referenceImages.length > 0) {
+      // Filter to only images mentioned in this page
+      const mentionedRefs = metadata.referenceImages.filter(
+        (ref) => mentionedRefIds.has(ref.id.toUpperCase())
+      ).slice(0, MAX_SCENE_REFS);
+
+      for (const ref of mentionedRefs) {
+        try {
+          // Reference images are stored as data URLs
+          if (ref.url.startsWith("data:")) {
+            // Extract base64 data from data URL
+            const base64Match = ref.url.match(/^data:image\/[^;]+;base64,(.+)$/);
+            if (base64Match) {
+              const buffer = Buffer.from(base64Match[1], "base64");
+              sceneRefImages.push({
+                buffer,
+                dimensions: { width: 1024, height: 1024, aspectRatio: 1, orientation: "square" as const },
+                format: "png",
+              });
+              console.log(`  ✓ Decoded scene reference ${ref.id} (${buffer.length} bytes)`);
+            }
+          } else {
+            // URL-based image
+            const image = await downloadImage(
+              ref.url,
+              `SCENE REFERENCE ${ref.id}: "${ref.displayName || ref.name}" - Use this image as reference for the scene/setting described`
+            );
+            sceneRefImages.push(image);
+            console.log(`  ✓ Downloaded scene reference ${ref.id} (${image.buffer.length} bytes)`);
+          }
+        } catch (err) {
+          console.warn(`  ✗ Failed to load scene reference ${ref.id}:`, err);
+        }
+      }
+
+      if (mentionedRefs.length === 0) {
+        console.log(`  ℹ No reference images mentioned in this page's description`);
+      }
+    } else {
+      console.log(`  ℹ No reference images in book metadata`);
     }
 
     // Download art style reference image if available
@@ -572,15 +640,23 @@ NO TEXT in the image - illustration only.`;
     }
 
     // Convert images to File objects for OpenAI
-    // IMPORTANT: Style reference image goes LAST with clear labeling that it's only for artistic style
-    const imageFiles: File[] = characterImages.map((img, i) => {
-      const char = orderedCharacters[i];
-      // Convert Node.js Buffer to Uint8Array for File constructor
+    // Order: Character caricatures first, then scene references, then style reference last
+    const imageFiles: File[] = [];
+
+    // 1. Character caricatures (max 5)
+    characterImages.forEach((img, i) => {
+      const char = crewToDownload[i];
       const uint8Array = new Uint8Array(img.buffer);
-      return new File([uint8Array], `character-${char?.name || i}.png`, { type: "image/png" });
+      imageFiles.push(new File([uint8Array], `character-${char?.name || i}.png`, { type: "image/png" }));
     });
 
-    // Add style reference image last (if available)
+    // 2. Scene reference images (max 3)
+    sceneRefImages.forEach((img, i) => {
+      const uint8Array = new Uint8Array(img.buffer);
+      imageFiles.push(new File([uint8Array], `scene-ref-${i + 1}.png`, { type: "image/png" }));
+    });
+
+    // 3. Style reference image last (if available)
     if (styleReferenceImage) {
       const uint8Array = new Uint8Array(styleReferenceImage.buffer);
       imageFiles.push(new File(
@@ -590,7 +666,10 @@ NO TEXT in the image - illustration only.`;
       ));
     }
 
-    console.log(`[custom-story/generate-page] Sending ${imageFiles.length} image(s) to OpenAI (${characterImages.length} characters${styleReferenceImage ? " + 1 style ref" : ""})...`);
+    console.log(`[custom-story/generate-page] Sending ${imageFiles.length} image(s) to OpenAI:`);
+    console.log(`  - ${characterImages.length} character caricatures`);
+    console.log(`  - ${sceneRefImages.length} scene references`);
+    console.log(`  - ${styleReferenceImage ? "1 style reference" : "0 style references"}`);
 
     // Generate with timeout
     const TIMEOUT_MS = 240000;

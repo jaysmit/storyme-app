@@ -20,6 +20,9 @@ export async function POST(request: NextRequest) {
       artStyle,
       characterIds,
       letAIDecideTitle,
+      // Reference images mentioned in description
+      referenceImages,
+      crewReferences,
       // New enhanced parameters
       textLength,
       readingAge,
@@ -77,6 +80,8 @@ export async function POST(request: NextRequest) {
       pageCount,
       artStyle: artStyleName,
       characterCount: characters.length,
+      referenceImageCount: referenceImages?.length || 0,
+      crewReferenceCount: crewReferences?.length || 0,
       textLength,
       readingAge,
       writingStyle,
@@ -90,6 +95,9 @@ export async function POST(request: NextRequest) {
       artStyle: artStyleName,
       characters,
       letAIDecideTitle,
+      // Reference images mentioned in description
+      referenceImages: referenceImages || [],
+      crewReferences: crewReferences || [],
       // New enhanced parameters
       textLength,
       readingAge,

@@ -42,6 +42,7 @@ interface Book {
     artStyle?: string;
   };
   created_at: string;
+  purchased?: boolean;
 }
 
 interface Props {
@@ -215,6 +216,8 @@ export default function BookDetailContent({ bookId }: Props) {
                 pages={pagesWithText}
                 title={storyTitle}
                 textOverlays={book.text_overlays}
+                bookId={book.id}
+                purchased={book.purchased ?? false}
               />
 
               {/* Actions */}
