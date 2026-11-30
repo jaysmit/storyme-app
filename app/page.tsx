@@ -341,6 +341,122 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Create Your Own Story - Featured Section */}
+      <section className="relative bg-brand-purple overflow-hidden">
+        {/* Background image with overlay */}
+        <div className="absolute inset-0">
+          <img
+            src="/images/create-own-story.png"
+            alt=""
+            className="w-full h-full object-cover opacity-30"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-brand-purple via-brand-purple/90 to-brand-purple/70" />
+        </div>
+
+        <div className="relative px-6 md:px-20 py-24 md:py-32">
+          <div className="flex flex-col lg:flex-row items-center gap-12 lg:gap-20">
+            {/* Content */}
+            <div className="flex-1 max-w-[640px]">
+              <span className="inline-block bg-accent-gold/20 text-accent-gold font-extrabold text-sm px-4 py-2 rounded-full mb-6">
+                NEW
+              </span>
+              <h2 className="text-4xl md:text-[56px] font-black tracking-tight leading-tight text-white">
+                Create your own{" "}
+                <span className="italic text-accent-gold">story</span>
+              </h2>
+              <p className="mt-6 text-lg md:text-xl leading-relaxed text-[#C5C0E8]">
+                Got an idea that's uniquely yours? Describe your story — the
+                adventures, the setting, the magic moments — and watch it come
+                to life with your crew as the stars.
+              </p>
+              <ul className="mt-8 space-y-4">
+                {[
+                  "Write any story you can imagine",
+                  "Choose from 11 stunning art styles",
+                  "Your crew illustrated exactly as you describe",
+                  "AI brings your vision to life page by page",
+                ].map((item, i) => (
+                  <li
+                    key={i}
+                    className="flex items-center gap-3 text-white text-base md:text-lg"
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="#F4C95D"
+                      className="shrink-0"
+                    >
+                      <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
+                    </svg>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-10 flex flex-col sm:flex-row gap-4">
+                <Link
+                  href="/create/custom"
+                  className="bg-accent-gold text-brand-dark no-underline font-extrabold text-lg px-8 py-4 rounded-full shadow-xl hover:bg-accent-gold-light transition-colors text-center"
+                >
+                  Start creating
+                </Link>
+                <Link
+                  href="/create"
+                  className="text-white no-underline font-extrabold text-lg px-8 py-4 rounded-full border-2 border-white/30 hover:bg-white/10 transition-colors text-center"
+                >
+                  Or choose a template
+                </Link>
+              </div>
+            </div>
+
+            {/* Decorative illustration preview */}
+            <div className="hidden lg:block flex-1 max-w-[480px]">
+              <div className="relative">
+                {/* Sparkle decorations */}
+                <div className="absolute -top-6 -left-6 w-16 h-16 z-10">
+                  <svg viewBox="0 0 64 64" fill="none">
+                    <path
+                      d="M32 0l4 14 14 4-14 4-4 14-4-14-14-4 14-4z"
+                      fill="#F4C95D"
+                    />
+                  </svg>
+                </div>
+                <div className="absolute -bottom-4 -right-4 w-10 h-10 z-10">
+                  <svg viewBox="0 0 64 64" fill="none">
+                    <path
+                      d="M32 0l4 14 14 4-14 4-4 14-4-14-14-4 14-4z"
+                      fill="#F4C95D"
+                      opacity="0.6"
+                    />
+                  </svg>
+                </div>
+
+                {/* Main preview card */}
+                <div className="bg-gradient-to-br from-[#2A2470] to-[#1E1B4B] rounded-3xl p-6 border border-[#4A449A]/50 shadow-2xl">
+                  <div className="aspect-[4/3] rounded-2xl overflow-hidden mb-4 bg-brand-dark">
+                    <img
+                      src="/images/create-own-story.png"
+                      alt="Create your own story"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="flex -space-x-2">
+                      <div className="w-8 h-8 rounded-full bg-accent-gold border-2 border-[#2A2470]" />
+                      <div className="w-8 h-8 rounded-full bg-brand-teal border-2 border-[#2A2470]" />
+                      <div className="w-8 h-8 rounded-full bg-accent-rust border-2 border-[#2A2470]" />
+                    </div>
+                    <span className="text-white text-sm font-bold">
+                      Your crew, your story
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Step 2: Choose an adventure */}
       <section className="bg-brand-dark px-6 md:px-20 py-28">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
