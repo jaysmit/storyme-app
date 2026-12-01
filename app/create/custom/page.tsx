@@ -1060,31 +1060,56 @@ function CustomStoryPageInner() {
     }
   };
 
-  // Upload a single reference image to storage and return the URL
+  // Upload a single reference image directly to Supabase storage (bypasses Vercel body limit)
   const uploadReferenceImage = async (ref: ReferenceImage): Promise<ReferenceImage> => {
     // If already a storage URL (not base64), return as-is
     if (!ref.url.startsWith("data:")) {
       return ref;
     }
 
-    const response = await fetch("/api/custom-story/upload-reference", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        imageBase64: ref.url,
-        name: ref.name,
-        displayName: ref.displayName,
-      }),
-    });
+    if (!user) {
+      throw new Error("Must be logged in to upload images");
+    }
 
-    if (!response.ok) {
+    // Parse base64 data URL
+    const matches = ref.url.match(/^data:([^;]+);base64,(.+)$/);
+    if (!matches) {
+      throw new Error(`Invalid image format for: ${ref.displayName || ref.name}`);
+    }
+
+    const mimeType = matches[1];
+    const base64Data = matches[2];
+    const fileExt = mimeType.split("/")[1] || "jpg";
+
+    // Convert base64 to Blob
+    const byteCharacters = atob(base64Data);
+    const byteNumbers = new Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteNumbers[i] = byteCharacters.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    const blob = new Blob([byteArray], { type: mimeType });
+
+    // Upload directly to Supabase storage
+    const fileName = `${user.id}/references/${crypto.randomUUID()}.${fileExt}`;
+    const { error: uploadError } = await supabase.storage
+      .from("photos")
+      .upload(fileName, blob, {
+        contentType: mimeType,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error("[uploadReferenceImage] Upload error:", uploadError);
       throw new Error(`Failed to upload reference image: ${ref.displayName || ref.name}`);
     }
 
-    const data = await response.json();
+    // Get public URL
+    const { data: { publicUrl } } = supabase.storage.from("photos").getPublicUrl(fileName);
+
     return {
       ...ref,
-      url: data.url, // Replace base64 with storage URL
+      url: publicUrl, // Replace base64 with storage URL
     };
   };
 
