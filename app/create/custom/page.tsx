@@ -362,8 +362,7 @@ function CustomStoryPageInner() {
   };
 
   // Save pending character to database
-  const savePendingCharacter = async () => {
-    const pending = pendingCharacters[0];
+  const savePendingCharacter = async (pending: PendingCharacter) => {
     if (!pending || !pending.name.trim()) return;
 
     // Set saving state
@@ -392,7 +391,7 @@ function CustomStoryPageInner() {
       setCharacters((prev) => [...prev, character]);
 
       // Remove from pending
-      setPendingCharacters((prev) => prev.slice(1));
+      setPendingCharacters((prev) => prev.filter((p) => p.id !== pending.id));
 
       // Auto-generate caricature
       setGeneratingCharacterId(character.id);
@@ -415,8 +414,8 @@ function CustomStoryPageInner() {
   };
 
   // Cancel pending character
-  const cancelPendingCharacter = () => {
-    setPendingCharacters((prev) => prev.slice(1));
+  const cancelPendingCharacter = (id: string) => {
+    setPendingCharacters((prev) => prev.filter((p) => p.id !== id));
   };
 
   // Get current pending character for modal

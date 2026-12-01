@@ -329,14 +329,29 @@ export default function Header({ theme = "dark" }: HeaderProps) {
         )}
 
         {/* CTA Button - compact on mobile */}
-        <Link
-          href="/create"
-          className="font-extrabold px-3 py-2 md:px-5 md:py-3 rounded-full no-underline text-xs md:text-base whitespace-nowrap"
-          style={{ background: ctaBg, color: ctaText }}
-        >
-          {user ? "Create" : "Start"}
-          <span className="hidden md:inline">{user ? " book" : " free"}</span>
-        </Link>
+        {/* When already on /create, use a button that forces reset via URL param */}
+        {pathname === "/create" || pathname === "/create/custom" ? (
+          <button
+            onClick={() => {
+              // Navigate with timestamp to force reset to choose step
+              router.push(`/create?reset=${Date.now()}`);
+            }}
+            className="font-extrabold px-3 py-2 md:px-5 md:py-3 rounded-full text-xs md:text-base whitespace-nowrap cursor-pointer"
+            style={{ background: ctaBg, color: ctaText }}
+          >
+            {user ? "Create" : "Start"}
+            <span className="hidden md:inline">{user ? " book" : " free"}</span>
+          </button>
+        ) : (
+          <Link
+            href="/create"
+            className="font-extrabold px-3 py-2 md:px-5 md:py-3 rounded-full no-underline text-xs md:text-base whitespace-nowrap"
+            style={{ background: ctaBg, color: ctaText }}
+          >
+            {user ? "Create" : "Start"}
+            <span className="hidden md:inline">{user ? " book" : " free"}</span>
+          </Link>
+        )}
 
         {/* Mobile menu button */}
         <button

@@ -312,6 +312,7 @@ function CreatePageInner() {
   const resumeBookId = searchParams.get("book");
   const crewFromUrl = searchParams.get("crew"); // Crew IDs passed from custom page
   const storyFromUrl = searchParams.get("story"); // Story slug passed from stories page
+  const resetParam = searchParams.get("reset"); // Used to force reset to choose step
 
   // Determine initial step:
   // - If story is pre-selected from URL, start at characters
@@ -325,6 +326,15 @@ function CreatePageInner() {
 
   const [currentStep, setCurrentStep] = useState<Step>(getInitialStep());
   const [resumingBook, setResumingBook] = useState(false);
+
+  // Reset to choose step when reset param changes (triggered by Create button in header)
+  useEffect(() => {
+    if (resetParam) {
+      setCurrentStep("choose");
+      // Clear the reset param from URL to avoid issues with browser back
+      router.replace("/create", { scroll: false });
+    }
+  }, [resetParam, router]);
 
   // Existing characters from database
   const [existingCharacters, setExistingCharacters] = useState<Character[]>([]);
