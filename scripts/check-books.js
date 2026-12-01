@@ -6,32 +6,37 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-async function check() {
-  const { data: books } = await supabase
-    .from('books')
-    .select('id, status, page_statuses, generation_config, blueprint_format')
-    .in('status', ['generating_full', 'incomplete'])
-    .limit(5);
+async function checkBooks() {
+  // Find user by email
+  const { data: users } = await supabase.auth.admin.listUsers();
+  const user = users.users.find(u => u.email === 'jake_smidders@hotmail.com');
 
-  if (!books || books.length === 0) {
-    console.log('No books in generating_full or incomplete status');
+  if (!user) {
+    console.log('User not found');
     return;
   }
 
-  for (const book of books) {
-    console.log('\n=== Book', book.id.slice(0,8), '===');
-    console.log('Status:', book.status);
-    console.log('Blueprint:', book.generation_config?.bookId, '(' + book.blueprint_format + ')');
+  console.log('User ID:', user.id);
 
-    const statuses = book.page_statuses || [];
-    const completed = statuses.filter(p => p.status === 'completed').length;
-    const pending = statuses.filter(p => p.status === 'pending').length;
-    const generating = statuses.filter(p => p.status === 'generating').length;
-    const failed = statuses.filter(p => p.status === 'failed').length;
+  // Get all books for this user
+  const { data: books, error } = await supabase
+    .from('books')
+    .select('id, status, created_at, metadata, preview_pages')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false });
 
-    console.log('Pages:', statuses.length, '- Completed:', completed, '- Pending:', pending, '- Generating:', generating, '- Failed:', failed);
-    console.log('Page IDs:', statuses.map(p => p.pageId).join(', '));
+  if (error) {
+    console.error('Error:', error);
+    return;
   }
+
+  console.log('\nTotal books:', books.length);
+  books.forEach(b => {
+    const title = b.metadata?.bookTitle || b.metadata?.storySlug || 'Untitled';
+    const isCustom = b.metadata?.isCustomStory ? 'Custom' : 'Template';
+    const pageCount = b.preview_pages?.length || 0;
+    console.log('- [' + b.status + '] ' + title + ' (' + isCustom + ', ' + pageCount + ' pages) - ' + b.id.slice(0,8));
+  });
 }
 
-check();
+checkBooks();
