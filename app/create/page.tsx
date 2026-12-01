@@ -817,9 +817,9 @@ function CreatePageInner() {
     );
 
     try {
-      // If we have a profile, save it first
+      // If we have a profile, save it to the database
       if (profile) {
-        await fetch(`/api/characters/${charId}`, {
+        const patchRes = await fetch(`/api/characters/${charId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -827,13 +827,18 @@ function CreatePageInner() {
             identity_confirmed: true,
           }),
         });
+        if (!patchRes.ok) {
+          console.error("Failed to save identity profile");
+        }
       }
 
+      // Pass profile directly to generate endpoint to ensure it uses the updated values
       const res = await fetch(`/api/characters/${charId}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           artStyle: selectedStyle,
+          identityProfile: profile, // Pass directly to avoid race condition
         }),
       });
 

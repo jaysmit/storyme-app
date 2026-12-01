@@ -65,11 +65,19 @@ export async function POST(
   let generationLog: { id: string; startedAt: Date } | null = null;
 
   try {
-    // Get art style and optional feedback from request body
+    // Get art style, identity profile, and optional feedback from request body
     const body = await request.json().catch(() => ({}));
     const artStyle = (body.artStyle as keyof typeof artStylePrompts) || "glow";
     const styleModifier = artStylePrompts[artStyle] || artStylePrompts.glow;
     const userFeedback = body.feedback as string | undefined;
+    // Accept identity profile from request to avoid race conditions with PATCH
+    const requestIdentityProfile = body.identityProfile as {
+      hair: { color: string; style: string; length?: string };
+      eyes: { color: string };
+      skinTone: string;
+      distinctiveFeatures?: string[];
+      facialHair?: { type?: string; color?: string };
+    } | undefined;
 
     // Update status to generating
     await supabase
@@ -224,9 +232,11 @@ SENIOR PROPORTIONS (age ${age}):
       : "";
 
     // Build identity lock section if confirmed
+    // Use request profile if provided (most up-to-date), fallback to database
     let identityLockSection = "";
-    if (character.identity_profile && character.identity_confirmed) {
-      const p = character.identity_profile as {
+    const profileToUse = requestIdentityProfile || (character.identity_confirmed ? character.identity_profile : null);
+    if (profileToUse) {
+      const p = profileToUse as {
         hair: { color: string; style: string; length?: string };
         eyes: { color: string };
         skinTone: string;

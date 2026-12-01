@@ -454,17 +454,26 @@ function CustomStoryPageInner() {
     setShowCaricatureResult(false);
 
     try {
-      // Update identity profile
-      await fetch(`/api/characters/${charId}`, {
+      // Update identity profile in database
+      const patchRes = await fetch(`/api/characters/${charId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identity_profile: editedProfile }),
+        body: JSON.stringify({
+          identity_profile: editedProfile,
+          identity_confirmed: true,
+        }),
       });
+      if (!patchRes.ok) {
+        console.error("Failed to save identity profile");
+      }
 
-      // Regenerate caricature
+      // Regenerate caricature - pass profile directly to avoid race condition
       const res = await fetch(`/api/characters/${charId}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identityProfile: editedProfile, // Pass directly to ensure it's used
+        }),
       });
 
       if (!res.ok) throw new Error("Failed to regenerate");
