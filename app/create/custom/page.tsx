@@ -2668,122 +2668,6 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 </div>
               )}
 
-              {/* Token Insufficient Modal */}
-              {showTokenModal && tokenModalInfo && (
-                <div
-                  className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
-                  onClick={() => setShowTokenModal(false)}
-                >
-                  <div
-                    className="relative bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 max-w-md w-full"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      onClick={() => setShowTokenModal(false)}
-                      className="absolute top-4 right-4 w-10 h-10 bg-brand-dark hover:bg-brand-purple-muted rounded-full flex items-center justify-center transition-colors"
-                    >
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
-                        <path d="M18 6L6 18M6 6l12 12" />
-                      </svg>
-                    </button>
-
-                    <div className="text-center mb-6">
-                      <div className="w-16 h-16 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-500">
-                          <circle cx="12" cy="12" r="10" />
-                          <path d="M12 6v6l4 2" />
-                        </svg>
-                      </div>
-                      <h3 className="text-white font-bold text-xl mb-2">Not Enough Tokens</h3>
-                      <p className="text-text-muted">
-                        You need <span className="text-accent-gold font-bold">{tokenModalInfo.required}</span> tokens but only have <span className="text-white font-bold">{tokenModalInfo.balance}</span>.
-                      </p>
-                    </div>
-
-                    {/* Token balance bar */}
-                    <div className="bg-brand-dark rounded-xl p-4 mb-6">
-                      <div className="flex justify-between text-sm mb-2">
-                        <span className="text-text-muted">Your balance</span>
-                        <span className="text-white font-bold">{tokenModalInfo.balance} tokens</span>
-                      </div>
-                      <div className="flex justify-between text-sm mb-2">
-                        <span className="text-text-muted">Required</span>
-                        <span className="text-accent-gold font-bold">{tokenModalInfo.required} tokens</span>
-                      </div>
-                      <div className="border-t border-brand-purple-muted pt-2 mt-2">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-text-muted">Need</span>
-                          <span className="text-red-400 font-bold">{tokenModalInfo.required - tokenModalInfo.balance} more tokens</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Coupon code input */}
-                    <div className="mb-4">
-                      <label className="block text-white font-bold mb-2 text-sm">Have a coupon code?</label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={couponCode}
-                          onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                          placeholder="Enter code..."
-                          className="flex-1 bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors uppercase"
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && couponCode.trim()) {
-                              redeemCoupon();
-                            }
-                          }}
-                        />
-                        <button
-                          onClick={redeemCoupon}
-                          disabled={!couponCode.trim() || isRedeemingCoupon}
-                          className={`px-6 py-3 rounded-xl font-bold transition-colors ${
-                            couponCode.trim() && !isRedeemingCoupon
-                              ? "bg-accent-gold text-brand-dark hover:bg-accent-gold/90"
-                              : "bg-brand-purple-muted text-text-muted cursor-not-allowed"
-                          }`}
-                        >
-                          {isRedeemingCoupon ? "..." : "Apply"}
-                        </button>
-                      </div>
-
-                      {/* Coupon feedback */}
-                      {couponError && (
-                        <p className="text-red-400 text-sm mt-2">{couponError}</p>
-                      )}
-                      {couponSuccess && (
-                        <p className="text-green-400 text-sm mt-2">{couponSuccess}</p>
-                      )}
-                    </div>
-
-                    {/* Check if they now have enough tokens */}
-                    {tokenModalInfo.balance >= tokenModalInfo.required ? (
-                      <button
-                        onClick={() => {
-                          setShowTokenModal(false);
-                          createBookAndGenerate();
-                        }}
-                        className="w-full py-4 bg-accent-gold text-brand-dark rounded-xl font-bold text-lg hover:bg-accent-gold/90 transition-colors"
-                      >
-                        Continue with Generation
-                      </button>
-                    ) : (
-                      <div className="text-center">
-                        <p className="text-text-muted text-sm mb-4">
-                          Purchase tokens coming soon! For now, use a coupon code.
-                        </p>
-                        <button
-                          onClick={() => setShowTokenModal(false)}
-                          className="w-full py-3 border border-brand-purple-muted text-white rounded-xl font-medium hover:bg-brand-purple-muted transition-colors"
-                        >
-                          Close
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
               {/* Example Description Modal */}
               {showExampleModal && (
                 <div
@@ -3910,6 +3794,122 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 </p>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Token Insufficient Modal - at top level so it shows on any step */}
+      {showTokenModal && tokenModalInfo && (
+        <div
+          className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+          onClick={() => setShowTokenModal(false)}
+        >
+          <div
+            className="relative bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 max-w-md w-full"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setShowTokenModal(false)}
+              className="absolute top-4 right-4 w-10 h-10 bg-brand-dark hover:bg-brand-purple-muted rounded-full flex items-center justify-center transition-colors"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-500">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 6v6l4 2" />
+                </svg>
+              </div>
+              <h3 className="text-white font-bold text-xl mb-2">Not Enough Tokens</h3>
+              <p className="text-text-muted">
+                You need <span className="text-accent-gold font-bold">{tokenModalInfo.required}</span> tokens but only have <span className="text-white font-bold">{tokenModalInfo.balance}</span>.
+              </p>
+            </div>
+
+            {/* Token balance bar */}
+            <div className="bg-brand-dark rounded-xl p-4 mb-6">
+              <div className="flex justify-between text-sm mb-2">
+                <span className="text-text-muted">Your balance</span>
+                <span className="text-white font-bold">{tokenModalInfo.balance} tokens</span>
+              </div>
+              <div className="flex justify-between text-sm mb-2">
+                <span className="text-text-muted">Required</span>
+                <span className="text-accent-gold font-bold">{tokenModalInfo.required} tokens</span>
+              </div>
+              <div className="border-t border-brand-purple-muted pt-2 mt-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-text-muted">Need</span>
+                  <span className="text-red-400 font-bold">{tokenModalInfo.required - tokenModalInfo.balance} more tokens</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Coupon code input */}
+            <div className="mb-4">
+              <label className="block text-white font-bold mb-2 text-sm">Have a coupon code?</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="Enter code..."
+                  className="flex-1 bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors uppercase"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && couponCode.trim()) {
+                      redeemCoupon();
+                    }
+                  }}
+                />
+                <button
+                  onClick={redeemCoupon}
+                  disabled={!couponCode.trim() || isRedeemingCoupon}
+                  className={`px-6 py-3 rounded-xl font-bold transition-colors ${
+                    couponCode.trim() && !isRedeemingCoupon
+                      ? "bg-accent-gold text-brand-dark hover:bg-accent-gold/90"
+                      : "bg-brand-purple-muted text-text-muted cursor-not-allowed"
+                  }`}
+                >
+                  {isRedeemingCoupon ? "..." : "Apply"}
+                </button>
+              </div>
+
+              {/* Coupon feedback */}
+              {couponError && (
+                <p className="text-red-400 text-sm mt-2">{couponError}</p>
+              )}
+              {couponSuccess && (
+                <p className="text-green-400 text-sm mt-2">{couponSuccess}</p>
+              )}
+            </div>
+
+            {/* Check if they now have enough tokens */}
+            {tokenModalInfo.balance >= tokenModalInfo.required ? (
+              <button
+                onClick={() => {
+                  setShowTokenModal(false);
+                  createBookAndGenerate();
+                }}
+                className="w-full py-4 bg-accent-gold text-brand-dark rounded-xl font-bold text-lg hover:bg-accent-gold/90 transition-colors"
+              >
+                Continue with Generation
+              </button>
+            ) : (
+              <div className="text-center">
+                <p className="text-text-muted text-sm mb-4">
+                  Purchase tokens coming soon! For now, use a coupon code.
+                </p>
+                <button
+                  onClick={() => setShowTokenModal(false)}
+                  className="w-full py-3 border border-brand-purple-muted text-white rounded-xl font-medium hover:bg-brand-purple-muted transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
