@@ -1574,6 +1574,24 @@ function CustomStoryPageInner() {
                 </div>
               </div>
 
+              {/* Hidden file inputs - MUST be always rendered for refs to work */}
+              <input
+                ref={characterFileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleCharacterFileSelect}
+                className="hidden"
+              />
+              <input
+                ref={characterCameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleCharacterFileSelect}
+                className="hidden"
+              />
+
               {/* Character grid */}
               {characters.length === 0 ? (
                 <div className="text-center py-16 bg-brand-purple-light border border-brand-purple-muted rounded-3xl">
@@ -1582,23 +1600,6 @@ function CustomStoryPageInner() {
                   <p className="text-text-muted mb-6 max-w-md mx-auto">
                     Upload clear, front-facing photos of family members, friends, or pets who&apos;ll star in your story.
                   </p>
-                  {/* Hidden file inputs for gallery and camera */}
-                  <input
-                    ref={characterFileInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleCharacterFileSelect}
-                    className="hidden"
-                  />
-                  <input
-                    ref={characterCameraInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handleCharacterFileSelect}
-                    className="hidden"
-                  />
                   <button
                     type="button"
                     onClick={() => {
