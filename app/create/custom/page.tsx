@@ -8,6 +8,7 @@ import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import BookViewer from "@/components/BookViewer";
 import CaricatureResultModal from "@/components/ui/CaricatureResultModal";
+import CharacterFormModal, { type PendingCharacter } from "@/components/ui/CharacterFormModal";
 import { createClient } from "@/lib/supabase/client";
 import type { Character, IdentityProfile } from "@/lib/types";
 import type { User } from "@supabase/supabase-js";
@@ -202,6 +203,11 @@ function CustomStoryPageInner() {
   const [caricatureResultChar, setCaricatureResultChar] = useState<Character | null>(null);
   const [showCaricatureResult, setShowCaricatureResult] = useState(false);
 
+  // New character creation
+  const [pendingCharacters, setPendingCharacters] = useState<PendingCharacter[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const characterFileInputRef = useRef<HTMLInputElement>(null);
+
   // Auth check and character fetch
   useEffect(() => {
     async function init() {
@@ -284,6 +290,138 @@ function CustomStoryPageInner() {
       return next;
     });
   };
+
+  // Handle file selection for new character
+  const handleCharacterFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    files.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result as string;
+        const newPending: PendingCharacter = {
+          id: `pending-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+          name: "",
+          photoBase64: dataUrl,
+          characterType: "person",
+          petType: "",
+          customType: "",
+          age: null,
+          height_cm: null,
+          sex: null,
+          saving: false,
+        };
+        setPendingCharacters((prev) => [...prev, newPending]);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    if (characterFileInputRef.current) {
+      characterFileInputRef.current.value = "";
+    }
+  }, []);
+
+  // Handle file drop for new character
+  const handleCharacterFileDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+
+    const files = Array.from(e.dataTransfer.files).filter((f) =>
+      f.type.startsWith("image/")
+    );
+    if (files.length === 0) return;
+
+    files.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result as string;
+        const newPending: PendingCharacter = {
+          id: `pending-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+          name: "",
+          photoBase64: dataUrl,
+          characterType: "person",
+          petType: "",
+          customType: "",
+          age: null,
+          height_cm: null,
+          sex: null,
+          saving: false,
+        };
+        setPendingCharacters((prev) => [...prev, newPending]);
+      };
+      reader.readAsDataURL(file);
+    });
+  }, []);
+
+  // Update pending character
+  const updatePendingCharacter = (id: string, updates: Partial<PendingCharacter>) => {
+    setPendingCharacters((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, ...updates } : p))
+    );
+  };
+
+  // Save pending character to database
+  const savePendingCharacter = async () => {
+    const pending = pendingCharacters[0];
+    if (!pending || !pending.name.trim()) return;
+
+    // Set saving state
+    updatePendingCharacter(pending.id, { saving: true });
+
+    try {
+      const res = await fetch("/api/characters", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: pending.name.trim(),
+          photoData: pending.photoBase64,
+          character_type: pending.characterType,
+          pet_type: pending.petType || null,
+          age: pending.age,
+          height_cm: pending.height_cm,
+          sex: pending.sex,
+        }),
+      });
+
+      if (!res.ok) throw new Error("Failed to create character");
+
+      const { character } = await res.json();
+
+      // Add to characters list
+      setCharacters((prev) => [...prev, character]);
+
+      // Remove from pending
+      setPendingCharacters((prev) => prev.slice(1));
+
+      // Auto-generate caricature
+      setGeneratingCharacterId(character.id);
+      try {
+        const genRes = await fetch(`/api/characters/${character.id}/generate`, {
+          method: "POST",
+        });
+        if (genRes.ok) {
+          const { character: updatedChar } = await genRes.json();
+          setCharacters((prev) =>
+            prev.map((c) => (c.id === updatedChar.id ? updatedChar : c))
+          );
+        }
+      } finally {
+        setGeneratingCharacterId(null);
+      }
+    } catch (error) {
+      console.error("Error creating character:", error);
+    }
+  };
+
+  // Cancel pending character
+  const cancelPendingCharacter = () => {
+    setPendingCharacters((prev) => prev.slice(1));
+  };
+
+  // Get current pending character for modal
+  const currentPendingCharacter = pendingCharacters[0] || null;
+  const remainingPendingCount = pendingCharacters.length - 1;
 
   // Toggle card flip (show original vs caricature)
   const toggleFlip = (id: string, e: React.MouseEvent) => {
@@ -1302,15 +1440,33 @@ function CustomStoryPageInner() {
                 <div className="text-center py-16 bg-brand-purple-light border border-brand-purple-muted rounded-3xl">
                   <div className="text-6xl mb-4">👤</div>
                   <h3 className="text-2xl font-black text-white mb-2">No characters yet</h3>
-                  <p className="text-text-muted mb-6">
-                    Add characters to your crew first to include them in your story.
+                  <p className="text-text-muted mb-6 max-w-md mx-auto">
+                    Upload clear, front-facing photos of family members, friends, or pets who&apos;ll star in your story.
                   </p>
-                  <Link
-                    href="/characters"
-                    className="inline-block bg-accent-gold text-brand-dark font-bold px-6 py-3 rounded-full hover:bg-accent-gold-light transition-colors"
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOver(true);
+                    }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={handleCharacterFileDrop}
+                    className={`inline-flex items-center gap-2 bg-accent-gold text-brand-dark font-bold px-8 py-4 rounded-full cursor-pointer hover:bg-accent-gold-light transition-colors ${
+                      dragOver ? "ring-2 ring-white" : ""
+                    }`}
                   >
-                    Add characters
-                  </Link>
+                    <input
+                      ref={characterFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleCharacterFileSelect}
+                      className="hidden"
+                    />
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    Upload photos
+                  </label>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -1415,6 +1571,74 @@ function CustomStoryPageInner() {
                       </div>
                     );
                   })}
+
+                  {/* Add new character card */}
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOver(true);
+                    }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={handleCharacterFileDrop}
+                    className={`relative bg-brand-purple-light border-2 border-dashed rounded-2xl overflow-hidden transition-all cursor-pointer ${
+                      dragOver
+                        ? "border-accent-gold bg-accent-gold/10"
+                        : "border-brand-purple-muted hover:border-accent-gold/50"
+                    }`}
+                  >
+                    <input
+                      ref={characterFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleCharacterFileSelect}
+                      className="hidden"
+                    />
+                    <div className="w-full aspect-square flex flex-col items-center justify-center p-4">
+                      <div className="w-12 h-12 rounded-full bg-brand-purple-muted flex items-center justify-center mb-3">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2.5">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
+                      </div>
+                      <p className="text-white font-bold text-sm text-center">Add new</p>
+                      <p className="text-text-muted text-xs text-center mt-1">Upload photo</p>
+                    </div>
+                  </label>
+                </div>
+              )}
+
+              {/* Add new character - shown when no characters exist */}
+              {characters.length === 0 && (
+                <div className="mb-8">
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOver(true);
+                    }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={handleCharacterFileDrop}
+                    className={`border-2 border-dashed rounded-2xl p-8 text-center transition-colors cursor-pointer block hover:border-accent-gold ${
+                      dragOver
+                        ? "border-accent-gold bg-accent-gold/10"
+                        : "border-brand-purple-muted"
+                    }`}
+                  >
+                    <input
+                      ref={characterFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleCharacterFileSelect}
+                      className="hidden"
+                    />
+                    <div className="w-16 h-16 rounded-full bg-brand-purple-muted mx-auto mb-3 flex items-center justify-center">
+                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2.5">
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                    </div>
+                    <p className="text-white font-bold mb-1">Add new character</p>
+                    <p className="text-text-muted text-sm">Upload a clear, front-facing photo</p>
+                  </label>
                 </div>
               )}
 
@@ -3487,6 +3711,15 @@ Use #01, #02 etc. to reference your uploaded images.`}
         }}
         tokenBalance={99}
         isRegenerating={!!generatingCharacterId}
+      />
+
+      {/* Character Form Modal - for adding new characters */}
+      <CharacterFormModal
+        pendingCharacter={currentPendingCharacter}
+        onUpdate={updatePendingCharacter}
+        onSave={savePendingCharacter}
+        onCancel={cancelPendingCharacter}
+        remainingCount={remainingPendingCount}
       />
 
       {/* Image Picker Modal for adding references to pages */}
