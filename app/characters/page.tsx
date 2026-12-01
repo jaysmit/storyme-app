@@ -16,6 +16,21 @@ export default function CharactersPage() {
   const [editName, setEditName] = useState("");
   const [generatingId, setGeneratingId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const [showMobileImagePicker, setShowMobileImagePicker] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  // Detect mobile device
+  useEffect(() => {
+    const checkMobile = () => {
+      const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+      const isSmallScreen = window.innerWidth < 768;
+      setIsMobile(isTouchDevice && isSmallScreen);
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
 
   // Flip state - tracks which cards show the original photo
   const [flippedCards, setFlippedCards] = useState<Set<string>>(new Set());
@@ -322,21 +337,40 @@ export default function CharactersPage() {
                 Upload photos to star in your stories.
               </p>
             </div>
-            <label className="shrink-0 px-3 py-2 sm:px-6 sm:py-3 bg-accent-gold text-brand-dark font-extrabold text-sm sm:text-base rounded-full hover:bg-accent-gold-light transition-colors flex items-center gap-1.5 sm:gap-2 cursor-pointer">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleFileSelect}
-                className="hidden"
-              />
+            {/* Hidden file inputs */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (isMobile) {
+                  setShowMobileImagePicker(true);
+                } else {
+                  fileInputRef.current?.click();
+                }
+              }}
+              className="shrink-0 px-3 py-2 sm:px-6 sm:py-3 bg-accent-gold text-brand-dark font-extrabold text-sm sm:text-base rounded-full hover:bg-accent-gold-light transition-colors flex items-center gap-1.5 sm:gap-2"
+            >
               <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <path d="M12 5v14M5 12h14" />
               </svg>
               <span className="sm:hidden">Add</span>
               <span className="hidden sm:inline">Add character</span>
-            </label>
+            </button>
           </div>
 
           {loading ? (
@@ -354,19 +388,22 @@ export default function CharactersPage() {
                 Upload clear, front-facing photos of family members, friends, or pets
                 who&apos;ll star in your personalized storybooks.
               </p>
-              <label className="inline-flex items-center gap-2 bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full cursor-pointer hover:bg-accent-gold-light transition-colors">
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handleFileSelect}
-                  className="hidden"
-                />
+              <button
+                type="button"
+                onClick={() => {
+                  if (isMobile) {
+                    setShowMobileImagePicker(true);
+                  } else {
+                    fileInputRef.current?.click();
+                  }
+                }}
+                className="inline-flex items-center gap-2 bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors"
+              >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                   <path d="M12 5v14M5 12h14" />
                 </svg>
                 Upload photos
-              </label>
+              </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -531,14 +568,17 @@ export default function CharactersPage() {
               })}
 
               {/* Add more card */}
-              <label className="bg-brand-purple-light border-2 border-dashed border-brand-purple-muted rounded-2xl aspect-square flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-accent-gold transition-colors group">
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handleFileSelect}
-                  className="hidden"
-                />
+              <button
+                type="button"
+                onClick={() => {
+                  if (isMobile) {
+                    setShowMobileImagePicker(true);
+                  } else {
+                    fileInputRef.current?.click();
+                  }
+                }}
+                className="bg-brand-purple-light border-2 border-dashed border-brand-purple-muted rounded-2xl aspect-square flex flex-col items-center justify-center gap-3 hover:border-accent-gold transition-colors group"
+              >
                 <div className="w-12 h-12 rounded-full bg-brand-dark flex items-center justify-center group-hover:bg-accent-gold transition-colors">
                   <svg
                     width="24"
@@ -555,7 +595,7 @@ export default function CharactersPage() {
                 <span className="text-sm font-bold text-text-muted group-hover:text-white transition-colors">
                   Add more
                 </span>
-              </label>
+              </button>
             </div>
           )}
 
@@ -599,6 +639,83 @@ export default function CharactersPage() {
         tokenBalance={tokenBalance}
         isRegenerating={isRegenerating}
       />
+
+      {/* Mobile Image Picker Modal for Camera/Gallery selection */}
+      {showMobileImagePicker && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-end justify-center">
+          <div className="bg-brand-purple-light rounded-t-3xl w-full max-w-md animate-slide-up">
+            <div className="p-4 border-b border-brand-purple-muted">
+              <div className="w-12 h-1.5 bg-brand-purple-muted rounded-full mx-auto" />
+            </div>
+
+            <div className="p-4 space-y-3">
+              {/* Camera option */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileImagePicker(false);
+                  cameraInputRef.current?.click();
+                }}
+                className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-2xl hover:bg-brand-purple-muted transition-colors"
+              >
+                <div className="w-12 h-12 bg-accent-gold/20 rounded-full flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
+                </div>
+                <div className="text-left">
+                  <p className="text-white font-bold">Take Photo</p>
+                  <p className="text-text-muted text-sm">Use your camera</p>
+                </div>
+              </button>
+
+              {/* Gallery option */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileImagePicker(false);
+                  fileInputRef.current?.click();
+                }}
+                className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-2xl hover:bg-brand-purple-muted transition-colors"
+              >
+                <div className="w-12 h-12 bg-accent-teal/20 rounded-full flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-teal">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
+                </div>
+                <div className="text-left">
+                  <p className="text-white font-bold">Choose from Gallery</p>
+                  <p className="text-text-muted text-sm">Select an existing photo</p>
+                </div>
+              </button>
+            </div>
+
+            {/* Cancel button */}
+            <div className="p-4 pt-0">
+              <button
+                type="button"
+                onClick={() => setShowMobileImagePicker(false)}
+                className="w-full p-4 text-text-muted font-bold rounded-2xl hover:bg-brand-dark transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style jsx>{`
+        @keyframes slide-up {
+          from { transform: translateY(100%); }
+          to { transform: translateY(0); }
+        }
+        .animate-slide-up {
+          animation: slide-up 0.3s ease-out;
+        }
+      `}</style>
 
       <Footer />
     </div>

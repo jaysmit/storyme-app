@@ -166,6 +166,7 @@ function CustomStoryPageInner() {
   // Step 3: Per-page image reference picker modal
   const [imagePickerPageId, setImagePickerPageId] = useState<string | null>(null);
   const pageImageInputRef = useRef<HTMLInputElement>(null);
+  const pageImageCameraRef = useRef<HTMLInputElement>(null);
 
   // Step 4: Book creation and generation
   const [isCreatingBook, setIsCreatingBook] = useState(false);
@@ -207,6 +208,21 @@ function CustomStoryPageInner() {
   const [pendingCharacters, setPendingCharacters] = useState<PendingCharacter[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const characterFileInputRef = useRef<HTMLInputElement>(null);
+  const characterCameraInputRef = useRef<HTMLInputElement>(null);
+  const [showMobileImagePicker, setShowMobileImagePicker] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  // Detect mobile device
+  useEffect(() => {
+    const checkMobile = () => {
+      const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+      const isSmallScreen = window.innerWidth < 768;
+      setIsMobile(isTouchDevice && isSmallScreen);
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
 
   // Auth check and character fetch
   useEffect(() => {
@@ -940,14 +956,22 @@ function CustomStoryPageInner() {
 
   // Add image reference to a page's imageDescription
   const addImageReferenceToPage = (pageId: string, refId: string) => {
-    setScriptPages(prev => prev.map(p => {
-      if (p.id !== pageId) return p;
-      // Check if already referenced
-      if (p.imageDescription.includes(refId)) return p;
-      // Add reference at the end of imageDescription
-      const newDescription = p.imageDescription.trim() + ` Use reference image ${refId}.`;
-      return { ...p, imageDescription: newDescription };
-    }));
+    console.log("[addImageReferenceToPage] Adding ref:", refId, "to page:", pageId);
+    setScriptPages(prev => {
+      const updated = prev.map(p => {
+        if (p.id !== pageId) return p;
+        // Check if already referenced
+        if (p.imageDescription.includes(refId)) {
+          console.log("[addImageReferenceToPage] Ref already exists in page");
+          return p;
+        }
+        // Add reference at the end of imageDescription
+        const newDescription = p.imageDescription.trim() + ` Use reference image ${refId}.`;
+        console.log("[addImageReferenceToPage] Updated imageDescription:", newDescription);
+        return { ...p, imageDescription: newDescription };
+      });
+      return updated;
+    });
     setImagePickerPageId(null);
   };
 
@@ -992,7 +1016,16 @@ function CustomStoryPageInner() {
       uploadedAt: new Date(),
     };
 
-    setReferenceImages(prev => [...prev, newRef]);
+    console.log("[confirmPageImageUpload] Adding reference:", nextId, "to page:", imagePickerPageId);
+    console.log("[confirmPageImageUpload] New ref:", newRef);
+
+    setReferenceImages(prev => {
+      console.log("[confirmPageImageUpload] Previous refs:", prev.length, prev.map(r => r.id));
+      const updated = [...prev, newRef];
+      console.log("[confirmPageImageUpload] Updated refs:", updated.length, updated.map(r => r.id));
+      return updated;
+    });
+
     // Add to the page
     addImageReferenceToPage(imagePickerPageId, nextId);
 
@@ -1003,8 +1036,17 @@ function CustomStoryPageInner() {
   // Get image references in a page
   const getPageImageReferences = (pageId: string): ReferenceImage[] => {
     const page = scriptPages.find(p => p.id === pageId);
-    if (!page) return [];
-    return referenceImages.filter(ref => page.imageDescription.includes(ref.id));
+    if (!page) {
+      console.log("[getPageImageReferences] Page not found:", pageId);
+      return [];
+    }
+    const matched = referenceImages.filter(ref => page.imageDescription.includes(ref.id));
+    if (referenceImages.length > 0) {
+      console.log("[getPageImageReferences] Page:", pageId, "Description:", page.imageDescription.substring(0, 100));
+      console.log("[getPageImageReferences] Available refs:", referenceImages.map(r => r.id));
+      console.log("[getPageImageReferences] Matched refs:", matched.map(r => r.id));
+    }
+    return matched;
   };
 
   // Get available images (not yet in this page)
@@ -1540,7 +1582,32 @@ function CustomStoryPageInner() {
                   <p className="text-text-muted mb-6 max-w-md mx-auto">
                     Upload clear, front-facing photos of family members, friends, or pets who&apos;ll star in your story.
                   </p>
-                  <label
+                  {/* Hidden file inputs for gallery and camera */}
+                  <input
+                    ref={characterFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleCharacterFileSelect}
+                    className="hidden"
+                  />
+                  <input
+                    ref={characterCameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleCharacterFileSelect}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isMobile) {
+                        setShowMobileImagePicker(true);
+                      } else {
+                        characterFileInputRef.current?.click();
+                      }
+                    }}
                     onDragOver={(e) => {
                       e.preventDefault();
                       setDragOver(true);
@@ -1551,19 +1618,11 @@ function CustomStoryPageInner() {
                       dragOver ? "ring-2 ring-white" : ""
                     }`}
                   >
-                    <input
-                      ref={characterFileInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleCharacterFileSelect}
-                      className="hidden"
-                    />
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M12 5v14M5 12h14" />
                     </svg>
                     Upload photos
-                  </label>
+                  </button>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -1670,27 +1729,27 @@ function CustomStoryPageInner() {
                   })}
 
                   {/* Add new character card */}
-                  <label
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isMobile) {
+                        setShowMobileImagePicker(true);
+                      } else {
+                        characterFileInputRef.current?.click();
+                      }
+                    }}
                     onDragOver={(e) => {
                       e.preventDefault();
                       setDragOver(true);
                     }}
                     onDragLeave={() => setDragOver(false)}
                     onDrop={handleCharacterFileDrop}
-                    className={`relative bg-brand-purple-light border-2 border-dashed rounded-2xl overflow-hidden transition-all cursor-pointer ${
+                    className={`relative bg-brand-purple-light border-2 border-dashed rounded-2xl overflow-hidden transition-all cursor-pointer text-left ${
                       dragOver
                         ? "border-accent-gold bg-accent-gold/10"
                         : "border-brand-purple-muted hover:border-accent-gold/50"
                     }`}
                   >
-                    <input
-                      ref={characterFileInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleCharacterFileSelect}
-                      className="hidden"
-                    />
                     <div className="w-full aspect-square flex flex-col items-center justify-center p-4">
                       <div className="w-12 h-12 rounded-full bg-brand-purple-muted flex items-center justify-center mb-3">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2.5">
@@ -1700,34 +1759,34 @@ function CustomStoryPageInner() {
                       <p className="text-white font-bold text-sm text-center">Add new</p>
                       <p className="text-text-muted text-xs text-center mt-1">Upload photo</p>
                     </div>
-                  </label>
+                  </button>
                 </div>
               )}
 
               {/* Add new character - shown when no characters exist */}
               {characters.length === 0 && (
                 <div className="mb-8">
-                  <label
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isMobile) {
+                        setShowMobileImagePicker(true);
+                      } else {
+                        characterFileInputRef.current?.click();
+                      }
+                    }}
                     onDragOver={(e) => {
                       e.preventDefault();
                       setDragOver(true);
                     }}
                     onDragLeave={() => setDragOver(false)}
                     onDrop={handleCharacterFileDrop}
-                    className={`border-2 border-dashed rounded-2xl p-8 text-center transition-colors cursor-pointer block hover:border-accent-gold ${
+                    className={`border-2 border-dashed rounded-2xl p-8 text-center transition-colors cursor-pointer block hover:border-accent-gold w-full ${
                       dragOver
                         ? "border-accent-gold bg-accent-gold/10"
                         : "border-brand-purple-muted"
                     }`}
                   >
-                    <input
-                      ref={characterFileInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleCharacterFileSelect}
-                      className="hidden"
-                    />
                     <div className="w-16 h-16 rounded-full bg-brand-purple-muted mx-auto mb-3 flex items-center justify-center">
                       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2.5">
                         <path d="M12 5v14M5 12h14" />
@@ -1735,7 +1794,7 @@ function CustomStoryPageInner() {
                     </div>
                     <p className="text-white font-bold mb-1">Add new character</p>
                     <p className="text-text-muted text-sm">Upload a clear, front-facing photo</p>
-                  </label>
+                  </button>
                 </div>
               )}
 
@@ -3729,27 +3788,76 @@ Use #01, #02 etc. to reference your uploaded images.`}
             </div>
 
             <div className="p-6">
-              {/* Upload New Button */}
+              {/* Hidden file inputs */}
+              <input
+                ref={pageImageInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePageImageUpload}
+                className="hidden"
+              />
+              <input
+                ref={pageImageCameraRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePageImageUpload}
+                className="hidden"
+              />
+
+              {/* Upload New Button - Shows camera/gallery options on mobile */}
               <div className="mb-6">
-                <input
-                  ref={pageImageInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePageImageUpload}
-                  className="hidden"
-                />
-                <button
-                  onClick={() => pageImageInputRef.current?.click()}
-                  className="w-full border-2 border-dashed border-accent-gold/50 hover:border-accent-gold rounded-xl p-4 text-center transition-colors"
-                >
-                  <div className="text-accent-gold mb-2">
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mx-auto">
-                      <path d="M12 5v14M5 12h14" />
-                    </svg>
+                {isMobile ? (
+                  <div className="space-y-3">
+                    <p className="text-white font-bold text-center mb-3">Upload new image</p>
+                    <button
+                      type="button"
+                      onClick={() => pageImageCameraRef.current?.click()}
+                      className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-xl hover:bg-brand-purple-muted transition-colors"
+                    >
+                      <div className="w-10 h-10 bg-accent-gold/20 rounded-full flex items-center justify-center">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
+                          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                          <circle cx="12" cy="13" r="4" />
+                        </svg>
+                      </div>
+                      <div className="text-left">
+                        <p className="text-white font-bold text-sm">Take Photo</p>
+                        <p className="text-text-muted text-xs">Use your camera</p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => pageImageInputRef.current?.click()}
+                      className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-xl hover:bg-brand-purple-muted transition-colors"
+                    >
+                      <div className="w-10 h-10 bg-accent-teal/20 rounded-full flex items-center justify-center">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-teal">
+                          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                          <circle cx="8.5" cy="8.5" r="1.5" />
+                          <polyline points="21 15 16 10 5 21" />
+                        </svg>
+                      </div>
+                      <div className="text-left">
+                        <p className="text-white font-bold text-sm">Choose from Gallery</p>
+                        <p className="text-text-muted text-xs">Select an existing photo</p>
+                      </div>
+                    </button>
                   </div>
-                  <span className="text-white font-bold">Upload New Image</span>
-                  <span className="block text-text-muted text-sm mt-1">JPG, PNG up to 10MB</span>
-                </button>
+                ) : (
+                  <button
+                    onClick={() => pageImageInputRef.current?.click()}
+                    className="w-full border-2 border-dashed border-accent-gold/50 hover:border-accent-gold rounded-xl p-4 text-center transition-colors"
+                  >
+                    <div className="text-accent-gold mb-2">
+                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mx-auto">
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                    </div>
+                    <span className="text-white font-bold">Upload New Image</span>
+                    <span className="block text-text-muted text-sm mt-1">JPG, PNG up to 10MB</span>
+                  </button>
+                )}
               </div>
 
               {/* Pending Upload - Naming */}
@@ -3951,6 +4059,83 @@ Use #01, #02 etc. to reference your uploaded images.`}
           </div>
         </div>
       )}
+
+      {/* Mobile Image Picker Modal for Camera/Gallery selection */}
+      {showMobileImagePicker && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-end justify-center">
+          <div className="bg-brand-purple-light rounded-t-3xl w-full max-w-md animate-slide-up">
+            <div className="p-4 border-b border-brand-purple-muted">
+              <div className="w-12 h-1.5 bg-brand-purple-muted rounded-full mx-auto" />
+            </div>
+
+            <div className="p-4 space-y-3">
+              {/* Camera option */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileImagePicker(false);
+                  characterCameraInputRef.current?.click();
+                }}
+                className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-2xl hover:bg-brand-purple-muted transition-colors"
+              >
+                <div className="w-12 h-12 bg-accent-gold/20 rounded-full flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
+                </div>
+                <div className="text-left">
+                  <p className="text-white font-bold">Take Photo</p>
+                  <p className="text-text-muted text-sm">Use your camera</p>
+                </div>
+              </button>
+
+              {/* Gallery option */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileImagePicker(false);
+                  characterFileInputRef.current?.click();
+                }}
+                className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-2xl hover:bg-brand-purple-muted transition-colors"
+              >
+                <div className="w-12 h-12 bg-accent-teal/20 rounded-full flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-teal">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
+                </div>
+                <div className="text-left">
+                  <p className="text-white font-bold">Choose from Gallery</p>
+                  <p className="text-text-muted text-sm">Select an existing photo</p>
+                </div>
+              </button>
+            </div>
+
+            {/* Cancel button */}
+            <div className="p-4 pt-0">
+              <button
+                type="button"
+                onClick={() => setShowMobileImagePicker(false)}
+                className="w-full p-4 text-text-muted font-bold rounded-2xl hover:bg-brand-dark transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style jsx>{`
+        @keyframes slide-up {
+          from { transform: translateY(100%); }
+          to { transform: translateY(0); }
+        }
+        .animate-slide-up {
+          animation: slide-up 0.3s ease-out;
+        }
+      `}</style>
 
       <Footer />
     </div>

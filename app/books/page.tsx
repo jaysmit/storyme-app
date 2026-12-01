@@ -430,10 +430,30 @@ function BooksPageContent() {
   const [missingPages, setMissingPages] = useState<PageStatus[]>([]);
 
   // Countdown modal state - shown when a new book starts generating
+  // Use localStorage to persist dismissed state across page reloads
   const [showCountdownModal, setShowCountdownModal] = useState(false);
   const [countdownSeconds, setCountdownSeconds] = useState(120);
   const [countdownBookTitle, setCountdownBookTitle] = useState("");
-  const [countdownDismissed, setCountdownDismissed] = useState(false);
+  const [countdownDismissed, setCountdownDismissed] = useState<string[]>(() => {
+    // Initialize from localStorage on client
+    if (typeof window !== "undefined") {
+      const dismissed = localStorage.getItem("countdownDismissed");
+      if (dismissed) {
+        try {
+          const { bookIds, timestamp } = JSON.parse(dismissed);
+          // Clear if older than 1 hour (allow showing for new books)
+          if (Date.now() - timestamp > 60 * 60 * 1000) {
+            localStorage.removeItem("countdownDismissed");
+            return [];
+          }
+          return bookIds as string[];
+        } catch {
+          return [];
+        }
+      }
+    }
+    return [];
+  });
   const [autoPreviewHandled, setAutoPreviewHandled] = useState(false);
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
   const [regenerationErrors, setRegenerationErrors] = useState<Record<string, string>>({});
@@ -550,10 +570,13 @@ function BooksPageContent() {
     if (hasGeneratingBooks() && !loading) {
       debugLog("Starting auto-refresh for generating books");
 
-      // Show countdown modal if not already showing and not dismissed
+      // Show countdown modal if not already showing and there are un-dismissed generating books
       const generatingBooks = books.filter(b => categorizeBook(b) === "generating");
-      if (generatingBooks.length > 0 && !showCountdownModal && !countdownDismissed) {
-        const firstGenerating = generatingBooks[0];
+      // Check for new generating books that haven't been dismissed
+      const dismissedIds = Array.isArray(countdownDismissed) ? countdownDismissed : [];
+      const undismissedGenerating = generatingBooks.filter(b => !dismissedIds.includes(b.id));
+      if (undismissedGenerating.length > 0 && !showCountdownModal) {
+        const firstGenerating = undismissedGenerating[0];
         setCountdownBookTitle(getStoryTitle(firstGenerating));
         setShowCountdownModal(true);
         setCountdownSeconds(120);
@@ -578,7 +601,11 @@ function BooksPageContent() {
         setShowCountdownModal(false);
         setCountdownSeconds(120);
       }
-      setCountdownDismissed(false);
+      // Clear localStorage when no books are generating
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("countdownDismissed");
+      }
+      setCountdownDismissed([]);
     }
 
     return () => {
@@ -1133,7 +1160,15 @@ function BooksPageContent() {
             <button
               onClick={() => {
                 setShowCountdownModal(false);
-                setCountdownDismissed(true);
+                // Add all currently generating book IDs to dismissed list
+                const generatingBooks = books.filter(b => categorizeBook(b) === "generating");
+                const dismissedIds = generatingBooks.map(b => b.id);
+                setCountdownDismissed(dismissedIds);
+                // Persist to localStorage
+                localStorage.setItem("countdownDismissed", JSON.stringify({
+                  bookIds: dismissedIds,
+                  timestamp: Date.now()
+                }));
                 setCountdownSeconds(120);
               }}
               className="absolute top-4 right-4 p-2 rounded-lg hover:bg-brand-purple-muted transition-colors text-text-muted hover:text-white"
