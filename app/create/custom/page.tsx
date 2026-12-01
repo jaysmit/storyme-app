@@ -1060,6 +1060,34 @@ function CustomStoryPageInner() {
     }
   };
 
+  // Upload a single reference image to storage and return the URL
+  const uploadReferenceImage = async (ref: ReferenceImage): Promise<ReferenceImage> => {
+    // If already a storage URL (not base64), return as-is
+    if (!ref.url.startsWith("data:")) {
+      return ref;
+    }
+
+    const response = await fetch("/api/custom-story/upload-reference", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        imageBase64: ref.url,
+        name: ref.name,
+        displayName: ref.displayName,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to upload reference image: ${ref.displayName || ref.name}`);
+    }
+
+    const data = await response.json();
+    return {
+      ...ref,
+      url: data.url, // Replace base64 with storage URL
+    };
+  };
+
   // Create book record and start generation (new flow - redirects to My Books)
   const createBookAndGenerate = async () => {
     setIsCreatingBook(true);
@@ -1067,6 +1095,13 @@ function CustomStoryPageInner() {
 
     try {
       console.log("[createBookAndGenerate] Creating book...");
+
+      // Upload reference images to storage first (to avoid body size limits)
+      console.log("[createBookAndGenerate] Uploading reference images...");
+      const uploadedReferences = await Promise.all(
+        referenceImages.map(uploadReferenceImage)
+      );
+      console.log("[createBookAndGenerate] Uploaded", uploadedReferences.length, "reference images");
 
       // Get the full art style data for image generation
       const artStyleData = selectedStyle && selectedStyle !== "custom" ? getArtStyle(selectedStyle) : null;
@@ -1097,7 +1132,7 @@ function CustomStoryPageInner() {
             imageDescription: p.imageDescription,
             storyText: p.storyText,
           })),
-          referenceImages: referenceImages.map(r => ({
+          referenceImages: uploadedReferences.map(r => ({
             id: r.id,
             url: r.url,
             name: r.name,
