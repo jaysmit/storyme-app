@@ -153,29 +153,58 @@ export function GenerationOrchestrator({
     }
   }, [activeBooks]);
 
-  // Initial check and setup intervals
+  // Track if we've done the initial check
+  const hasCheckedRef = useRef(false);
+  const isPollingRef = useRef(false);
+
+  // Initial check on mount only
   useEffect(() => {
-    // Check immediately
-    checkForIncompleteBooks();
+    if (!hasCheckedRef.current) {
+      hasCheckedRef.current = true;
+      checkForIncompleteBooks();
+    }
+  }, [checkForIncompleteBooks]);
 
-    // Set up polling interval
-    checkIntervalRef.current = setInterval(
-      checkForIncompleteBooks,
-      GENERATION_CONFIG.POLL_INTERVAL_MS
-    );
+  // Setup or teardown polling based on whether we have active books
+  useEffect(() => {
+    // If we have active books and not already polling, start polling
+    if (activeBooks.length > 0 && !isPollingRef.current) {
+      console.log("[ORCHESTRATOR] Starting polling - active books:", activeBooks.length);
+      isPollingRef.current = true;
 
-    // Set up trigger interval (less frequent than polling)
-    triggerIntervalRef.current = setInterval(
-      triggerGeneration,
-      GENERATION_CONFIG.TRIGGER_INTERVAL_MS
-    );
+      checkIntervalRef.current = setInterval(
+        checkForIncompleteBooks,
+        GENERATION_CONFIG.POLL_INTERVAL_MS
+      );
 
+      triggerIntervalRef.current = setInterval(
+        triggerGeneration,
+        GENERATION_CONFIG.TRIGGER_INTERVAL_MS
+      );
+    }
+
+    // If no active books and we are polling, stop polling
+    if (activeBooks.length === 0 && isPollingRef.current) {
+      console.log("[ORCHESTRATOR] Stopping polling - no active books");
+      isPollingRef.current = false;
+
+      if (checkIntervalRef.current) {
+        clearInterval(checkIntervalRef.current);
+        checkIntervalRef.current = null;
+      }
+      if (triggerIntervalRef.current) {
+        clearInterval(triggerIntervalRef.current);
+        triggerIntervalRef.current = null;
+      }
+    }
+
+    // Cleanup on unmount
     return () => {
       if (checkIntervalRef.current) clearInterval(checkIntervalRef.current);
       if (triggerIntervalRef.current) clearInterval(triggerIntervalRef.current);
       if (abortControllerRef.current) abortControllerRef.current.abort();
     };
-  }, [checkForIncompleteBooks, triggerGeneration]);
+  }, [activeBooks.length, checkForIncompleteBooks, triggerGeneration]);
 
   // Don't show on certain pages (like the generation page itself which has its own UI)
   const hideOnPaths = ["/create", "/book/"];
