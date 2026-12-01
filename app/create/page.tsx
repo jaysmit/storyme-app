@@ -808,8 +808,12 @@ function CreatePageInner() {
   };
 
   // Actually generate caricature (called immediately after save, or for regeneration)
-  const generateCaricature = async (charId: string, profile?: IdentityProfile) => {
+  const generateCaricature = async (charId: string, profile?: IdentityProfile, feedback?: string) => {
     setGeneratingCharacterId(charId);
+
+    console.log("[generateCaricature] Starting generation for:", charId);
+    console.log("[generateCaricature] Profile:", profile ? JSON.stringify(profile) : "none");
+    console.log("[generateCaricature] Feedback:", feedback || "none");
 
     // Update local state to show generating
     setExistingCharacters((prev) =>
@@ -819,6 +823,7 @@ function CreatePageInner() {
     try {
       // If we have a profile, save it to the database
       if (profile) {
+        console.log("[generateCaricature] Saving profile to database...");
         const patchRes = await fetch(`/api/characters/${charId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -828,17 +833,21 @@ function CreatePageInner() {
           }),
         });
         if (!patchRes.ok) {
-          console.error("Failed to save identity profile");
+          console.error("[generateCaricature] Failed to save identity profile");
+        } else {
+          console.log("[generateCaricature] Profile saved successfully");
         }
       }
 
-      // Pass profile directly to generate endpoint to ensure it uses the updated values
+      // Pass profile and feedback directly to generate endpoint
+      console.log("[generateCaricature] Calling generate API...");
       const res = await fetch(`/api/characters/${charId}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           artStyle: selectedStyle,
           identityProfile: profile, // Pass directly to avoid race condition
+          feedback, // Custom feedback from user
         }),
       });
 
@@ -878,10 +887,10 @@ function CreatePageInner() {
   };
 
   // Handle caricature result modal regenerate (with changes)
-  const handleCaricatureRegenerate = async (profile: IdentityProfile) => {
+  const handleCaricatureRegenerate = async (profile: IdentityProfile, feedback?: string) => {
     if (!caricatureResultCharacter) return;
     setIsRegenerating(true);
-    await generateCaricature(caricatureResultCharacter.id, profile);
+    await generateCaricature(caricatureResultCharacter.id, profile, feedback);
   };
 
   // Handle caricature result modal close

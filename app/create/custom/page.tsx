@@ -445,16 +445,22 @@ function CustomStoryPageInner() {
 
   // Handle caricature regeneration from modal
   const handleCaricatureRegenerate = useCallback(async (
-    editedProfile: IdentityProfile
+    editedProfile: IdentityProfile,
+    feedback?: string
   ) => {
     if (!caricatureResultChar) return;
     const charId = caricatureResultChar.id;
+
+    console.log("[handleCaricatureRegenerate] Starting regeneration for:", caricatureResultChar.name);
+    console.log("[handleCaricatureRegenerate] Profile:", JSON.stringify(editedProfile));
+    console.log("[handleCaricatureRegenerate] Feedback:", feedback || "none");
 
     setGeneratingCharacterId(charId);
     setShowCaricatureResult(false);
 
     try {
       // Update identity profile in database
+      console.log("[handleCaricatureRegenerate] Saving profile to database...");
       const patchRes = await fetch(`/api/characters/${charId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -464,15 +470,19 @@ function CustomStoryPageInner() {
         }),
       });
       if (!patchRes.ok) {
-        console.error("Failed to save identity profile");
+        console.error("[handleCaricatureRegenerate] Failed to save identity profile");
+      } else {
+        console.log("[handleCaricatureRegenerate] Profile saved successfully");
       }
 
-      // Regenerate caricature - pass profile directly to avoid race condition
+      // Regenerate caricature - pass profile and feedback directly
+      console.log("[handleCaricatureRegenerate] Calling generate API...");
       const res = await fetch(`/api/characters/${charId}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           identityProfile: editedProfile, // Pass directly to ensure it's used
+          feedback, // Custom feedback from user
         }),
       });
 
@@ -485,7 +495,7 @@ function CustomStoryPageInner() {
         setCharacters(data.characters || []);
       }
     } catch (err) {
-      console.error("Failed to regenerate:", err);
+      console.error("[handleCaricatureRegenerate] Failed to regenerate:", err);
     } finally {
       setGeneratingCharacterId(null);
     }

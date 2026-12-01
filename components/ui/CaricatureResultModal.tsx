@@ -182,7 +182,7 @@ interface CaricatureResultModalProps {
   isOpen: boolean;
   character: Character | null;
   onConfirm: () => void;
-  onRegenerate: (profile: IdentityProfile) => void;
+  onRegenerate: (profile: IdentityProfile, feedback?: string) => void;
   onClose: () => void;
   tokenBalance: number;
   isRegenerating?: boolean;
@@ -202,6 +202,9 @@ export default function CaricatureResultModal({
   const [eyeColor, setEyeColor] = useState("");
   const [skinTone, setSkinTone] = useState("");
   const [hairStyle, setHairStyle] = useState("");
+
+  // Custom feedback for additional instructions
+  const [customFeedback, setCustomFeedback] = useState("");
 
   // Track original values to detect changes
   const [originalHairColor, setOriginalHairColor] = useState("");
@@ -303,7 +306,8 @@ export default function CaricatureResultModal({
   const hasChanges =
     hairColor !== originalHairColor ||
     eyeColor !== originalEyeColor ||
-    skinTone !== originalSkinTone;
+    skinTone !== originalSkinTone ||
+    customFeedback.trim() !== "";
 
   const tokenCost = hasChanges ? TOKEN_COSTS.CHARACTER_ILLUSTRATION : 0;
   const canRegenerate = hasChanges && tokenBalance >= tokenCost;
@@ -313,6 +317,7 @@ export default function CaricatureResultModal({
     setHairColor(originalHairColor);
     setEyeColor(originalEyeColor);
     setSkinTone(originalSkinTone);
+    setCustomFeedback("");
   }
 
   function handleSubmit() {
@@ -334,7 +339,8 @@ export default function CaricatureResultModal({
         uncertainAttributes: [],
       };
       // Close modal and trigger regeneration - modal will reopen with new result
-      onRegenerate(profile);
+      // Pass custom feedback if any
+      onRegenerate(profile, customFeedback.trim() || undefined);
     } else {
       onConfirm();
     }
@@ -472,6 +478,19 @@ export default function CaricatureResultModal({
                 onChange={setSkinTone}
                 disabled={isRegenerating}
               />
+
+              {/* Custom feedback text input */}
+              <div>
+                <label className="block text-xs text-text-muted mb-1.5">Additional Instructions (optional)</label>
+                <textarea
+                  value={customFeedback}
+                  onChange={(e) => setCustomFeedback(e.target.value)}
+                  placeholder="Describe any other changes you'd like... (e.g., 'make the smile bigger', 'add glasses', 'shorter hair')"
+                  disabled={isRegenerating}
+                  className="w-full px-3 py-2.5 rounded-xl bg-brand-dark border border-brand-purple-muted text-white placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-accent-gold disabled:opacity-50 text-sm resize-none"
+                  rows={3}
+                />
+              </div>
             </div>
           )}
         </div>

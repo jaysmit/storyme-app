@@ -209,8 +209,12 @@ export default function CharactersPage() {
   }
 
   // Generate illustration (called immediately after save, or for regeneration)
-  async function generateIllustration(char: Character, profile?: IdentityProfile) {
+  async function generateIllustration(char: Character, profile?: IdentityProfile, feedback?: string) {
     setGeneratingId(char.id);
+
+    console.log("[generateIllustration] Starting generation for:", char.name);
+    console.log("[generateIllustration] Profile:", profile ? JSON.stringify(profile) : "none");
+    console.log("[generateIllustration] Feedback:", feedback || "none");
 
     setCharacters((prev) =>
       prev.map((c) => (c.id === char.id ? { ...c, generation_status: "generating" } : c))
@@ -219,6 +223,7 @@ export default function CharactersPage() {
     try {
       // If we have a profile, save it to the database
       if (profile) {
+        console.log("[generateIllustration] Saving profile to database...");
         const patchRes = await fetch(`/api/characters/${char.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -228,17 +233,21 @@ export default function CharactersPage() {
           }),
         });
         if (!patchRes.ok) {
-          console.error("Failed to save identity profile");
+          console.error("[generateIllustration] Failed to save identity profile");
+        } else {
+          console.log("[generateIllustration] Profile saved successfully");
         }
       }
 
-      // Pass profile directly to generate endpoint to ensure it uses the updated values
+      // Pass profile and feedback directly to generate endpoint
+      console.log("[generateIllustration] Calling generate API...");
       const res = await fetch(`/api/characters/${char.id}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           artStyle: "glow",
           identityProfile: profile, // Pass directly to avoid race condition
+          feedback, // Custom feedback from user
         }),
       });
 
@@ -278,10 +287,10 @@ export default function CharactersPage() {
   }
 
   // Handle regenerate from caricature result modal (with changes)
-  async function handleCaricatureRegenerate(profile: IdentityProfile) {
+  async function handleCaricatureRegenerate(profile: IdentityProfile, feedback?: string) {
     if (!caricatureResultCharacter) return;
     setIsRegenerating(true);
-    await generateIllustration(caricatureResultCharacter, profile);
+    await generateIllustration(caricatureResultCharacter, profile, feedback);
   }
 
   // Handle close of caricature result modal

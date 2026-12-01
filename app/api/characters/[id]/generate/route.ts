@@ -235,6 +235,14 @@ SENIOR PROPORTIONS (age ${age}):
     // Use request profile if provided (most up-to-date), fallback to database
     let identityLockSection = "";
     const profileToUse = requestIdentityProfile || (character.identity_confirmed ? character.identity_profile : null);
+
+    // Debug logging
+    console.log(`[generate] Character: ${character.name} (${id})`);
+    console.log(`[generate] Request identity profile:`, requestIdentityProfile ? JSON.stringify(requestIdentityProfile) : "none");
+    console.log(`[generate] Database identity profile:`, character.identity_profile ? JSON.stringify(character.identity_profile) : "none");
+    console.log(`[generate] Using profile:`, profileToUse ? JSON.stringify(profileToUse) : "none");
+    console.log(`[generate] User feedback:`, userFeedback || "none");
+
     if (profileToUse) {
       const p = profileToUse as {
         hair: { color: string; style: string; length?: string };
