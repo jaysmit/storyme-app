@@ -374,9 +374,9 @@ function CustomStoryPageInner() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: pending.name.trim(),
-          photoData: pending.photoBase64,
-          character_type: pending.characterType,
-          pet_type: pending.petType || null,
+          photoBase64: pending.photoBase64,
+          characterType: pending.characterType,
+          petType: pending.petType || null,
           age: pending.age,
           height_cm: pending.height_cm,
           sex: pending.sex,
