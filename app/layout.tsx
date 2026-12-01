@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { AuthenticatedOrchestrator } from "@/components/AuthenticatedOrchestrator";
+import { DebugConsole } from "@/components/DebugConsole";
 
 export const metadata: Metadata = {
   title: "StoryMe — Picture books starring your family",
@@ -21,6 +23,10 @@ export default function RootLayout({
         {children}
         {/* App-wide generation orchestrator - automatically resumes incomplete books */}
         <AuthenticatedOrchestrator />
+        {/* Debug console - add ?debug=true to any URL to enable */}
+        <Suspense fallback={null}>
+          <DebugConsole />
+        </Suspense>
       </body>
     </html>
   );
