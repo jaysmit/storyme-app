@@ -161,7 +161,7 @@ function CustomStoryPageInner() {
   const [scriptGenerated, setScriptGenerated] = useState(false);
   const [editingTitlePageId, setEditingTitlePageId] = useState<string | null>(null);
   const [editingTitleValue, setEditingTitleValue] = useState("");
-  const [scriptCountdown, setScriptCountdown] = useState(0); // 10 second countdown
+  const [scriptCountdown, setScriptCountdown] = useState(0); // 20 second countdown
 
   // Step 3: Per-page image reference picker modal
   const [imagePickerPageId, setImagePickerPageId] = useState<string | null>(null);
@@ -642,7 +642,7 @@ function CustomStoryPageInner() {
   // Generate initial script from AI with countdown
   const generateScript = async () => {
     // Start countdown
-    setScriptCountdown(10);
+    setScriptCountdown(20);
     setIsGeneratingScript(true);
 
     // Countdown timer
@@ -2924,7 +2924,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
                         strokeLinecap="round"
                         className="text-accent-gold transition-all duration-1000"
                         strokeDasharray={2 * Math.PI * 40}
-                        strokeDashoffset={2 * Math.PI * 40 * (1 - scriptCountdown / 10)}
+                        strokeDashoffset={2 * Math.PI * 40 * (1 - scriptCountdown / 20)}
                       />
                     </svg>
                     <div className="absolute inset-0 flex items-center justify-center">
@@ -4073,8 +4073,10 @@ Use #01, #02 etc. to reference your uploaded images.`}
               <button
                 type="button"
                 onClick={() => {
-                  setShowMobileImagePicker(false);
+                  // Click the input FIRST (while still in user gesture context)
+                  // then close modal after a small delay
                   characterCameraInputRef.current?.click();
+                  setTimeout(() => setShowMobileImagePicker(false), 100);
                 }}
                 className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-2xl hover:bg-brand-purple-muted transition-colors"
               >
@@ -4094,8 +4096,10 @@ Use #01, #02 etc. to reference your uploaded images.`}
               <button
                 type="button"
                 onClick={() => {
-                  setShowMobileImagePicker(false);
+                  // Click the input FIRST (while still in user gesture context)
+                  // then close modal after a small delay
                   characterFileInputRef.current?.click();
+                  setTimeout(() => setShowMobileImagePicker(false), 100);
                 }}
                 className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-2xl hover:bg-brand-purple-muted transition-colors"
               >

@@ -653,8 +653,10 @@ export default function CharactersPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setShowMobileImagePicker(false);
+                  // Click the input FIRST (while still in user gesture context)
+                  // then close modal after a small delay
                   cameraInputRef.current?.click();
+                  setTimeout(() => setShowMobileImagePicker(false), 100);
                 }}
                 className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-2xl hover:bg-brand-purple-muted transition-colors"
               >
@@ -674,8 +676,10 @@ export default function CharactersPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setShowMobileImagePicker(false);
+                  // Click the input FIRST (while still in user gesture context)
+                  // then close modal after a small delay
                   fileInputRef.current?.click();
+                  setTimeout(() => setShowMobileImagePicker(false), 100);
                 }}
                 className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-2xl hover:bg-brand-purple-muted transition-colors"
               >
