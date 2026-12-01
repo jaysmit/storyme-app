@@ -498,16 +498,19 @@ Before finalising, ensure:
       throw new Error("Failed to save generated image");
     }
 
-    // Get public URL
+    // Get public URL with cache-busting timestamp
     const {
       data: { publicUrl },
     } = serviceClient.storage.from("characters").getPublicUrl(fileName);
+
+    // Add timestamp to bust browser cache on regeneration
+    const cacheBustedUrl = `${publicUrl}?t=${Date.now()}`;
 
     // Step 5: Update character with generated image URL and store the physical description
     const { data: updatedCharacter, error: updateError } = await supabase
       .from("characters")
       .update({
-        generated_image_url: publicUrl,
+        generated_image_url: cacheBustedUrl,
         generation_status: "completed",
         physical_description: physicalDescription, // Store for use in story scenes
       })
@@ -521,7 +524,7 @@ Before finalising, ensure:
         const { data: retryCharacter, error: retryError } = await supabase
           .from("characters")
           .update({
-            generated_image_url: publicUrl,
+            generated_image_url: cacheBustedUrl,
             generation_status: "completed",
           })
           .eq("id", id)
@@ -544,7 +547,7 @@ Before finalising, ensure:
         if (generationLog) {
           await completeGenerationLog(generationLog.id, {
             tokens_used: tokenCost,
-            output_url: publicUrl,
+            output_url: cacheBustedUrl,
             image_size: "1024x1024",
             metadata: {
               character_name: character.name,
@@ -577,7 +580,7 @@ Before finalising, ensure:
     if (generationLog) {
       await completeGenerationLog(generationLog.id, {
         tokens_used: tokenCost,
-        output_url: publicUrl,
+        output_url: cacheBustedUrl,
         image_size: "1024x1024",
         metadata: {
           character_name: character.name,
