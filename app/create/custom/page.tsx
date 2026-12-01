@@ -1517,6 +1517,7 @@ function CustomStoryPageInner() {
                       ref={characterFileInputRef}
                       type="file"
                       accept="image/*"
+                      capture="environment"
                       multiple
                       onChange={handleCharacterFileSelect}
                       className="hidden"
@@ -1649,6 +1650,7 @@ function CustomStoryPageInner() {
                       ref={characterFileInputRef}
                       type="file"
                       accept="image/*"
+                      capture="environment"
                       multiple
                       onChange={handleCharacterFileSelect}
                       className="hidden"
@@ -1686,6 +1688,7 @@ function CustomStoryPageInner() {
                       ref={characterFileInputRef}
                       type="file"
                       accept="image/*"
+                      capture="environment"
                       multiple
                       onChange={handleCharacterFileSelect}
                       className="hidden"
@@ -1978,6 +1981,7 @@ function CustomStoryPageInner() {
                       ref={styleFileInputRef}
                       type="file"
                       accept="image/*"
+                      capture="environment"
                       multiple
                       onChange={(e) => {
                         const files = e.target.files;
@@ -2416,6 +2420,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
+                  capture="environment"
                   multiple
                   onChange={(e) => handleReferenceUpload(e.target.files)}
                   className="hidden"
@@ -3697,6 +3702,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   ref={pageImageInputRef}
                   type="file"
                   accept="image/*"
+                  capture="environment"
                   onChange={handlePageImageUpload}
                   className="hidden"
                 />

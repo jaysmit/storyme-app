@@ -313,6 +313,7 @@ export default function CharactersPage() {
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
+                capture="environment"
                 multiple
                 onChange={handleFileSelect}
                 className="hidden"
