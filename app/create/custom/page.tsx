@@ -365,10 +365,13 @@ function CustomStoryPageInner() {
   const savePendingCharacter = async (pending: PendingCharacter) => {
     if (!pending || !pending.name.trim()) return;
 
+    console.log("[savePendingCharacter] Starting save for:", pending.name);
+
     // Set saving state
     updatePendingCharacter(pending.id, { saving: true });
 
     try {
+      console.log("[savePendingCharacter] Sending API request...");
       const res = await fetch("/api/characters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -383,15 +386,23 @@ function CustomStoryPageInner() {
         }),
       });
 
-      if (!res.ok) throw new Error("Failed to create character");
+      console.log("[savePendingCharacter] API response status:", res.status);
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error("[savePendingCharacter] API error:", errorData);
+        throw new Error(errorData.error || "Failed to create character");
+      }
 
       const { character } = await res.json();
+      console.log("[savePendingCharacter] Character created:", character.id);
 
       // Add to characters list
       setCharacters((prev) => [...prev, character]);
 
-      // Remove from pending
+      // Remove from pending - this should close the modal
       setPendingCharacters((prev) => prev.filter((p) => p.id !== pending.id));
+      console.log("[savePendingCharacter] Removed from pending, starting caricature generation...");
 
       // Auto-generate caricature
       setGeneratingCharacterId(character.id);
@@ -399,17 +410,25 @@ function CustomStoryPageInner() {
         const genRes = await fetch(`/api/characters/${character.id}/generate`, {
           method: "POST",
         });
+        console.log("[savePendingCharacter] Generate response status:", genRes.status);
         if (genRes.ok) {
           const { character: updatedChar } = await genRes.json();
           setCharacters((prev) =>
             prev.map((c) => (c.id === updatedChar.id ? updatedChar : c))
           );
+          console.log("[savePendingCharacter] Caricature generated successfully");
+        } else {
+          const errorData = await genRes.json().catch(() => ({}));
+          console.error("[savePendingCharacter] Generate error:", errorData);
         }
       } finally {
         setGeneratingCharacterId(null);
       }
     } catch (error) {
-      console.error("Error creating character:", error);
+      console.error("[savePendingCharacter] Error:", error);
+      // Reset saving state so user can try again
+      updatePendingCharacter(pending.id, { saving: false });
+      alert(`Failed to create character: ${error instanceof Error ? error.message : "Unknown error"}`);
     }
   };
 
@@ -1536,7 +1555,6 @@ function CustomStoryPageInner() {
                       ref={characterFileInputRef}
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       multiple
                       onChange={handleCharacterFileSelect}
                       className="hidden"
@@ -1669,7 +1687,6 @@ function CustomStoryPageInner() {
                       ref={characterFileInputRef}
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       multiple
                       onChange={handleCharacterFileSelect}
                       className="hidden"
@@ -1707,7 +1724,6 @@ function CustomStoryPageInner() {
                       ref={characterFileInputRef}
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       multiple
                       onChange={handleCharacterFileSelect}
                       className="hidden"
@@ -2000,7 +2016,6 @@ function CustomStoryPageInner() {
                       ref={styleFileInputRef}
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       multiple
                       onChange={(e) => {
                         const files = e.target.files;
@@ -2439,7 +2454,6 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   multiple
                   onChange={(e) => handleReferenceUpload(e.target.files)}
                   className="hidden"
@@ -3721,7 +3735,6 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   ref={pageImageInputRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   onChange={handlePageImageUpload}
                   className="hidden"
                 />
