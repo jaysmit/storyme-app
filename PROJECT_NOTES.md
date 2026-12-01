@@ -191,7 +191,25 @@ vercel logs storyme-app-roan.vercel.app --follow
 - [x] Header navigation updated with "My Books" link
 - [x] Error states and loading indicators throughout
 
-### Recent Changes (2026-11-30 Night) - Landing Page Restructure and Per-Page Image References
+### Recent Changes (2026-12-01) - Character Creation on Custom Story Page
+
+- [x] **Custom Page Step 1: Character Creation**
+  - Added ability to create new characters directly on custom story page Step 1 (Crew Selection)
+  - Previously users had to navigate to /characters to add new crew members
+  - New features:
+    - "Add new character" card in character grid with upload icon
+    - Drag-and-drop upload area when no characters exist
+    - File input handling for character photo uploads
+    - CharacterFormModal integration for name/age/type entry
+  - After saving, character appears in grid and caricature generation starts
+  - Consistent character creation across /characters, /create, and /create/custom pages
+
+- [x] **TypeScript Fixes**
+  - Fixed PendingCharacter interface property names (photoBase64, characterType)
+  - Added missing fields (petType, customType, saving)
+  - Fixed updatePendingCharacter function signature to match modal
+
+### Previous Changes (2026-11-30 Night) - Landing Page Restructure and Per-Page Image References
 
 - [x] **Landing Page Restructure** - Merged "Create Your Own Story" into Step 2
   - Step 2 now titled "Choose your story" with two large clickable cards:
