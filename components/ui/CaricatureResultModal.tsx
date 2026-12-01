@@ -303,10 +303,10 @@ export default function CaricatureResultModal({
     setAnalysisComplete(true);
   }
 
+  // Note: Skin tone is not editable - OpenAI prevents changing skin tone for safety reasons
   const hasChanges =
     hairColor !== originalHairColor ||
     eyeColor !== originalEyeColor ||
-    skinTone !== originalSkinTone ||
     customFeedback.trim() !== "";
 
   const tokenCost = hasChanges ? TOKEN_COSTS.CHARACTER_ILLUSTRATION : 0;
@@ -316,8 +316,8 @@ export default function CaricatureResultModal({
   function handleClear() {
     setHairColor(originalHairColor);
     setEyeColor(originalEyeColor);
-    setSkinTone(originalSkinTone);
     setCustomFeedback("");
+    // Note: skinTone is not reset since it's not editable
   }
 
   function handleSubmit() {
@@ -470,14 +470,22 @@ export default function CaricatureResultModal({
                 disabled={isRegenerating}
               />
 
-              {/* Skin tone */}
-              <ColorSelect
-                label="Skin Tone"
-                value={skinTone}
-                options={SKIN_TONES}
-                onChange={setSkinTone}
-                disabled={isRegenerating}
-              />
+              {/* Skin tone - display only, OpenAI prevents changes for safety */}
+              <div>
+                <label className="block text-xs text-text-muted mb-1.5">
+                  Skin Tone <span className="text-text-muted/60">(cannot be edited)</span>
+                </label>
+                <div className="w-full px-3 py-2.5 rounded-xl bg-brand-dark/50 border border-brand-purple-muted/50 text-text-muted flex items-center gap-3">
+                  <div
+                    className="w-6 h-6 rounded-full border-2 border-white/20 shrink-0"
+                    style={{ backgroundColor: SKIN_TONES.find(s => s.value === skinTone)?.hex || "#d4a574" }}
+                  />
+                  <span className="text-sm capitalize">{skinTone || "detected from photo"}</span>
+                </div>
+                <p className="text-[10px] text-text-muted/60 mt-1">
+                  AI safety guidelines prevent skin tone modifications
+                </p>
+              </div>
 
               {/* Custom feedback text input */}
               <div>
