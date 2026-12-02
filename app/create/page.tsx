@@ -12,6 +12,7 @@ import StoryPreviewModal from "@/components/ui/StoryPreviewModal";
 import TokenConfirmModal from "@/components/ui/TokenConfirmModal";
 import { createClient } from "@/lib/supabase/client";
 import type { Character, IdentityProfile, PageStatus } from "@/lib/types";
+import { showError } from "@/components/ui/Toast";
 import type { User } from "@supabase/supabase-js";
 import { useBookGeneration } from "@/hooks/useBookGeneration";
 import PageGenerationGrid from "@/components/PageGenerationGrid";
@@ -862,15 +863,16 @@ function CreatePageInner() {
         setCaricatureResultCharacter(updatedChar);
         setShowCaricatureResult(true);
       } else {
-        const error = await res.json();
-        alert(`Failed to generate: ${error.error || error.message || "Unknown error"}`);
+        const errorData = await res.json();
+        const errorMsg = errorData.error || errorData.message || "Unknown error";
+        showError("Generation Failed", errorMsg);
         setExistingCharacters((prev) =>
           prev.map((c) => (c.id === charId ? { ...c, generation_status: "failed" } : c))
         );
       }
     } catch (error) {
       console.error("Failed to generate caricature:", error);
-      alert("Failed to generate caricature. Please try again.");
+      showError("Generation Failed", "Please try again.");
       setExistingCharacters((prev) =>
         prev.map((c) => (c.id === charId ? { ...c, generation_status: "failed" } : c))
       );

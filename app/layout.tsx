@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import "./globals.css";
 import { AuthenticatedOrchestrator } from "@/components/AuthenticatedOrchestrator";
 import { DebugConsole } from "@/components/DebugConsole";
+import { ToastContainer } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
   title: "StoryMe — Picture books starring your family",
@@ -23,6 +24,8 @@ export default function RootLayout({
         {children}
         {/* App-wide generation orchestrator - automatically resumes incomplete books */}
         <AuthenticatedOrchestrator />
+        {/* Toast notifications */}
+        <ToastContainer />
         {/* Debug console - add ?debug=true to any URL to enable */}
         <Suspense fallback={null}>
           <DebugConsole />

@@ -7,6 +7,7 @@ import Footer from "@/components/ui/Footer";
 import CharacterFormModal, { type PendingCharacter } from "@/components/ui/CharacterFormModal";
 import CaricatureResultModal from "@/components/ui/CaricatureResultModal";
 import type { Character, IdentityProfile } from "@/lib/types";
+import { showError } from "@/components/ui/Toast";
 
 export default function CharactersPage() {
   const [characters, setCharacters] = useState<Character[]>([]);
@@ -277,15 +278,16 @@ export default function CharactersPage() {
         setCaricatureResultCharacter(updatedChar);
         setShowCaricatureResult(true);
       } else {
-        const error = await res.json();
-        alert(`Failed to generate: ${error.error || error.message || "Unknown error"}`);
+        const errorData = await res.json();
+        const errorMsg = errorData.error || errorData.message || "Unknown error";
+        showError("Generation Failed", errorMsg);
         setCharacters((prev) =>
           prev.map((c) => (c.id === char.id ? { ...c, generation_status: "failed" } : c))
         );
       }
     } catch (error) {
       console.error("Failed to generate illustration:", error);
-      alert("Failed to generate illustration. Please try again.");
+      showError("Generation Failed", "Please try again.");
       setCharacters((prev) =>
         prev.map((c) => (c.id === char.id ? { ...c, generation_status: "failed" } : c))
       );

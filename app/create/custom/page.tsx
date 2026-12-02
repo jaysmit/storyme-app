@@ -11,6 +11,7 @@ import CaricatureResultModal from "@/components/ui/CaricatureResultModal";
 import CharacterFormModal, { type PendingCharacter } from "@/components/ui/CharacterFormModal";
 import { createClient } from "@/lib/supabase/client";
 import type { Character, IdentityProfile } from "@/lib/types";
+import { showError } from "@/components/ui/Toast";
 import type { User } from "@supabase/supabase-js";
 
 // Reference image with ID for insertion into description
@@ -444,7 +445,7 @@ function CustomStoryPageInner() {
       console.error("[savePendingCharacter] Error:", error);
       // Reset saving state so user can try again
       updatePendingCharacter(pending.id, { saving: false });
-      alert(`Failed to create character: ${error instanceof Error ? error.message : "Unknown error"}`);
+      showError("Failed to create character", error instanceof Error ? error.message : "Unknown error");
     }
   };
 
@@ -740,7 +741,7 @@ function CustomStoryPageInner() {
       setScriptGenerated(true);
     } catch (error) {
       console.error("Failed to generate script:", error);
-      alert(error instanceof Error ? error.message : "Failed to generate script. Please try again.");
+      showError("Script Generation Failed", error instanceof Error ? error.message : "Please try again.");
     } finally {
       setIsGeneratingScript(false);
     }
@@ -902,7 +903,7 @@ function CustomStoryPageInner() {
       ));
     } catch (error) {
       console.error("Failed to regenerate page:", error);
-      alert(error instanceof Error ? error.message : "Failed to regenerate page. Please try again.");
+      showError("Page Regeneration Failed", error instanceof Error ? error.message : "Please try again.");
       setScriptPages(prev => prev.map(p =>
         p.id === pageId ? { ...p, isRegenerating: false } : p
       ));

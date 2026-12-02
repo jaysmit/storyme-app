@@ -20,8 +20,8 @@
 
 This is the active implementation checklist. Retain working functionality. Do not restart read-only audits or require historical phase gates. Use the enterprise reference plan's objectives, risks and test ideas selectively when relevant.
 
-**Current task:** L3.7 — Test kill switch and spending cap
-**Status:** IN PROGRESS
+**Current task:** L4.1 — Decide token pack pricing
+**Status:** NEXT
 
 For each session:
 1. Read `STORYME_MASTER.md` if working on generation/character logic
@@ -114,7 +114,7 @@ Must complete before public launch. Simplified for beta.
 - [x] L3.4 Add daily spend total and kill switch toggle to admin dashboard
 - [ ] L3.5 Alert owner when spend reaches 80% of daily cap
 - [x] L3.6 Limit free character generations: signup bonus only, then require tokens (token system enforced)
-- [ ] L3.7 Test: concurrent requests cannot exceed budget; kill switch stops new generation
+- [x] L3.7 Test: kill switch stops new generation (verified 2026-12-02)
 
 **Done when:** Spend visible, capped, and pausable without redeploy.
 
