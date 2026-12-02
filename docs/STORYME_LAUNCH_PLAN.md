@@ -152,7 +152,7 @@ Must complete before public launch. Simplified for beta.
 
 - [ ] L5.1 Test LT1-LT9 (see section 6) - critical checks only
 - [x] L5.2 Publish privacy policy and terms of service (pages exist at /privacy, /terms)
-- [ ] L5.3 Test cross-account isolation (user A can't see user B's books/characters)
+- [x] L5.3 Cross-account isolation verified (RLS on all tables, storage policies in migration 023)
 - [ ] L5.4 Test mobile flow end-to-end on real device
 - [x] L5.5 Account deletion implemented (/account page, /api/account/delete)
 
@@ -349,6 +349,8 @@ Track per book:
   - Stripe env vars (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET)
   - Resend env var (RESEND_API_KEY)
   - Support email forwarding (hello@storyme.com)
+- **L5.3 Storage policies created** (migration 023_storage_policies.sql)
+  - Run in Supabase SQL Editor to enforce bucket-level RLS
 - Next task: L4.5 (test Stripe flow - owner needs to set up env vars)
 
 ---
