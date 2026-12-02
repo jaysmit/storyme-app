@@ -24,16 +24,19 @@ export default function Footer() {
             <strong className="text-white text-sm tracking-wider uppercase">
               Explore
             </strong>
-            <Link href="/worlds" className="text-[#D9D5F5] no-underline hover:text-white">
-              Worlds
+            <Link href="/stories" className="text-[#D9D5F5] no-underline hover:text-white">
+              Stories
+            </Link>
+            <Link href="/create" className="text-[#D9D5F5] no-underline hover:text-white">
+              Create
             </Link>
           </div>
           <div className="flex flex-col gap-3">
             <strong className="text-white text-sm tracking-wider uppercase">
               Help
             </strong>
-            <Link href="/pricing" className="text-[#D9D5F5] no-underline hover:text-white">
-              Pricing
+            <Link href="/tokens" className="text-[#D9D5F5] no-underline hover:text-white">
+              Get Tokens
             </Link>
             <Link href="/faq" className="text-[#D9D5F5] no-underline hover:text-white">
               FAQ

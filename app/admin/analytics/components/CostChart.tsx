@@ -103,7 +103,7 @@ export default function CostChart({ data, isLoading }: CostChartProps) {
 
         {/* Chart bars */}
         <div className="absolute left-20 right-0 top-0 bottom-8 flex items-end gap-1">
-          {data.map((day, index) => {
+          {data.map((day) => {
             const costHeight = (day.totalCostUsd / maxCost) * 100;
             const requestHeight = (day.totalRequests / maxRequests) * 100;
 

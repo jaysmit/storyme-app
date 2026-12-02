@@ -97,7 +97,7 @@ function LoginForm() {
       </form>
 
       <p className="text-text-muted text-center mt-6">
-        Don't have an account?{" "}
+        Don&apos;t have an account?{" "}
         <Link
           href="/register"
           className="text-accent-gold hover:text-accent-gold-light font-bold"

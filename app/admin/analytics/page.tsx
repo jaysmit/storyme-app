@@ -219,6 +219,7 @@ export default function AnalyticsDashboard() {
   }, [buildQueryString, bookPage, bookSortBy, bookSortOrder]);
 
   // Initial load and date range changes
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     fetchSummary();
     fetchDaily();
@@ -233,6 +234,7 @@ export default function AnalyticsDashboard() {
   useEffect(() => {
     fetchBooks();
   }, [fetchBooks]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Handle date range change
   const handleDateRangeChange = (start: string, end: string) => {

@@ -149,7 +149,7 @@ export default function StoryDetailContent({ slug }: Props) {
         <main className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h1 className="text-4xl font-black text-white mb-4">Story not found</h1>
-            <p className="text-text-muted mb-8">This story world doesn't exist.</p>
+            <p className="text-text-muted mb-8">This story world doesn&apos;t exist.</p>
             <Link
               href="/worlds"
               className="inline-block bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full"

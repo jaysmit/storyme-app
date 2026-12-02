@@ -38,19 +38,21 @@ export default function SpendingControlsPage() {
       setStatus(data);
       setDailyCap(data.controls.daily_cap_usd.toString());
       setError(null);
-    } catch (err) {
+    } catch {
       setError("Failed to load spending status");
     } finally {
       setLoading(false);
     }
   }, [router]);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     fetchStatus();
     // Auto-refresh every 30 seconds
     const interval = setInterval(fetchStatus, 30000);
     return () => clearInterval(interval);
   }, [fetchStatus]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const toggleKillSwitch = async () => {
     if (!status) return;

@@ -33,28 +33,28 @@ function PreviewContent() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    async function fetchBlueprint() {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(`/api/blueprints/${slug}/pages`);
+        if (res.ok) {
+          const data = await res.json();
+          setBlueprint(data);
+        } else {
+          setError("Book not found");
+        }
+      } catch (err) {
+        console.error("Failed to fetch blueprint:", err);
+        setError("Failed to load book");
+      }
+      setLoading(false);
+    }
+
     if (slug) {
       fetchBlueprint();
     }
   }, [slug]);
-
-  async function fetchBlueprint() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/blueprints/${slug}/pages`);
-      if (res.ok) {
-        const data = await res.json();
-        setBlueprint(data);
-      } else {
-        setError("Book not found");
-      }
-    } catch (err) {
-      console.error("Failed to fetch blueprint:", err);
-      setError("Failed to load book");
-    }
-    setLoading(false);
-  }
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -96,7 +96,7 @@ function PreviewContent() {
         <main className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h1 className="text-4xl font-black text-white mb-4">Book not found</h1>
-            <p className="text-text-muted mb-8">{error || "This book doesn't exist."}</p>
+            <p className="text-text-muted mb-8">{error || "This book doesn&apos;t exist."}</p>
             <Link
               href="/worlds"
               className="inline-block bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full"

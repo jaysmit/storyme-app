@@ -141,6 +141,7 @@ export default function GenerationsPage() {
     }
   }, []);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     fetchData();
   }, [fetchData]);
@@ -151,6 +152,7 @@ export default function GenerationsPage() {
     const interval = setInterval(fetchData, 5000);
     return () => clearInterval(interval);
   }, [autoRefresh, fetchData]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const filteredLogs = selectedBook
     ? logs.filter((log) => log.book_id === selectedBook)

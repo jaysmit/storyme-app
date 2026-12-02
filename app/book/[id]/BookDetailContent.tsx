@@ -154,7 +154,7 @@ export default function BookDetailContent({ bookId }: Props) {
               {error || "Book not found"}
             </h1>
             <p className="text-text-muted mb-8">
-              This book might have been deleted or doesn't exist.
+              This book might have been deleted or doesn&apos;t exist.
             </p>
             <Link
               href="/create"

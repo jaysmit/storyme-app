@@ -59,32 +59,31 @@ export default function AllBooksPage() {
   const [previewPages, setPreviewPages] = useState<{ page_number: number; url: string; title: string; story_text?: string }[]>([]);
 
   useEffect(() => {
+    async function fetchAllBooks() {
+      try {
+        const res = await fetch("/api/admin/all-books");
+        if (res.status === 401) {
+          setError("Unauthorized - Admin access required");
+          setLoading(false);
+          return;
+        }
+        if (res.status === 403) {
+          setError("Forbidden - You are not an admin");
+          setLoading(false);
+          return;
+        }
+        if (!res.ok) {
+          throw new Error("Failed to fetch books");
+        }
+        const data = await res.json();
+        setBooks(data.books || []);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Unknown error");
+      }
+      setLoading(false);
+    }
     fetchAllBooks();
   }, []);
-
-  async function fetchAllBooks() {
-    try {
-      const res = await fetch("/api/admin/all-books");
-      if (res.status === 401) {
-        setError("Unauthorized - Admin access required");
-        setLoading(false);
-        return;
-      }
-      if (res.status === 403) {
-        setError("Forbidden - You are not an admin");
-        setLoading(false);
-        return;
-      }
-      if (!res.ok) {
-        throw new Error("Failed to fetch books");
-      }
-      const data = await res.json();
-      setBooks(data.books || []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    }
-    setLoading(false);
-  }
 
   function openPreview(book: Book) {
     setPreviewBook(book);

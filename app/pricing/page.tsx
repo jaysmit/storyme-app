@@ -62,10 +62,24 @@ export default function PricingPage() {
 
       <main className="flex-1 py-16 px-6">
         <div className="max-w-6xl mx-auto">
+          {/* Token CTA */}
+          <div className="bg-gradient-to-r from-brand-purple to-brand-purple-light border border-brand-purple-muted rounded-2xl p-6 mb-12 text-center">
+            <h2 className="text-2xl font-bold text-white mb-2">Digital Books</h2>
+            <p className="text-text-muted mb-4">
+              Create instant digital storybooks with tokens. New accounts start with 5 free tokens.
+            </p>
+            <Link
+              href="/tokens"
+              className="inline-block bg-accent-gold text-brand-dark font-bold px-8 py-3 rounded-full hover:bg-accent-gold/90 transition-colors no-underline"
+            >
+              Get Tokens
+            </Link>
+          </div>
+
           <div className="text-center mb-12">
-            <h1 className="text-5xl font-black text-white mb-4">Pricing</h1>
+            <h1 className="text-5xl font-black text-white mb-4">Printed Books</h1>
             <p className="text-xl text-text-muted max-w-2xl mx-auto">
-              Every story starts with a free preview. Pay only when you're ready to bring it home.
+              Coming soon! Turn your digital book into a beautiful printed keepsake.
             </p>
           </div>
 

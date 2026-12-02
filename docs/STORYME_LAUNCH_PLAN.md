@@ -355,8 +355,7 @@ Track per book:
   - Stripe env vars (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET)
   - Resend env var (RESEND_API_KEY)
   - Support email forwarding (hello@storyme.com)
-- **L5.3 Storage policies created** (migration 023_storage_policies.sql)
-  - Run in Supabase SQL Editor to enforce bucket-level RLS
+- **L5.3 Storage policies applied** (migration 023_storage_policies.sql - ran via API)
 - **Additional improvements:**
   - Added coupon redemption to /tokens page
   - Increased script countdown from 20s to 30s
@@ -365,6 +364,30 @@ Track per book:
   - Beta requirement updated: coupon system works as Stripe alternative
 - **Beta status:** 5/6 requirements met, only need support email forwarding
 - Next task: Set up hello@storyme.com email forwarding, then L6 private beta
+
+**2026-12-02 (Late night):**
+- **UX improvements:**
+  - Created `app/not-found.tsx` - Custom 404 page with brand styling
+  - Created `app/loading.tsx` - Global loading component with spinning star
+  - Created `app/error.tsx` - Error boundary with retry button
+  - Created `app/global-error.tsx` - Root layout error boundary
+  - Increased script generation countdown from 30s to 40s (custom story creator)
+- **SEO improvements:**
+  - Created `public/robots.txt` - Search engine rules
+  - Created `app/sitemap.ts` - Dynamic sitemap generation
+  - Enhanced metadata in layout.tsx (Open Graph, Twitter cards, keywords)
+- **Code quality fixes:**
+  - Fixed ESLint errors: unescaped apostrophe (login page), function declaration order (preview pages)
+  - Added eslint-disable for intentional React Hook patterns in admin pages (data fetching)
+  - Fixed unused variable warnings
+  - Fixed apostrophes in error messages (StoryDetailContent, BookDetailContent, preview pages)
+- **Navigation/links:**
+  - Updated Footer: Worlds → Stories, added Create link, Pricing → Get Tokens
+  - Updated pricing page with token CTA banner at top, renamed to "Printed Books (Coming Soon)"
+- **PWA support:**
+  - Created `app/manifest.ts` for web app manifest (needs icon files)
+- Deployed to storyme-app-roan.vercel.app
+- Next task: L6 private beta (pending support email setup by owner)
 
 ---
 
