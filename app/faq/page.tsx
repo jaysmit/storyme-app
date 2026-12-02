@@ -3,6 +3,14 @@ import Footer from "@/components/ui/Footer";
 
 const faqs = [
   {
+    q: "What are tokens and how do they work?",
+    a: "Tokens are used to generate AI illustrations. Each character illustration or book page costs 1 token. New accounts start with 5 free tokens. You can purchase more tokens or redeem coupon codes.",
+  },
+  {
+    q: "How much does a book cost?",
+    a: "A typical 10-page book uses about 11 tokens (1 for cover + 10 for interior pages). Token packs start at $4.99 for 10 tokens. Character illustrations created for one book can be reused in future books at no extra cost.",
+  },
+  {
     q: "How does the character transformation work?",
     a: "Upload a clear, front-facing photo of each person. Our AI creates a storybook character that maintains their likeness while fitting perfectly into the chosen art style.",
   },
@@ -15,20 +23,24 @@ const faqs = [
     a: "Our stories are designed for children aged 3-10, with different art styles suited to different age groups.",
   },
   {
-    q: "How long does delivery take?",
-    a: "Digital books are instant. Printed books arrive within 7 business days to most locations.",
+    q: "How long does it take to generate a book?",
+    a: "Digital book generation typically takes 2-5 minutes depending on the number of pages. You can close your browser - generation continues in the background and you'll receive an email when it's ready.",
   },
   {
     q: "Can I make changes after I've created my book?",
-    a: "Yes! Every book includes 3 free amendments before printing.",
+    a: "Yes! You can regenerate individual pages or the cover. Each regeneration uses 1 token.",
   },
   {
     q: "What if I'm not happy with the character transformation?",
-    a: "We offer free regeneration if the character doesn't capture the likeness well. Simply contact us and we'll make it right.",
+    a: "You can regenerate the character illustration with adjusted settings. If you're still not satisfied, contact us and we'll help make it right.",
   },
   {
     q: "Are the photos stored securely?",
-    a: "Yes, all photos are encrypted and stored securely. We never share your images with third parties.",
+    a: "Yes, all photos are encrypted and stored securely. We never share your images with third parties. You can delete your account and all data at any time from Account Settings.",
+  },
+  {
+    q: "Do tokens expire?",
+    a: "No, tokens never expire. Use them whenever you're ready to create.",
   },
 ];
 
