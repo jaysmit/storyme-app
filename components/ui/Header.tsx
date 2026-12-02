@@ -305,6 +305,13 @@ export default function Header({ theme = "dark" }: HeaderProps) {
                     </div>
                   )}
                   <div className="border-t py-2" style={{ borderColor: "#3D3A6E" }}>
+                    <Link
+                      href="/account"
+                      className="block px-4 py-2 text-sm text-[#F3F0FF] hover:bg-brand-purple-muted transition-colors"
+                      onClick={() => setShowUserMenu(false)}
+                    >
+                      Account Settings
+                    </Link>
                     <button
                       onClick={handleSignOut}
                       className="block w-full text-left px-4 py-2 text-sm text-red-400 hover:bg-brand-purple-muted transition-colors"
@@ -478,6 +485,14 @@ export default function Header({ theme = "dark" }: HeaderProps) {
                       </Link>
                     </>
                   )}
+                  <div className="border-t my-2" style={{ borderColor: "#3D3A6E" }} />
+                  <Link
+                    href="/account"
+                    className="px-4 py-3 text-base font-bold no-underline text-[#F3F0FF] hover:bg-brand-purple-muted/50 transition-colors flex items-center gap-2"
+                    onClick={() => setShowMobileMenu(false)}
+                  >
+                    Account Settings
+                  </Link>
                   <button
                     onClick={() => {
                       handleSignOut();
