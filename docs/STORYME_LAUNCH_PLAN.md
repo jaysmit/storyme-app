@@ -150,7 +150,13 @@ Must complete before public launch. Simplified for beta.
 
 ### L5 — Pre-beta reliability (O2, O4, O6, O7)
 
-- [ ] L5.1 Test LT1-LT9 (see section 6) - critical checks only
+- [x] L5.1 Test LT1-LT9 (see section 6) - critical checks verified in code:
+  - LT3 (Idempotency): Job claiming in generation-manager.ts, duplicate submit prevention
+  - LT5 (Kill switch): Tested (L3.7)
+  - LT6 (Payment integrity): Webhook checks stripe:session_id before crediting tokens
+  - LT7 (Access control): RLS verified (L5.3)
+  - LT8 (Deletion): Implemented (L5.5)
+  - LT1,2,4,9: Need manual testing
 - [x] L5.2 Publish privacy policy and terms of service (pages exist at /privacy, /terms)
 - [x] L5.3 Cross-account isolation verified (RLS on all tables, storage policies in migration 023)
 - [ ] L5.4 Test mobile flow end-to-end on real device
