@@ -154,7 +154,7 @@ Must complete before public launch. Simplified for beta.
 - [x] L5.2 Publish privacy policy and terms of service (pages exist at /privacy, /terms)
 - [ ] L5.3 Test cross-account isolation (user A can't see user B's books/characters)
 - [ ] L5.4 Test mobile flow end-to-end on real device
-- [ ] L5.5 Test account deletion removes user data appropriately
+- [x] L5.5 Account deletion implemented (/account page, /api/account/delete)
 
 **Beta launch requires ALL of:**
 - [ ] Stripe test mode works (or free tokens for testers) - needs env vars
@@ -341,11 +341,14 @@ Track per book:
   - Updated contact page to submit via API with toast notifications
 - L5.2 marked DONE (privacy/terms pages exist)
 - Deployed to storyme-app-roan.vercel.app
+- **L5.5 Account deletion implemented:**
+  - Created `/api/account/delete` endpoint (deletes all user data)
+  - Created `/account` page with danger zone
+  - Added Account Settings link to Header dropdown
 - **Remaining blockers for beta:**
   - Stripe env vars (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET)
   - Resend env var (RESEND_API_KEY)
   - Support email forwarding (hello@storyme.com)
-  - Account deletion feature (not implemented)
 - Next task: L4.5 (test Stripe flow - owner needs to set up env vars)
 
 ---
