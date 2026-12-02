@@ -20,8 +20,8 @@
 
 This is the active implementation checklist. Retain working functionality. Do not restart read-only audits or require historical phase gates. Use the enterprise reference plan's objectives, risks and test ideas selectively when relevant.
 
-**Current task:** L4.1 — Decide token pack pricing
-**Status:** NEXT
+**Current task:** L4.5 — Test Stripe payment flow
+**Status:** NEXT (requires Stripe env vars)
 
 For each session:
 1. Read `STORYME_MASTER.md` if working on generation/character logic
@@ -70,9 +70,9 @@ Purchases, budget increases, live payments, and production deployments require e
 | Book viewer/editor | Working | Navigation, text overlays, regeneration |
 | Mobile image picker | Working | Fixed 2026-12-02 |
 | Debug console | Working | ?debug=true for Eruda |
-| Stripe payments | NOT DONE | Need to implement |
-| Completion emails | NOT DONE | Need to implement |
-| Signup tokens | NOT DONE | New users should get 2 free character tokens |
+| Stripe payments | Code done | Needs STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET env vars |
+| Completion emails | Code done | Needs RESEND_API_KEY env var |
+| Signup tokens | Working | 5 tokens on signup (via column default) |
 
 ---
 
@@ -128,13 +128,23 @@ Must complete before public launch. Simplified for beta.
 
 ### L4 — Payments with Stripe (O1, O5, O9)
 
-- [ ] L4.1 Decide token pack pricing (e.g., 10 tokens for $4.99, 25 for $9.99)
-- [ ] L4.2 Integrate Stripe Checkout (test mode first)
-- [ ] L4.3 Webhook to credit tokens on successful payment (idempotent)
-- [ ] L4.4 "Buy tokens" prompt when balance insufficient
+- [x] L4.1 Decide token pack pricing: 10/$4.99, 25/$9.99 (popular), 50/$17.99
+- [x] L4.2 Integrate Stripe Checkout (lib/stripe.ts, /api/stripe/checkout)
+- [x] L4.3 Webhook to credit tokens on successful payment (idempotent via stripe:session_id check)
+- [x] L4.4 "Buy tokens" page at /tokens with balance display and pack selection
 - [ ] L4.5 Test: purchase flow, duplicate webhooks, failed payment
 
 **Done when:** Can buy tokens and use them to generate books.
+
+**Stripe setup required:**
+1. Create Stripe account at stripe.com
+2. Get API keys from Stripe Dashboard > Developers > API keys
+3. Add to Vercel env vars:
+   - `STRIPE_SECRET_KEY` (sk_test_... for test mode)
+   - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (pk_test_...)
+   - `STRIPE_WEBHOOK_SECRET` (whsec_... from webhook endpoint setup)
+4. Create webhook endpoint in Stripe Dashboard pointing to `https://storyme-app-roan.vercel.app/api/stripe/webhook`
+5. Subscribe to `checkout.session.completed` event
 
 ---
 
@@ -306,6 +316,19 @@ Track per book:
 - L1.1 (browser independence) noted: cron runs daily (Hobby plan limit), but chain-triggering handles most cases
 - Deployed to storyme-app-roan.vercel.app
 - Next task: L3.7 (test kill switch and cap)
+
+**2026-12-02 (Evening):**
+- **L4 Stripe Payments implemented (L4.1-L4.4):**
+  - Created `lib/stripe.ts` with TOKEN_PACKS (10/$4.99, 25/$9.99, 50/$17.99), createCheckoutSession, constructWebhookEvent
+  - Created `/api/stripe/checkout` - creates Stripe Checkout session with user/pack metadata
+  - Created `/api/stripe/webhook` - handles checkout.session.completed, credits tokens idempotently (checks stripe:session_id)
+  - Created `/tokens` page with balance display, pack cards, purchase flow
+  - Added Toast notification system (`components/ui/Toast.tsx`) for better error visibility
+  - Updated ToastContainer in app layout
+- **L2 Email (L2.5-L2.6):**
+  - Created `lib/email.ts` with Resend integration for book completion emails
+- Deployed to storyme-app-roan.vercel.app
+- Next task: L4.5 (test Stripe flow - requires env vars)
 
 ---
 

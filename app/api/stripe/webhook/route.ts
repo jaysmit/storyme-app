@@ -1,0 +1,119 @@
+import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { createClient } from "@supabase/supabase-js";
+import { constructWebhookEvent } from "@/lib/stripe";
+import type Stripe from "stripe";
+
+/**
+ * POST /api/stripe/webhook
+ * Handle Stripe webhook events (payment success, etc.)
+ */
+export async function POST(request: NextRequest) {
+  const body = await request.text();
+  const headersList = await headers();
+  const signature = headersList.get("stripe-signature");
+
+  if (!signature) {
+    console.error("[WEBHOOK] Missing stripe-signature header");
+    return NextResponse.json(
+      { error: "Missing signature" },
+      { status: 400 }
+    );
+  }
+
+  let event: Stripe.Event;
+
+  try {
+    event = constructWebhookEvent(body, signature);
+  } catch (err) {
+    console.error("[WEBHOOK] Signature verification failed:", err);
+    return NextResponse.json(
+      { error: "Invalid signature" },
+      { status: 400 }
+    );
+  }
+
+  // Use service role client for webhook (no user session)
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  try {
+    switch (event.type) {
+      case "checkout.session.completed": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        await handleCheckoutComplete(supabase, session);
+        break;
+      }
+
+      case "payment_intent.succeeded": {
+        // Log for debugging, main logic is in checkout.session.completed
+        console.log("[WEBHOOK] Payment intent succeeded:", event.data.object.id);
+        break;
+      }
+
+      default:
+        console.log(`[WEBHOOK] Unhandled event type: ${event.type}`);
+    }
+
+    return NextResponse.json({ received: true });
+  } catch (error) {
+    console.error("[WEBHOOK] Error processing event:", error);
+    return NextResponse.json(
+      { error: "Webhook handler failed" },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * Handle successful checkout - credit tokens to user
+ */
+async function handleCheckoutComplete(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  session: Stripe.Checkout.Session
+) {
+  const { userId, packId, tokens } = session.metadata || {};
+
+  if (!userId || !packId || !tokens) {
+    console.error("[WEBHOOK] Missing metadata in checkout session:", session.id);
+    return;
+  }
+
+  const tokenCount = parseInt(tokens, 10);
+
+  console.log(`[WEBHOOK] Processing purchase: user=${userId}, pack=${packId}, tokens=${tokenCount}`);
+
+  // Check for duplicate processing (idempotency)
+  const { data: existingTx } = await supabase
+    .from("token_transactions")
+    .select("id")
+    .eq("description", `stripe:${session.id}`)
+    .single();
+
+  if (existingTx) {
+    console.log(`[WEBHOOK] Already processed session ${session.id}, skipping`);
+    return;
+  }
+
+  // Credit tokens using the add_tokens function
+  const { data: result, error } = await supabase.rpc("add_tokens", {
+    p_user_id: userId,
+    p_amount: tokenCount,
+    p_action: "purchase",
+    p_description: `stripe:${session.id}`,
+  });
+
+  if (error) {
+    console.error("[WEBHOOK] Failed to credit tokens:", error);
+    throw error;
+  }
+
+  const newBalance = Array.isArray(result) ? result[0]?.new_balance : result?.new_balance;
+  console.log(
+    `[WEBHOOK] Successfully credited ${tokenCount} tokens to user ${userId}. ` +
+    `New balance: ${newBalance}`
+  );
+}
