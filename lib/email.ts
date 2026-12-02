@@ -137,3 +137,63 @@ StoryMe - Picture books starring your family
 export function isEmailConfigured(): boolean {
   return !!process.env.RESEND_API_KEY;
 }
+
+interface ContactFormEmailData {
+  name: string;
+  email: string;
+  message: string;
+}
+
+/**
+ * Send contact form email to support
+ */
+export async function sendContactFormEmail(data: ContactFormEmailData): Promise<{ success: boolean; error?: string }> {
+  try {
+    const resend = getResend();
+    const supportEmail = process.env.SUPPORT_EMAIL || "hello@storyme.com";
+
+    const { error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: supportEmail,
+      replyTo: data.email,
+      subject: `Contact Form: ${data.name}`,
+      html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+</head>
+<body style="font-family: sans-serif; padding: 20px;">
+  <h2>New Contact Form Submission</h2>
+  <p><strong>Name:</strong> ${data.name}</p>
+  <p><strong>Email:</strong> <a href="mailto:${data.email}">${data.email}</a></p>
+  <hr>
+  <p><strong>Message:</strong></p>
+  <p style="white-space: pre-wrap;">${data.message}</p>
+</body>
+</html>
+      `,
+      text: `
+New Contact Form Submission
+
+Name: ${data.name}
+Email: ${data.email}
+
+Message:
+${data.message}
+      `.trim(),
+    });
+
+    if (error) {
+      console.error("[EMAIL] Failed to send contact form email:", error);
+      return { success: false, error: error.message };
+    }
+
+    console.log(`[EMAIL] Contact form email sent from ${data.email}`);
+    return { success: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[EMAIL] Error sending contact form email:", message);
+    return { success: false, error: message };
+  }
+}

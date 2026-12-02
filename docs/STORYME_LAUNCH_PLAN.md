@@ -151,16 +151,16 @@ Must complete before public launch. Simplified for beta.
 ### L5 — Pre-beta reliability (O2, O4, O6, O7)
 
 - [ ] L5.1 Test LT1-LT9 (see section 6) - critical checks only
-- [ ] L5.2 Publish privacy policy and terms of service
+- [x] L5.2 Publish privacy policy and terms of service (pages exist at /privacy, /terms)
 - [ ] L5.3 Test cross-account isolation (user A can't see user B's books/characters)
 - [ ] L5.4 Test mobile flow end-to-end on real device
 - [ ] L5.5 Test account deletion removes user data appropriately
 
 **Beta launch requires ALL of:**
-- [ ] Stripe test mode works (or free tokens for testers)
-- [ ] Kill switch exists and tested
-- [ ] Privacy policy published
-- [ ] Support email receives messages
+- [ ] Stripe test mode works (or free tokens for testers) - needs env vars
+- [x] Kill switch exists and tested (L3.7)
+- [x] Privacy policy published (/privacy)
+- [ ] Support email receives messages - needs hello@storyme.com forwarding
 - [ ] Mobile upload flow verified on real device
 - [ ] No critical bugs in core flow
 
