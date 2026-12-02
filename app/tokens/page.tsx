@@ -47,6 +47,12 @@ function TokensContent() {
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [user, setUser] = useState<{ id: string } | null>(null);
 
+  // Coupon redemption state
+  const [couponCode, setCouponCode] = useState("");
+  const [isRedeemingCoupon, setIsRedeemingCoupon] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponSuccess, setCouponSuccess] = useState<string | null>(null);
+
   // Check for success/cancel URL params
   useEffect(() => {
     if (searchParams.get("success") === "true") {
@@ -113,6 +119,38 @@ function TokensContent() {
       console.error("Checkout error:", error);
       showError("Purchase Failed", error instanceof Error ? error.message : "Please try again.");
       setPurchasing(null);
+    }
+  };
+
+  const handleRedeemCoupon = async () => {
+    if (!couponCode.trim()) return;
+
+    setIsRedeemingCoupon(true);
+    setCouponError(null);
+    setCouponSuccess(null);
+
+    try {
+      const response = await fetch("/api/tokens/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: couponCode.trim() }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setCouponError(data.error || "Invalid coupon code");
+        return;
+      }
+
+      setCouponSuccess(`Added ${data.tokensAdded} tokens!`);
+      setBalance(data.newBalance);
+      setCouponCode("");
+      showSuccess("Coupon Redeemed!", `${data.tokensAdded} tokens added to your account.`);
+    } catch {
+      setCouponError("Failed to redeem coupon");
+    } finally {
+      setIsRedeemingCoupon(false);
     }
   };
 
@@ -197,8 +235,40 @@ function TokensContent() {
             ))}
           </div>
 
+          {/* Coupon redemption */}
+          <div className="mt-12 bg-brand-purple-dark rounded-2xl p-6 border border-brand-purple-muted">
+            <h3 className="text-lg font-bold text-white mb-4">Have a coupon code?</h3>
+            <div className="flex gap-3">
+              <input
+                type="text"
+                value={couponCode}
+                onChange={(e) => {
+                  setCouponCode(e.target.value.toUpperCase());
+                  setCouponError(null);
+                  setCouponSuccess(null);
+                }}
+                placeholder="Enter code"
+                className="flex-1 px-4 py-3 rounded-lg bg-brand-dark border border-brand-purple-muted text-white placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-gold"
+                disabled={isRedeemingCoupon}
+              />
+              <button
+                onClick={handleRedeemCoupon}
+                disabled={isRedeemingCoupon || !couponCode.trim()}
+                className="px-6 py-3 bg-brand-gold text-brand-dark font-bold rounded-lg hover:bg-brand-gold/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isRedeemingCoupon ? "..." : "Redeem"}
+              </button>
+            </div>
+            {couponError && (
+              <p className="mt-2 text-red-400 text-sm">{couponError}</p>
+            )}
+            {couponSuccess && (
+              <p className="mt-2 text-green-400 text-sm">{couponSuccess}</p>
+            )}
+          </div>
+
           {/* Token usage guide */}
-          <div className="mt-12 bg-brand-purple-dark/50 rounded-2xl p-6">
+          <div className="mt-8 bg-brand-purple-dark/50 rounded-2xl p-6">
             <h3 className="text-lg font-bold text-white mb-4">How tokens work</h3>
             <ul className="space-y-2 text-text-muted">
               <li className="flex items-start gap-2">
