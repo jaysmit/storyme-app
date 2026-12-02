@@ -330,6 +330,24 @@ Track per book:
 - Deployed to storyme-app-roan.vercel.app
 - Next task: L4.5 (test Stripe flow - requires env vars)
 
+**2026-12-02 (Night):**
+- **Link fixes**: Updated "Buy Tokens" links throughout app to point to /tokens (was /pricing)
+  - Header token badge: /pricing -> /tokens
+  - TokenConfirmModal: /pricing -> /tokens
+  - Custom story insufficient tokens modal: added Buy Tokens link
+- **Contact form**: Made contact form functional
+  - Created `/api/contact` endpoint for form submissions
+  - Added `sendContactFormEmail()` to lib/email.ts
+  - Updated contact page to submit via API with toast notifications
+- L5.2 marked DONE (privacy/terms pages exist)
+- Deployed to storyme-app-roan.vercel.app
+- **Remaining blockers for beta:**
+  - Stripe env vars (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET)
+  - Resend env var (RESEND_API_KEY)
+  - Support email forwarding (hello@storyme.com)
+  - Account deletion feature (not implemented)
+- Next task: L4.5 (test Stripe flow - owner needs to set up env vars)
+
 ---
 
 **End of plan.**
