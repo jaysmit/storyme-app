@@ -780,6 +780,18 @@ GENERATION_CONFIG = {
 - [x] Edit/delete buttons on character cards in both /characters and /create pages
 - [x] Person/Pet/Other character type selection with pet type dropdown
 
+### Changes (2026-12-02)
+- [x] **UX Polish**: 404 page, loading spinner, error boundaries (error.tsx, global-error.tsx)
+- [x] **SEO**: robots.txt, sitemap.ts, manifest.ts (PWA), Open Graph/Twitter metadata
+- [x] **Code Quality**: Fixed ESLint errors (apostrophes, function order, unused vars)
+- [x] **Navigation**: Updated Footer links (Worlds→Stories, Pricing→Get Tokens, added Create)
+- [x] **Pricing Page**: Added token CTA banner, renamed to "Printed Books (Coming Soon)"
+- [x] **Custom Story**: Increased script countdown from 30s to 40s
+- [x] **Beta Status**: 5/6 requirements met - only need hello@storyme.com email forwarding
+- [x] **Spending Protection**: Kill switch, daily cap, admin dashboard (L3 complete)
+- [x] **Stripe Integration**: Checkout, webhooks, /tokens page (L4 code complete, needs env vars)
+- [x] **Account Deletion**: /account page with delete functionality
+
 ### Needs Setup
 - [ ] Run SQL migration: `ALTER TABLE characters ADD COLUMN IF NOT EXISTS pet_type TEXT;`
 - [ ] Run SQL migration: `ALTER TABLE characters ADD COLUMN IF NOT EXISTS physical_description TEXT;`
