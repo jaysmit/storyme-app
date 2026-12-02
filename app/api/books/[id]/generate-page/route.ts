@@ -20,6 +20,7 @@ import {
   calculatePagesToTrigger,
   logGenerationStatus,
 } from "@/lib/generation-manager";
+import { checkSpendingAllowed } from "@/lib/spending-check";
 
 /**
  * Reorder characters to match the specified order of IDs.
@@ -135,6 +136,16 @@ export async function POST(
       return NextResponse.json(
         { error: `Cannot generate page - book status is "${book.status}", expected one of: ${allowedStatuses.join(", ")}` },
         { status: 400 }
+      );
+    }
+
+    // Check spending controls (kill switch + daily cap)
+    const spendingCheck = await checkSpendingAllowed();
+    if (!spendingCheck.allowed) {
+      console.log(`[SPENDING] Generation blocked: ${spendingCheck.reason}`);
+      return NextResponse.json(
+        { error: spendingCheck.reason, spendingBlocked: true },
+        { status: 503 }
       );
     }
 

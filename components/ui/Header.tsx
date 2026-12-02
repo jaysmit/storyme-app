@@ -295,6 +295,13 @@ export default function Header({ theme = "dark" }: HeaderProps) {
                       >
                         ⚙️ Generation Monitor
                       </Link>
+                      <Link
+                        href="/admin/spending"
+                        className="block px-4 py-2 text-sm text-[#F4C95D] hover:bg-brand-purple-muted transition-colors"
+                        onClick={() => setShowUserMenu(false)}
+                      >
+                        💰 Spending Controls
+                      </Link>
                     </div>
                   )}
                   <div className="border-t py-2" style={{ borderColor: "#3D3A6E" }}>
@@ -461,6 +468,13 @@ export default function Header({ theme = "dark" }: HeaderProps) {
                         onClick={() => setShowMobileMenu(false)}
                       >
                         ⚙️ Generation Monitor
+                      </Link>
+                      <Link
+                        href="/admin/spending"
+                        className="px-4 py-3 text-base font-bold no-underline text-[#F4C95D] hover:bg-brand-purple-muted/50 transition-colors flex items-center gap-2"
+                        onClick={() => setShowMobileMenu(false)}
+                      >
+                        💰 Spending Controls
                       </Link>
                     </>
                   )}

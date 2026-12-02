@@ -33,6 +33,7 @@ import {
   type ProcessedImage,
 } from "@/lib/image-processing";
 import { personalizeAllPages } from "@/lib/story-text";
+import { checkSpendingAllowed } from "@/lib/spending-check";
 
 // Character from database
 interface CharacterInput {
@@ -768,6 +769,16 @@ export async function POST(
           message: `You need ${tokenCost} token for a book cover but only have ${balance}.`,
         },
         { status: 402 }
+      );
+    }
+
+    // Check spending controls (kill switch + daily cap)
+    const spendingCheck = await checkSpendingAllowed();
+    if (!spendingCheck.allowed) {
+      console.log(`[SPENDING] Cover generation blocked: ${spendingCheck.reason}`);
+      return NextResponse.json(
+        { error: spendingCheck.reason, spendingBlocked: true },
+        { status: 503 }
       );
     }
 

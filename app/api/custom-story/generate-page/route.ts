@@ -4,6 +4,7 @@ import { getOpenAI, artStylePrompts } from "@/lib/openai";
 import { GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/lib/types";
 import { generateWorkerId, generateGenerationId, calculatePagesToTrigger } from "@/lib/generation-manager";
 import { startGenerationLog, completeGenerationLog, failGenerationLog } from "@/lib/generation-logs";
+import { checkSpendingAllowed } from "@/lib/spending-check";
 import { getDefaultHeightFromAge } from "@/lib/book-blueprints";
 import { downloadImage, type ProcessedImage } from "@/lib/image-processing";
 
@@ -184,6 +185,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "Not a custom story book" },
         { status: 400 }
+      );
+    }
+
+    // Check spending controls (kill switch + daily cap)
+    const spendingCheck = await checkSpendingAllowed();
+    if (!spendingCheck.allowed) {
+      console.log(`[SPENDING] Custom page generation blocked: ${spendingCheck.reason}`);
+      return NextResponse.json(
+        { error: spendingCheck.reason, spendingBlocked: true },
+        { status: 503 }
       );
     }
 

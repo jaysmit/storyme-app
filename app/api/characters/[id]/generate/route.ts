@@ -8,6 +8,7 @@ import {
   completeGenerationLog,
   failGenerationLog,
 } from "@/lib/generation-logs";
+import { checkSpendingAllowed } from "@/lib/spending-check";
 
 // POST /api/characters/[id]/generate - Generate AI character image from photo
 export async function POST(
@@ -58,6 +59,16 @@ export async function POST(
         message: `You need ${tokenCost} token${tokenCost > 1 ? 's' : ''} but only have ${balance}. Purchase more tokens to continue.`
       },
       { status: 402 } // Payment Required
+    );
+  }
+
+  // Check spending controls (kill switch + daily cap)
+  const spendingCheck = await checkSpendingAllowed();
+  if (!spendingCheck.allowed) {
+    console.log(`[SPENDING] Character generation blocked: ${spendingCheck.reason}`);
+    return NextResponse.json(
+      { error: spendingCheck.reason, spendingBlocked: true },
+      { status: 503 }
     );
   }
 

@@ -20,8 +20,8 @@
 
 This is the active implementation checklist. Retain working functionality. Do not restart read-only audits or require historical phase gates. Use the enterprise reference plan's objectives, risks and test ideas selectively when relevant.
 
-**Current task:** L1.1 — Quick validation of generation lifecycle
-**Status:** NEXT
+**Current task:** L3.7 — Test kill switch and spending cap
+**Status:** IN PROGRESS
 
 For each session:
 1. Read `STORYME_MASTER.md` if working on generation/character logic
@@ -108,12 +108,12 @@ Quick validation that existing system works, not extensive audit.
 
 Must complete before public launch. Simplified for beta.
 
-- [ ] L3.1 Add signup bonus: new users receive 2 tokens (enough for 2 character caricatures)
-- [ ] L3.2 Set daily spend cap in admin dashboard (e.g., $50/day for beta)
-- [ ] L3.3 Implement kill switch: environment variable or admin toggle to pause all generation
-- [ ] L3.4 Add daily spend total and kill switch toggle to admin dashboard
+- [x] L3.1 Add signup bonus: new users receive 5 tokens (via column default - more generous than 2)
+- [x] L3.2 Set daily spend cap in admin dashboard (e.g., $50/day for beta)
+- [x] L3.3 Implement kill switch: admin toggle to pause all generation
+- [x] L3.4 Add daily spend total and kill switch toggle to admin dashboard
 - [ ] L3.5 Alert owner when spend reaches 80% of daily cap
-- [ ] L3.6 Limit free character generations: signup bonus only, then require tokens
+- [x] L3.6 Limit free character generations: signup bonus only, then require tokens (token system enforced)
 - [ ] L3.7 Test: concurrent requests cannot exceed budget; kill switch stops new generation
 
 **Done when:** Spend visible, capped, and pausable without redeploy.
@@ -286,6 +286,20 @@ Track per book:
 - Reviewed and revised launch plan
 - Copied plan into repo at `docs/STORYME_LAUNCH_PLAN.md`
 - Next task: L1.1 (validate browser independence)
+
+**2026-12-02 (PM):**
+- Tagged `v1.0-beta-ready` milestone in GitHub
+- **L3 Spending Protection implemented:**
+  - Created `app_settings` table for key-value config (migration 022)
+  - Created `/api/admin/spending` GET/PATCH endpoints
+  - Created `lib/spending-check.ts` utility for kill switch + daily cap check
+  - Added spending checks to 4 generation routes (cover, page, character, custom-story)
+  - Created `/admin/spending` dashboard with kill switch toggle, daily spend progress bar, cap editor
+  - Added "Spending Controls" link to admin dropdown in Header
+- L3.2, L3.3, L3.4, L3.6 marked DONE
+- L1.1 (browser independence) noted: cron runs daily (Hobby plan limit), but chain-triggering handles most cases
+- Deployed to storyme-app-roan.vercel.app
+- Next task: L3.7 (test kill switch and cap)
 
 ---
 
