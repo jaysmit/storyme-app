@@ -129,7 +129,7 @@ export default function TokenConfirmModal({
             </button>
           ) : (
             <a
-              href="/pricing"
+              href="/tokens"
               className="flex-1 py-3 rounded-full bg-accent-gold text-brand-purple font-bold hover:bg-accent-gold/90 transition-colors text-center no-underline"
             >
               Buy Tokens

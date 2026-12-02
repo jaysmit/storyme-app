@@ -4046,10 +4046,13 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 Continue with Generation
               </button>
             ) : (
-              <div className="text-center">
-                <p className="text-text-muted text-sm mb-4">
-                  Purchase tokens coming soon! For now, use a coupon code.
-                </p>
+              <div className="space-y-3">
+                <a
+                  href="/tokens"
+                  className="block w-full py-4 bg-accent-gold text-brand-dark rounded-xl font-bold text-lg text-center hover:bg-accent-gold/90 transition-colors"
+                >
+                  Buy Tokens
+                </a>
                 <button
                   onClick={() => setShowTokenModal(false)}
                   className="w-full py-3 border border-brand-purple-muted text-white rounded-xl font-medium hover:bg-brand-purple-muted transition-colors"

@@ -179,7 +179,7 @@ export default function Header({ theme = "dark" }: HeaderProps) {
             {/* Token Badge - Always visible */}
             {tokens !== null && (
               <Link
-                href="/pricing"
+                href="/tokens"
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full no-underline transition-all hover:scale-105"
                 style={{
                   background: tokens > 0 ? "rgba(244, 201, 93, 0.15)" : "rgba(239, 68, 68, 0.15)",
