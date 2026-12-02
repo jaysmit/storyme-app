@@ -21,6 +21,7 @@ import {
   logGenerationStatus,
 } from "@/lib/generation-manager";
 import { checkSpendingAllowed } from "@/lib/spending-check";
+import { sendBookCompletionEmail, isEmailConfigured } from "@/lib/email";
 
 /**
  * Reorder characters to match the specified order of IDs.
@@ -419,6 +420,33 @@ export async function POST(
           updated_at: new Date().toISOString(),
         })
         .eq("id", id);
+
+      // Send completion email if book just finished
+      if (newStatus === "completed" && isEmailConfigured()) {
+        try {
+          // Get user email
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("email, name")
+            .eq("id", userId)
+            .single();
+
+          if (profile?.email) {
+            const coverPage = previewPages.find(p => p.page_number === 0);
+            await sendBookCompletionEmail({
+              to: profile.email,
+              userName: profile.name || undefined,
+              bookTitle: config.bookId || "Your Story",
+              bookId: id,
+              pageCount: validation.expectedPageCount || previewPages.length,
+              coverImageUrl: coverPage?.url,
+            });
+          }
+        } catch (emailError) {
+          // Log but don't fail the request
+          console.error("[EMAIL] Error sending completion email:", emailError);
+        }
+      }
 
       // Note: Tokens were already deducted upfront in start-full-generation
 

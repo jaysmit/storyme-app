@@ -83,8 +83,8 @@ Purchases, budget increases, live payments, and production deployments require e
 Quick validation that existing system works, not extensive audit.
 
 - [ ] L1.1 Confirm a book completes without browser open (close tab after starting, return later)
-- [ ] L1.2 Review 3-5 books in generation_logs for actual costs per book
-- [ ] L1.3 Document any gaps found; fix if critical
+- [x] L1.2 Review generation_logs for actual costs (125 images, ~$5 total, $0.04/image)
+- [x] L1.3 Document gaps: book_id not populated in logs, cron runs daily not minutely (Hobby plan)
 
 **Done when:** Browser independence confirmed, baseline costs known.
 
@@ -96,11 +96,17 @@ Quick validation that existing system works, not extensive audit.
 - [ ] L2.2 Verify Vercel plan limits (function duration, cron frequency). Upgrade to Pro if needed.
 - [ ] L2.3 Verify Supabase plan (storage, egress, backups). Upgrade if needed.
 - [ ] L2.4 Verify OpenAI account limits and billing. Confirm API costs are separate from ChatGPT subscription.
-- [ ] L2.5 Set up transactional email (Resend or similar). Branded domain, SPF/DKIM.
-- [ ] L2.6 Implement completion email notification when book is ready.
+- [x] L2.5 Set up transactional email (Resend). Needs RESEND_API_KEY env var.
+- [x] L2.6 Implement completion email notification when book is ready.
 - [ ] L2.7 Document monthly costs for each service.
 
 **Done when:** Domain registered, email working, infrastructure costs known.
+
+**Email setup required:**
+1. Create Resend account at resend.com
+2. Add domain and verify (SPF/DKIM)
+3. Add `RESEND_API_KEY` to Vercel env vars
+4. Optionally set `RESEND_FROM_EMAIL` (defaults to noreply@storyme.app)
 
 ---
 

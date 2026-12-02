@@ -5,6 +5,7 @@ import { GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/li
 import { generateWorkerId, generateGenerationId, calculatePagesToTrigger } from "@/lib/generation-manager";
 import { startGenerationLog, completeGenerationLog, failGenerationLog } from "@/lib/generation-logs";
 import { checkSpendingAllowed } from "@/lib/spending-check";
+import { sendBookCompletionEmail, isEmailConfigured } from "@/lib/email";
 import { getDefaultHeightFromAge } from "@/lib/book-blueprints";
 import { downloadImage, type ProcessedImage } from "@/lib/image-processing";
 
@@ -792,6 +793,31 @@ NO TEXT in the image - illustration only.`;
         updated_at: new Date().toISOString(),
       })
       .eq("id", bookId);
+
+    // Send completion email if book just finished
+    if (allComplete && isEmailConfigured()) {
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("email, name")
+          .eq("id", userId)
+          .single();
+
+        if (profile?.email) {
+          const coverPage = updatedPreviews.find(p => p.page_number === 0);
+          await sendBookCompletionEmail({
+            to: profile.email,
+            userName: profile.name || undefined,
+            bookTitle: metadata.bookTitle || "Your Custom Story",
+            bookId,
+            pageCount: finalPageStatuses.length,
+            coverImageUrl: coverPage?.url,
+          });
+        }
+      } catch (emailError) {
+        console.error("[EMAIL] Error sending completion email:", emailError);
+      }
+    }
 
     // Complete logging
     if (logId) {
