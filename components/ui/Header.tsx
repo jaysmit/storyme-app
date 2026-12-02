@@ -271,6 +271,13 @@ export default function Header({ theme = "dark" }: HeaderProps) {
                     >
                       My Favorites
                     </Link>
+                    <Link
+                      href="/tokens"
+                      className="block px-4 py-2 text-sm text-[#F4C95D] hover:bg-brand-purple-muted transition-colors"
+                      onClick={() => setShowUserMenu(false)}
+                    >
+                      Get Tokens
+                    </Link>
                   </div>
                   {isAdmin && (
                     <div className="border-t py-2" style={{ borderColor: "#3D3A6E" }}>
@@ -486,6 +493,13 @@ export default function Header({ theme = "dark" }: HeaderProps) {
                     </>
                   )}
                   <div className="border-t my-2" style={{ borderColor: "#3D3A6E" }} />
+                  <Link
+                    href="/tokens"
+                    className="px-4 py-3 text-base font-bold no-underline text-[#F4C95D] hover:bg-brand-purple-muted/50 transition-colors flex items-center gap-2"
+                    onClick={() => setShowMobileMenu(false)}
+                  >
+                    Get Tokens
+                  </Link>
                   <Link
                     href="/account"
                     className="px-4 py-3 text-base font-bold no-underline text-[#F3F0FF] hover:bg-brand-purple-muted/50 transition-colors flex items-center gap-2"

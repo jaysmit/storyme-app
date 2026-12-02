@@ -162,7 +162,7 @@ function CustomStoryPageInner() {
   const [scriptGenerated, setScriptGenerated] = useState(false);
   const [editingTitlePageId, setEditingTitlePageId] = useState<string | null>(null);
   const [editingTitleValue, setEditingTitleValue] = useState("");
-  const [scriptCountdown, setScriptCountdown] = useState(0); // 20 second countdown
+  const [scriptCountdown, setScriptCountdown] = useState(0); // 30 second countdown
 
   // Step 3: Per-page image reference picker modal
   const [imagePickerPageId, setImagePickerPageId] = useState<string | null>(null);
@@ -642,8 +642,8 @@ function CustomStoryPageInner() {
 
   // Generate initial script from AI with countdown
   const generateScript = async () => {
-    // Start countdown
-    setScriptCountdown(20);
+    // Start countdown (30 seconds for script generation)
+    setScriptCountdown(30);
     setIsGeneratingScript(true);
 
     // Countdown timer
