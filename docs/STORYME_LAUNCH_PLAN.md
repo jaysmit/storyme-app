@@ -163,7 +163,7 @@ Must complete before public launch. Simplified for beta.
 - [x] L5.5 Account deletion implemented (/account page, /api/account/delete)
 
 **Beta launch requires ALL of:**
-- [ ] Stripe test mode works (or free tokens for testers) - needs env vars
+- [x] Stripe test mode works (or free tokens for testers) - **coupon system works as alternative**
 - [x] Kill switch exists and tested (L3.7)
 - [x] Privacy policy published (/privacy)
 - [ ] Support email receives messages - needs hello@storyme.com forwarding
@@ -357,7 +357,14 @@ Track per book:
   - Support email forwarding (hello@storyme.com)
 - **L5.3 Storage policies created** (migration 023_storage_policies.sql)
   - Run in Supabase SQL Editor to enforce bucket-level RLS
-- Next task: L4.5 (test Stripe flow - owner needs to set up env vars)
+- **Additional improvements:**
+  - Added coupon redemption to /tokens page
+  - Increased script countdown from 20s to 30s
+  - Added "Get Tokens" link to Header dropdown (desktop + mobile)
+  - Updated FAQ with token/pricing questions
+  - Beta requirement updated: coupon system works as Stripe alternative
+- **Beta status:** 5/6 requirements met, only need support email forwarding
+- Next task: Set up hello@storyme.com email forwarding, then L6 private beta
 
 ---
 
