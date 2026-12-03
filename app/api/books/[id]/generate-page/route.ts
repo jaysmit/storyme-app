@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { generateSinglePage, type CharacterInput } from "@/lib/page-generation";
@@ -486,8 +487,8 @@ export async function POST(
             console.log(`[CHAIN] Triggering ${nonCoverPages.length} pages (${activeCount} active, ${slotsAvailable} slots, concurrency: ${GENERATION_CONFIG.DEFAULT_CONCURRENCY})`);
             const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
 
-            // Fire and forget - don't await
-            for (const page of nonCoverPages) {
+            // Use waitUntil to ensure chain triggers complete
+            const chainPromises = nonCoverPages.map((page) =>
               fetch(`${baseUrl}/api/books/${id}/generate-page`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -496,10 +497,16 @@ export async function POST(
                   fromCron: true, // Treat as background job
                   internalSecret: process.env.CRON_SECRET,
                 }),
-              }).catch((err) => {
-                console.error(`[CHAIN] Failed to trigger page ${page.pageId}:`, err);
-              });
-            }
+              })
+                .then((res) => {
+                  console.log(`[CHAIN] Triggered page ${page.pageId}: status=${res.status}`);
+                })
+                .catch((err) => {
+                  console.error(`[CHAIN] Failed to trigger page ${page.pageId}:`, err);
+                })
+            );
+
+            waitUntil(Promise.all(chainPromises));
           }
         }
       }
@@ -560,7 +567,8 @@ export async function POST(
           console.log(`[CHAIN-FAIL] Despite failure, triggering ${nonCoverPages.length} other pages`);
           const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
 
-          for (const page of nonCoverPages.slice(0, 2)) { // Limit to 2 on failure
+          // Use waitUntil for chain triggers on failure path too
+          const failChainPromises = nonCoverPages.slice(0, 2).map((page) => // Limit to 2 on failure
             fetch(`${baseUrl}/api/books/${id}/generate-page`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -569,8 +577,14 @@ export async function POST(
                 fromCron: true,
                 internalSecret: process.env.CRON_SECRET,
               }),
-            }).catch(console.error);
-          }
+            })
+              .then((res) => {
+                console.log(`[CHAIN-FAIL] Triggered page ${page.pageId}: status=${res.status}`);
+              })
+              .catch(console.error)
+          );
+
+          waitUntil(Promise.all(failChainPromises));
         }
       }
 

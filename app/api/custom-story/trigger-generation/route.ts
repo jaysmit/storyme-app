@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { GENERATION_CONFIG, type PageStatus } from "@/lib/types";
 import { calculatePagesToTrigger, generateWorkerId } from "@/lib/generation-manager";
@@ -163,7 +164,8 @@ export async function POST(request: NextRequest) {
 
     console.log(`[custom-story/trigger] Triggering ${pagesToTrigger.length} pages for book ${bookId.substring(0, 8)}...`);
 
-    for (const page of pagesToTrigger) {
+    // Use waitUntil to ensure fetch calls complete even after response is sent
+    const triggerPromises = pagesToTrigger.map((page) =>
       fetch(`${baseUrl}/api/custom-story/generate-page`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -174,10 +176,18 @@ export async function POST(request: NextRequest) {
           workerId,
           internalSecret: process.env.CRON_SECRET,
         }),
-      }).catch((err) => {
-        console.error(`[custom-story/trigger] Failed to trigger ${page.pageId}:`, err);
-      });
-    }
+      })
+        .then((res) => {
+          console.log(`[custom-story/trigger] Triggered ${page.pageId}: status=${res.status}`);
+          return res;
+        })
+        .catch((err) => {
+          console.error(`[custom-story/trigger] Failed to trigger ${page.pageId}:`, err);
+        })
+    );
+
+    // Keep the function alive until all triggers complete
+    waitUntil(Promise.all(triggerPromises));
 
     return NextResponse.json({
       success: true,

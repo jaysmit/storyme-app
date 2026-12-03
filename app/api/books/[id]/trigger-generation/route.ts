@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { createClient } from "@/lib/supabase/server";
 import { type PageStatus, GENERATION_CONFIG } from "@/lib/types";
 import {
@@ -116,6 +117,7 @@ export async function POST(
 
     // Trigger generation for each eligible page
     const triggeredPageIds: string[] = [];
+    const triggerPromises: Promise<void>[] = [];
 
     for (const page of pagesToTrigger) {
       // Skip cover page (already generated)
@@ -123,8 +125,11 @@ export async function POST(
         continue;
       }
 
-      // Fire and forget - don't await
-      fetch(`${baseUrl}/api/books/${id}/generate-page`, {
+      // Track triggered pages
+      triggeredPageIds.push(page.pageId);
+
+      // Use waitUntil to ensure fetch completes
+      const promise = fetch(`${baseUrl}/api/books/${id}/generate-page`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -133,11 +138,20 @@ export async function POST(
           workerId,
           internalSecret: process.env.CRON_SECRET,
         }),
-      }).catch((err) => {
-        console.error(`[TRIGGER] Failed to trigger page ${page.pageId}:`, err);
-      });
+      })
+        .then((res) => {
+          console.log(`[TRIGGER] Triggered page ${page.pageId}: status=${res.status}`);
+        })
+        .catch((err) => {
+          console.error(`[TRIGGER] Failed to trigger page ${page.pageId}:`, err);
+        });
 
-      triggeredPageIds.push(page.pageId);
+      triggerPromises.push(promise);
+    }
+
+    // Keep the function alive until all triggers complete
+    if (triggerPromises.length > 0) {
+      waitUntil(Promise.all(triggerPromises));
     }
 
     console.log(`[TRIGGER] Triggered ${triggeredPageIds.length} pages: ${triggeredPageIds.join(", ")}`);

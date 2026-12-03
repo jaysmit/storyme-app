@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getOpenAI, artStylePrompts } from "@/lib/openai";
 import { GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/lib/types";
@@ -833,7 +834,8 @@ NO TEXT in the image - illustration only.`;
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
       const { pagesToTrigger } = calculatePagesToTrigger(finalPageStatuses, GENERATION_CONFIG.DEFAULT_CONCURRENCY);
 
-      for (const nextPage of pagesToTrigger) {
+      // Use waitUntil to ensure chain triggers complete
+      const chainPromises = pagesToTrigger.map((nextPage) =>
         fetch(`${baseUrl}/api/custom-story/generate-page`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -844,10 +846,16 @@ NO TEXT in the image - illustration only.`;
             workerId: generateWorkerId(),
             internalSecret: process.env.CRON_SECRET,
           }),
-        }).catch((err) => {
-          console.error(`[custom-story/generate-page] Failed to trigger ${nextPage.pageId}:`, err);
-        });
-      }
+        })
+          .then((res) => {
+            console.log(`[custom-story/generate-page] Chain triggered ${nextPage.pageId}: status=${res.status}`);
+          })
+          .catch((err) => {
+            console.error(`[custom-story/generate-page] Failed to trigger ${nextPage.pageId}:`, err);
+          })
+      );
+
+      waitUntil(Promise.all(chainPromises));
     }
 
     return NextResponse.json({
