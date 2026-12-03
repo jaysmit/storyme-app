@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
-import { constructWebhookEvent, LOYALTY_THRESHOLD, LOYALTY_BONUS_PERCENT } from "@/lib/stripe";
+import { constructWebhookEvent, LOYALTY_THRESHOLD, LOYALTY_BONUS_PERCENT, TOKEN_PACKS } from "@/lib/stripe";
+import { sendPurchaseConfirmationEmail, isEmailConfigured } from "@/lib/email";
 import type Stripe from "stripe";
 
 /**
@@ -146,4 +147,40 @@ async function handleCheckoutComplete(
     `(${tokenCount} base${bonusTokens > 0 ? ` + ${bonusTokens} loyalty bonus` : ""}). ` +
     `New balance: ${newBalance}`
   );
+
+  // Send purchase confirmation email
+  if (isEmailConfigured()) {
+    try {
+      // Get user email from auth.users table
+      const { data: userData } = await supabase.auth.admin.getUserById(userId);
+      const userEmail = userData?.user?.email;
+
+      if (userEmail) {
+        // Get user's display name
+        const { data: userProfile } = await supabase
+          .from("profiles")
+          .select("name")
+          .eq("id", userId)
+          .maybeSingle();
+
+        // Find the pack details
+        const pack = TOKEN_PACKS.find(p => p.id === packId);
+        const packName = pack?.name || "Token Pack";
+        const amountPaid = pack?.priceDisplay || `$${(session.amount_total || 0) / 100} AUD`;
+
+        await sendPurchaseConfirmationEmail({
+          to: userEmail,
+          userName: userProfile?.name || undefined,
+          packName,
+          tokensAdded: tokenCount,
+          bonusTokens: bonusTokens > 0 ? bonusTokens : undefined,
+          amountPaid: `${amountPaid} AUD`,
+          newBalance: newBalance || totalTokens,
+        });
+      }
+    } catch (emailError) {
+      // Don't fail the webhook if email fails
+      console.error("[WEBHOOK] Failed to send purchase confirmation email:", emailError);
+    }
+  }
 }

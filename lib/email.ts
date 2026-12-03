@@ -138,6 +138,248 @@ export function isEmailConfigured(): boolean {
   return !!process.env.RESEND_API_KEY;
 }
 
+interface WelcomeEmailData {
+  to: string;
+  userName?: string;
+}
+
+/**
+ * Send welcome email after email verification
+ */
+export async function sendWelcomeEmail(data: WelcomeEmailData): Promise<{ success: boolean; error?: string }> {
+  try {
+    const resend = getResend();
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
+
+    const { error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: data.to,
+      subject: "Welcome to Fable & Me! 🎉",
+      html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome to Fable & Me</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #14163A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+    <!-- Header -->
+    <div style="text-align: center; margin-bottom: 32px;">
+      <h1 style="color: #F4C95D; font-size: 28px; margin: 0;">Fable & Me</h1>
+    </div>
+
+    <!-- Main Card -->
+    <div style="background-color: #1E2050; border-radius: 16px; padding: 32px; border: 1px solid #3D3A6E;">
+      <h2 style="color: #FFFFFF; font-size: 24px; margin: 0 0 16px 0; text-align: center;">
+        Welcome to the family! 🌟
+      </h2>
+
+      <p style="color: #B8B5D1; font-size: 16px; line-height: 1.6; margin: 0 0 24px 0; text-align: center;">
+        Hi ${data.userName || "there"},<br><br>
+        Your email is verified and your account is ready! You now have <strong style="color: #F4C95D;">5 free tokens</strong> to start creating magical storybooks starring your family.
+      </p>
+
+      <div style="background-color: #14163A; border-radius: 12px; padding: 20px; margin-bottom: 24px;">
+        <h3 style="color: #F4C95D; font-size: 16px; margin: 0 0 12px 0;">Here's how to get started:</h3>
+        <ol style="color: #B8B5D1; font-size: 14px; line-height: 1.8; margin: 0; padding-left: 20px;">
+          <li>Upload photos of your family members</li>
+          <li>Choose a story template or create your own</li>
+          <li>Watch the magic happen as AI creates your book!</li>
+        </ol>
+      </div>
+
+      <!-- CTA Button -->
+      <div style="text-align: center;">
+        <a href="${appUrl}/create" style="display: inline-block; background-color: #F4C95D; color: #14163A; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: bold; font-size: 16px;">
+          Create Your First Book
+        </a>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div style="text-align: center; margin-top: 32px;">
+      <p style="color: #6B6999; font-size: 12px; margin: 0;">
+        Questions? Reply to this email or visit our <a href="${appUrl}/faq" style="color: #F4C95D;">FAQ</a>.<br><br>
+        <a href="${appUrl}" style="color: #F4C95D;">fableandme.com</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>
+      `,
+      text: `
+Welcome to Fable & Me! 🌟
+
+Hi ${data.userName || "there"},
+
+Your email is verified and your account is ready! You now have 5 free tokens to start creating magical storybooks starring your family.
+
+Here's how to get started:
+1. Upload photos of your family members
+2. Choose a story template or create your own
+3. Watch the magic happen as AI creates your book!
+
+Create your first book: ${appUrl}/create
+
+Questions? Reply to this email or visit our FAQ at ${appUrl}/faq
+
+---
+Fable & Me - Picture books starring your family
+      `.trim(),
+    });
+
+    if (error) {
+      console.error("[EMAIL] Failed to send welcome email:", error);
+      return { success: false, error: error.message };
+    }
+
+    console.log(`[EMAIL] Welcome email sent to ${data.to}`);
+    return { success: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[EMAIL] Error sending welcome email:", message);
+    return { success: false, error: message };
+  }
+}
+
+interface PurchaseConfirmationEmailData {
+  to: string;
+  userName?: string;
+  packName: string;
+  tokensAdded: number;
+  bonusTokens?: number;
+  amountPaid: string; // e.g., "$9.99 AUD"
+  newBalance: number;
+}
+
+/**
+ * Send purchase confirmation email after Stripe payment
+ */
+export async function sendPurchaseConfirmationEmail(data: PurchaseConfirmationEmailData): Promise<{ success: boolean; error?: string }> {
+  try {
+    const resend = getResend();
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
+
+    const totalTokens = data.tokensAdded + (data.bonusTokens || 0);
+    const bonusSection = data.bonusTokens ? `
+      <tr>
+        <td style="color: #B8B5D1; padding: 8px 0;">Loyalty Bonus (15%)</td>
+        <td style="color: #2DD4BF; text-align: right; padding: 8px 0;">+${data.bonusTokens} tokens</td>
+      </tr>
+    ` : "";
+
+    const { error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: data.to,
+      subject: `Receipt: ${data.packName} - ${totalTokens} tokens`,
+      html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Purchase Confirmation - Fable & Me</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #14163A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+    <!-- Header -->
+    <div style="text-align: center; margin-bottom: 32px;">
+      <h1 style="color: #F4C95D; font-size: 28px; margin: 0;">Fable & Me</h1>
+    </div>
+
+    <!-- Main Card -->
+    <div style="background-color: #1E2050; border-radius: 16px; padding: 32px; border: 1px solid #3D3A6E;">
+      <h2 style="color: #FFFFFF; font-size: 24px; margin: 0 0 8px 0; text-align: center;">
+        Thank you for your purchase! 💫
+      </h2>
+      <p style="color: #B8B5D1; font-size: 14px; text-align: center; margin: 0 0 24px 0;">
+        Your tokens have been added to your account
+      </p>
+
+      <!-- Receipt -->
+      <div style="background-color: #14163A; border-radius: 12px; padding: 20px; margin-bottom: 24px;">
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td style="color: #B8B5D1; padding: 8px 0;">Package</td>
+            <td style="color: #FFFFFF; text-align: right; padding: 8px 0; font-weight: bold;">${data.packName}</td>
+          </tr>
+          <tr>
+            <td style="color: #B8B5D1; padding: 8px 0;">Tokens</td>
+            <td style="color: #F4C95D; text-align: right; padding: 8px 0;">+${data.tokensAdded} tokens</td>
+          </tr>
+          ${bonusSection}
+          <tr style="border-top: 1px solid #3D3A6E;">
+            <td style="color: #B8B5D1; padding: 12px 0 8px 0;">Amount Paid</td>
+            <td style="color: #FFFFFF; text-align: right; padding: 12px 0 8px 0; font-weight: bold;">${data.amountPaid}</td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- New Balance -->
+      <div style="text-align: center; margin-bottom: 24px;">
+        <p style="color: #B8B5D1; font-size: 14px; margin: 0 0 4px 0;">Your new balance</p>
+        <p style="color: #F4C95D; font-size: 32px; font-weight: bold; margin: 0;">${data.newBalance} tokens</p>
+      </div>
+
+      <!-- CTA Button -->
+      <div style="text-align: center;">
+        <a href="${appUrl}/create" style="display: inline-block; background-color: #F4C95D; color: #14163A; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: bold; font-size: 16px;">
+          Start Creating
+        </a>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div style="text-align: center; margin-top: 32px;">
+      <p style="color: #6B6999; font-size: 12px; margin: 0;">
+        Questions about your purchase? Reply to this email.<br><br>
+        <a href="${appUrl}" style="color: #F4C95D;">fableandme.com</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>
+      `,
+      text: `
+Thank you for your purchase! 💫
+
+Hi ${data.userName || "there"},
+
+Your tokens have been added to your account.
+
+RECEIPT
+-------
+Package: ${data.packName}
+Tokens: +${data.tokensAdded}${data.bonusTokens ? `\nLoyalty Bonus: +${data.bonusTokens}` : ""}
+Amount Paid: ${data.amountPaid}
+
+Your new balance: ${data.newBalance} tokens
+
+Start creating: ${appUrl}/create
+
+Questions about your purchase? Reply to this email.
+
+---
+Fable & Me - Picture books starring your family
+      `.trim(),
+    });
+
+    if (error) {
+      console.error("[EMAIL] Failed to send purchase confirmation email:", error);
+      return { success: false, error: error.message };
+    }
+
+    console.log(`[EMAIL] Purchase confirmation email sent to ${data.to} for ${data.packName}`);
+    return { success: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[EMAIL] Error sending purchase confirmation email:", message);
+    return { success: false, error: message };
+  }
+}
+
 interface ContactFormEmailData {
   name: string;
   email: string;

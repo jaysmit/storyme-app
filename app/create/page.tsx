@@ -1970,33 +1970,6 @@ function CreatePageInner() {
                 </p>
               </div>
 
-              {/* Create your own story CTA */}
-              <div className="bg-gradient-to-br from-accent-gold/20 to-accent-teal/20 border-2 border-accent-gold rounded-3xl p-8 mb-10">
-                <div className="flex flex-col md:flex-row items-center gap-6">
-                  <div className="flex-1 text-center md:text-left">
-                    <h2 className="text-2xl font-black text-white mb-2">
-                      Create your own story
-                    </h2>
-                    <p className="text-text-muted">
-                      Design a completely custom adventure with your own plot, scenes, and characters.
-                    </p>
-                  </div>
-                  <Link
-                    href={`/create/custom${orderedCharacterIds.length > 0 ? `?crew=${orderedCharacterIds.join(",")}` : ""}`}
-                    className="bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors whitespace-nowrap text-lg"
-                  >
-                    Start creating
-                  </Link>
-                </div>
-              </div>
-
-              {/* Divider */}
-              <div className="flex items-center gap-4 mb-10">
-                <div className="flex-1 h-px bg-brand-purple-muted" />
-                <span className="text-text-muted font-bold uppercase text-sm">Or choose an adventure below</span>
-                <div className="flex-1 h-px bg-brand-purple-muted" />
-              </div>
-
               {/* Filter placeholder (maintains layout when filter becomes sticky) */}
               <div ref={storyFilterPlaceholderRef} className={isStoryFilterSticky ? "h-14" : ""} />
 

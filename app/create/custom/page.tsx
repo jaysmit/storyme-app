@@ -2075,26 +2075,6 @@ function CustomStoryPageInner() {
                 </p>
               </div>
 
-              {/* Choose premade adventure option */}
-              <div className="bg-gradient-to-br from-brand-purple/50 to-brand-purple-light/50 border border-brand-purple-muted rounded-3xl p-6 mb-8">
-                <div className="flex flex-col md:flex-row items-center gap-4">
-                  <div className="flex-1 text-center md:text-left">
-                    <h3 className="text-lg font-bold text-white mb-1">
-                      Prefer a ready-made story?
-                    </h3>
-                    <p className="text-sm text-text-muted">
-                      Your crew selection will be preserved when you switch.
-                    </p>
-                  </div>
-                  <Link
-                    href={getPremadeAdventureUrl()}
-                    className="border border-accent-gold text-accent-gold font-bold px-6 py-3 rounded-full hover:bg-accent-gold hover:text-brand-dark transition-colors whitespace-nowrap"
-                  >
-                    Choose premade adventure
-                  </Link>
-                </div>
-              </div>
-
               {/* Text Length per Page - Number of Lines */}
               <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
                 <label className="block text-white font-bold mb-3">

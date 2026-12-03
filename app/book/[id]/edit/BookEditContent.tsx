@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Header from "@/components/ui/Header";
+import { GenerationCountdown, startGenerationTimer, clearGenerationTimer } from "@/components/GenerationCountdown";
 
 interface TextOverlay {
   pageNumber: number;
@@ -141,24 +142,6 @@ export default function BookEditContent({ bookId }: Props) {
   const [imageEditPrompt, setImageEditPrompt] = useState("");
   const [regenerating, setRegenerating] = useState(false);
   const [regenerateError, setRegenerateError] = useState<string | null>(null);
-  const [regenerateProgress, setRegenerateProgress] = useState(0);
-  const [regenerateStartTime, setRegenerateStartTime] = useState<number | null>(null);
-
-  // Estimated time for regeneration (in seconds)
-  const ESTIMATED_GENERATION_TIME = 45; // 45 seconds estimate
-
-  // Progress timer effect
-  useEffect(() => {
-    if (!regenerating || !regenerateStartTime) return;
-
-    const interval = setInterval(() => {
-      const elapsed = (Date.now() - regenerateStartTime) / 1000;
-      const progress = Math.min((elapsed / ESTIMATED_GENERATION_TIME) * 100, 95);
-      setRegenerateProgress(progress);
-    }, 500);
-
-    return () => clearInterval(interval);
-  }, [regenerating, regenerateStartTime]);
 
   // Load book data
   useEffect(() => {
@@ -312,10 +295,10 @@ export default function BookEditContent({ bookId }: Props) {
   const regenerateImage = async () => {
     if (!book || !currentPageData) return;
 
+    const storageKey = `book-edit-${bookId}-page-${currentPageData.page_number}`;
     setRegenerating(true);
     setRegenerateError(null);
-    setRegenerateProgress(0);
-    setRegenerateStartTime(Date.now());
+    startGenerationTimer(storageKey);
 
     try {
       // For cover (page 0), retry and regenerate
@@ -400,14 +383,13 @@ export default function BookEditContent({ bookId }: Props) {
       }
 
       setImageEditPrompt("");
-      setRegenerateProgress(100);
     } catch (error) {
       console.error("Regenerate error:", error);
       setRegenerateError(error instanceof Error ? error.message : "Failed to regenerate");
     }
 
+    clearGenerationTimer(storageKey);
     setRegenerating(false);
-    setRegenerateStartTime(null);
   };
 
   // Get character info for display
@@ -589,28 +571,16 @@ export default function BookEditContent({ bookId }: Props) {
                     </div>
                   )}
 
-                  {/* Regenerating overlay with progress */}
+                  {/* Regenerating overlay with countdown */}
                   {regenerating && (
                     <div className="absolute inset-0 bg-black/70 flex items-center justify-center">
-                      <div className="text-center w-64">
-                        <div className="w-12 h-12 border-4 border-accent-gold border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-                        <p className="text-white font-bold mb-3">Regenerating image...</p>
-
-                        {/* Progress bar */}
-                        <div className="bg-brand-purple-muted rounded-full h-2 overflow-hidden mb-2">
-                          <div
-                            className="bg-accent-gold h-full transition-all duration-500 ease-out"
-                            style={{ width: `${regenerateProgress}%` }}
-                          />
-                        </div>
-
-                        {/* Time estimate */}
-                        <p className="text-sm text-text-muted">
-                          {regenerateProgress < 95
-                            ? `Estimated: ~${Math.max(0, Math.round(ESTIMATED_GENERATION_TIME - (regenerateProgress / 100) * ESTIMATED_GENERATION_TIME))}s remaining`
-                            : "Almost done..."}
-                        </p>
-                      </div>
+                      <GenerationCountdown
+                        storageKey={`book-edit-${bookId}-page-${currentPageData?.page_number}`}
+                        estimatedSeconds={45}
+                        isGenerating={true}
+                        label="Regenerating image..."
+                        sublabel="This may take a moment"
+                      />
                     </div>
                   )}
                 </div>

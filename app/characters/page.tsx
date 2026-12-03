@@ -6,6 +6,7 @@ import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import CharacterFormModal, { type PendingCharacter } from "@/components/ui/CharacterFormModal";
 import CaricatureResultModal from "@/components/ui/CaricatureResultModal";
+import { GenerationCountdown, startGenerationTimer, clearGenerationTimer } from "@/components/GenerationCountdown";
 import type { Character, IdentityProfile } from "@/lib/types";
 import { showError } from "@/components/ui/Toast";
 
@@ -242,6 +243,7 @@ export default function CharactersPage() {
   // Generate illustration (called immediately after save, or for regeneration)
   async function generateIllustration(char: Character, profile?: IdentityProfile, feedback?: string) {
     setGeneratingId(char.id);
+    startGenerationTimer(`character-${char.id}`);
 
     console.log("[generateIllustration] Starting generation for:", char.name);
     console.log("[generateIllustration] Profile:", profile ? JSON.stringify(profile) : "none");
@@ -308,6 +310,7 @@ export default function CharactersPage() {
       );
     }
 
+    clearGenerationTimer(`character-${char.id}`);
     setGeneratingId(null);
     setIsRegenerating(false);
   }
@@ -444,12 +447,14 @@ export default function CharactersPage() {
                     {/* Image area - shows caricature by default, original when flipped */}
                     <div className="aspect-square bg-brand-dark relative">
                       {isGenerating ? (
-                        // Generating state
-                        <div className="w-full h-full flex flex-col items-center justify-center">
-                          <div className="w-12 h-12 border-4 border-accent-gold border-t-transparent rounded-full animate-spin mb-3" />
-                          <p className="text-white font-bold">Creating illustration...</p>
-                          <p className="text-text-muted text-sm mt-1">This may take a moment</p>
-                        </div>
+                        // Generating state with countdown timer
+                        <GenerationCountdown
+                          storageKey={`character-${char.id}`}
+                          estimatedSeconds={45}
+                          isGenerating={true}
+                          label="Creating illustration..."
+                          sublabel="This may take a moment"
+                        />
                       ) : hasGenerated ? (
                         // Has generated image - show caricature or original based on flip state
                         <>

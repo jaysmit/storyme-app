@@ -20,8 +20,8 @@
 
 This is the active implementation checklist. Retain working functionality. Do not restart read-only audits or require historical phase gates. Use the enterprise reference plan's objectives, risks and test ideas selectively when relevant.
 
-**Current task:** Section 11 — Next Session Task Queue (start with A1: Forgot password)
-**Status:** READY — autonomous tasks prioritized first
+**Current task:** All autonomous tasks (A1-A11) COMPLETE. Owner action needed for B1-B8.
+**Status:** BLOCKED — waiting for owner to set up Resend (B1) and other external services
 
 For each session:
 1. Read `STORYME_MASTER.md` if working on generation/character logic
@@ -582,6 +582,25 @@ Track per book:
   - prefers-reduced-motion already respected for animations
 - All autonomous tasks (A1-A11) complete. Remaining: B1-B8 (need owner input)
 
+**2026-12-03 (Continued):**
+- **Countdown timer for generation states:**
+  - Created `components/GenerationCountdown.tsx` with localStorage persistence (survives page refresh)
+  - Integrated into characters page (caricature generation)
+  - Integrated into book edit page (image regeneration)
+  - Uses storage keys like `character-{id}` and `book-edit-{bookId}-page-{pageNumber}`
+  - Shows countdown from estimated time (45s), "Almost there..." when overtime
+- **A5: Welcome email (complete):**
+  - Added `sendWelcomeEmail()` to lib/email.ts with branded HTML template
+  - Integrated into auth callback - fires after email verification (signup, not recovery)
+  - Mentions 5 free tokens and getting started steps
+- **A6: Purchase confirmation email (complete):**
+  - Added `sendPurchaseConfirmationEmail()` to lib/email.ts with receipt format
+  - Shows pack name, tokens added, loyalty bonus (if any), amount paid, new balance
+  - Integrated into Stripe webhook after tokens credited
+- Deployed to fableandme.com
+- **Note on countdown timers:** May need monitoring - previous timer caused navigation issues via useEffect loops. Current implementation uses stable storage keys and proper cleanup.
+- **Email tasks status:** Code complete, requires owner to set up Resend (B1) with RESEND_API_KEY env var
+
 ---
 
 ## 11. Next Session Task Queue
@@ -596,8 +615,8 @@ Track per book:
 | ~~A2~~ | ~~#19 Change password~~ | ✅ DONE - On /account page with current password verification |
 | ~~A3~~ | ~~#20 Change email~~ | ✅ DONE - On /account page with email verification |
 | ~~A4~~ | ~~#21 Profile editing~~ | ✅ DONE - Display name + avatar upload on /account |
-| A5 | #22 Welcome email | Send after verification (needs Resend first) |
-| A6 | #23 Purchase confirmation | Email receipt after Stripe payment |
+| ~~A5~~ | ~~#22 Welcome email~~ | ✅ DONE - Sent after email verification via auth callback |
+| ~~A6~~ | ~~#23 Purchase confirmation~~ | ✅ DONE - Email receipt after Stripe payment with loyalty bonus info |
 | ~~A7~~ | ~~#28 Cookie consent banner~~ | ✅ DONE - GDPR banner, consent-gated analytics |
 | ~~A8~~ | ~~#29 Data export~~ | ✅ DONE - "Download my data" JSON export on /account |
 | ~~A9~~ | ~~#33 Accessibility audit~~ | ✅ DONE - Skip link, focus styles, ARIA labels |
@@ -617,12 +636,17 @@ Track per book:
 | B7 | #35 Referral system | Decide reward amounts |
 | B8 | #36 Gift cards | Decide implementation approach |
 
-### Recommended Next Session Flow
+### Recommended Next Steps
 
-1. Start with A1-A4 (auth/account features) - no dependencies
-2. Then A7-A10 (compliance/security)
-3. Owner can work on B1-B2 in parallel (email setup)
-4. A5-A6 (email features) after B1 is complete
+**All autonomous tasks complete (A1-A11).**
+
+Owner action required for Phase B:
+1. **B1 (Resend)**: Create account at resend.com, add DNS records for fableandme.com, add RESEND_API_KEY to Vercel
+2. **B2 (Supabase templates)**: Customize email templates in Supabase dashboard
+3. **B3 (Social login)**: Set up Google/Apple OAuth apps if desired
+4. **B4-B8**: Other enhancements (Sentry, rate limiting, print ordering, referrals, gift cards)
+
+Once B1 is complete, welcome and purchase confirmation emails will start working automatically.
 
 ---
 

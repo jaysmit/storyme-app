@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { sendWelcomeEmail, isEmailConfigured } from "@/lib/email";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = await createClient();
-    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
 
     if (exchangeError) {
       console.error("[AUTH CALLBACK] Exchange error:", exchangeError);
@@ -42,6 +43,27 @@ export async function GET(request: Request) {
       return NextResponse.redirect(
         `${origin}/login?error=${encodeURIComponent("Failed to verify email. Please try again.")}`
       );
+    }
+
+    // Send welcome email for new signups (not password recovery)
+    if (type === "signup" || (!type && next !== "/reset-password")) {
+      const user = data?.user;
+      if (user?.email && isEmailConfigured()) {
+        // Get user's display name from profile if available
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("name")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        // Send welcome email (don't await - fire and forget)
+        sendWelcomeEmail({
+          to: user.email,
+          userName: profile?.name || undefined,
+        }).catch((err) => {
+          console.error("[AUTH CALLBACK] Failed to send welcome email:", err);
+        });
+      }
     }
 
     // Successfully verified - redirect to the appropriate page
