@@ -6,7 +6,6 @@ import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import BookViewer from "@/components/BookViewer";
-import { showError } from "@/components/ui/Toast";
 import { GENERATION_CONFIG, type PageStatus } from "@/lib/types";
 
 interface PersonalizedPage {
@@ -54,35 +53,6 @@ interface Book {
 }
 
 type BookCategory = "cover" | "book" | "generating" | "incomplete";
-
-// Generation timer component - shows elapsed time since generation started
-function GenerationTimer({ startTime }: { startTime: string }) {
-  const [elapsed, setElapsed] = useState(0);
-
-  useEffect(() => {
-    const start = new Date(startTime).getTime();
-    const updateElapsed = () => {
-      const now = Date.now();
-      setElapsed(Math.floor((now - start) / 1000));
-    };
-
-    updateElapsed();
-    const interval = setInterval(updateElapsed, 1000);
-    return () => clearInterval(interval);
-  }, [startTime]);
-
-  const minutes = Math.floor(elapsed / 60);
-  const seconds = elapsed % 60;
-
-  return (
-    <div className="text-center">
-      <div className="text-5xl font-bold text-accent-gold mb-2">
-        {minutes}:{seconds.toString().padStart(2, "0")}
-      </div>
-      <p className="text-text-muted text-sm">Generating...</p>
-    </div>
-  );
-}
 
 // Enable debug logging for development (disable before production)
 const DEBUG_API = true;
@@ -271,20 +241,6 @@ function BookCard({
   const characterCount = book.metadata?.characterCount || book.characters_snapshot?.length || 0;
   const pageCount = book.preview_pages?.length || 0;
 
-  // Get generation start time for timer (earliest startedAt from page_statuses or created_at)
-  const getGenerationStartTime = (): string => {
-    if (book.page_statuses && book.page_statuses.length > 0) {
-      const startedTimes = book.page_statuses
-        .map(p => p.startedAt)
-        .filter((t): t is string => !!t)
-        .sort();
-      if (startedTimes.length > 0) {
-        return startedTimes[0];
-      }
-    }
-    return book.created_at;
-  };
-
   // Get status badge based on category
   const getStatusBadge = () => {
     if (category === "incomplete") {
@@ -335,10 +291,6 @@ function BookCard({
             alt={storyTitle}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
-        ) : category === "generating" ? (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <GenerationTimer startTime={getGenerationStartTime()} />
-          </div>
         ) : (
           <div className="absolute inset-0 flex items-center justify-center">
             <span className="text-6xl">📚</span>
@@ -402,7 +354,6 @@ function BookCard({
             <>
               <Link
                 href={`/create?book=${book.id}`}
-                prefetch={false}
                 className="flex-1 px-4 py-2.5 bg-accent-gold text-brand-dark font-bold rounded-full text-center hover:bg-accent-gold-light transition-colors text-sm"
               >
                 Generate Book
@@ -419,7 +370,6 @@ function BookCard({
             <>
               <Link
                 href={`/book/${book.id}/print`}
-                prefetch={false}
                 className="flex-1 px-4 py-2.5 bg-accent-gold text-brand-dark font-bold rounded-full text-center hover:bg-accent-gold-light transition-colors text-sm"
               >
                 Print Book
@@ -872,16 +822,10 @@ function BooksPageContent() {
         setBooks(data.books || []);
       } else {
         debugLog("GET /api/books - error response", data);
-        if (!isAutoRefresh) {
-          showError("Failed to Load", "Could not load your books. Please refresh the page.");
-        }
       }
     } catch (error) {
       debugLog("GET /api/books - exception", error);
       console.error("Failed to fetch books:", error);
-      if (!isAutoRefresh) {
-        showError("Connection Error", "Could not connect to server. Please check your internet connection.");
-      }
     }
     if (!isAutoRefresh) {
       setLoading(false);
@@ -1010,12 +954,10 @@ function BooksPageContent() {
       } else {
         const data = await res.json();
         debugLog(`DELETE failed`, data);
-        showError("Delete Failed", data.error || "Could not delete book. Please try again.");
       }
     } catch (error) {
       debugLog(`DELETE exception`, error);
       console.error("Failed to delete book:", error);
-      showError("Delete Failed", "Could not delete book. Please try again.");
     }
   }
 
@@ -1040,7 +982,6 @@ function BooksPageContent() {
             </div>
             <Link
               href="/create"
-              prefetch={false}
               className="px-6 py-3 bg-accent-gold text-brand-dark font-extrabold rounded-full hover:bg-accent-gold-light transition-colors flex items-center gap-2"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -1064,7 +1005,6 @@ function BooksPageContent() {
               </p>
               <Link
                 href="/create"
-                prefetch={false}
                 className="inline-block bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors"
               >
                 Create a Book
