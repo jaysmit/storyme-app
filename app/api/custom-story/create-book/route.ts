@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { createClient } from "@/lib/supabase/server";
 import { checkTokens, deductTokens } from "@/lib/tokens";
 import { TOKEN_COSTS, GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/lib/types";
@@ -242,7 +243,8 @@ export async function POST(request: NextRequest) {
 
     console.log(`[custom-story/create-book] Triggering ${initialBatch.length} pages to start generation`);
 
-    for (const page of initialBatch) {
+    // Use waitUntil to ensure fetch calls complete even after response is sent
+    const triggerPromises = initialBatch.map((page) =>
       fetch(`${baseUrl}/api/custom-story/generate-page`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -253,10 +255,16 @@ export async function POST(request: NextRequest) {
           workerId,
           internalSecret: process.env.CRON_SECRET,
         }),
-      }).catch((err) => {
-        console.error(`[custom-story/create-book] Failed to trigger page ${page.pageId}:`, err);
-      });
-    }
+      })
+        .then((res) => {
+          console.log(`[custom-story/create-book] Triggered ${page.pageId}: status=${res.status}`);
+          return res;
+        })
+        .catch((err) => {
+          console.error(`[custom-story/create-book] Failed to trigger page ${page.pageId}:`, err);
+        })
+    );
+    waitUntil(Promise.all(triggerPromises));
 
     return NextResponse.json({
       success: true,
