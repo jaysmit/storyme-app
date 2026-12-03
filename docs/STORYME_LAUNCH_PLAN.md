@@ -541,7 +541,13 @@ Track per book:
 - **Already correct:** layout.tsx, manifest.ts, sitemap.ts, Header, Footer, lib/email.ts
 - **Domain:** fableandme.com linked via `vercel domains add` (previous session)
 - Deployed to https://fableandme.com
-- Next task: Continue with Section 11 (A1 - forgot password flow)
+- **A1: Forgot password flow (complete)**
+  - Created /forgot-password page with email input, success state, "Check your email" message
+  - Created /reset-password page with password confirmation, session validation, success state
+  - Added "Forgot password?" link to login page (between label and input)
+  - Updated auth callback to handle recovery token type, redirect to reset-password
+  - Auto-redirect to /create after successful password reset
+- Next task: A2 (change password on /account page)
 
 ---
 
@@ -553,7 +559,7 @@ Track per book:
 
 | Priority | Task | Description |
 |----------|------|-------------|
-| A1 | #18 Forgot password flow | /forgot-password, /reset-password pages + Supabase auth |
+| ~~A1~~ | ~~#18 Forgot password flow~~ | ✅ DONE - /forgot-password, /reset-password pages |
 | A2 | #19 Change password | Add to /account page |
 | A3 | #20 Change email | Add to /account with verification |
 | A4 | #21 Profile editing | Display name, avatar, preferences |
