@@ -558,7 +558,12 @@ Track per book:
   - ConsentAnalytics wrapper: only loads Vercel Analytics + SpeedInsights when accepted
   - Stores preference in localStorage (fableandme-cookie-consent)
   - Page reloads on accept to properly initialize analytics
-- Next task: A8 (data export) or A5-A6 (emails - need Resend domain)
+- **A8: Data export (complete)**
+  - New API: GET /api/account/export returns all user data as JSON
+  - Exports: profile, characters, crews, books, favorites, token transactions, generation logs
+  - "Your Data" section on /account page with "Download My Data" button
+  - JSON file named with date for easy identification
+- Next task: A9 (accessibility) or A5-A6 (emails - need Resend domain)
 
 ---
 
@@ -577,7 +582,7 @@ Track per book:
 | A5 | #22 Welcome email | Send after verification (needs Resend first) |
 | A6 | #23 Purchase confirmation | Email receipt after Stripe payment |
 | ~~A7~~ | ~~#28 Cookie consent banner~~ | ✅ DONE - GDPR banner, consent-gated analytics |
-| A8 | #29 Data export | "Download my data" on /account |
+| ~~A8~~ | ~~#29 Data export~~ | ✅ DONE - "Download my data" JSON export on /account |
 | A9 | #33 Accessibility audit | Keyboard nav, screen readers, contrast |
 | A10 | #34 Session management | View/revoke sessions on /account |
 | A11 | #32 PWA enhancements | Offline books, install prompt |
