@@ -28,8 +28,8 @@ export function DebugConsole() {
     checkMobile();
   }, []);
 
-  // Enable debug: explicit ?debug=true, or auto on mobile (unless ?debug=false)
-  const debugEnabled = debugParam === "true" || (isMobile && debugParam !== "false");
+  // Enable debug: only when explicitly ?debug=true (disabled auto-load on mobile)
+  const debugEnabled = debugParam === "true";
 
   useEffect(() => {
     if (!debugEnabled) return;
