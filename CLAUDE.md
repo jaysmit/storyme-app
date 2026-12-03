@@ -50,6 +50,19 @@ GENERATION_CONFIG = {
 }
 ```
 
+## Deployment (CRITICAL)
+
+**fableandme.com requires manual aliasing after every deploy:**
+
+```bash
+# After vercel deploy --prod, ALWAYS run:
+vercel alias set <deployment-url> fableandme.com
+```
+
+The deployment URL is shown in the `vercel deploy --prod` output (e.g., `storyme-xxxxx-jaysmit.vercel.app`).
+
+**Why**: Custom domains don't auto-update. Only storyme-app-roan.vercel.app updates automatically.
+
 ## Session end
 
 - Update checklist in launch plan section 3

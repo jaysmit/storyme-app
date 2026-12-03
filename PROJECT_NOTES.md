@@ -4,8 +4,39 @@
 AI-powered children's storybook creator. Users upload photos of family members, which get transformed into storybook characters using DALL-E, then placed into customizable story templates with various art styles.
 
 ## Live URLs
-- **Production**: https://storyme-app-roan.vercel.app
+- **Primary Domain**: https://fableandme.com
+- **Vercel Default**: https://storyme-app-roan.vercel.app
 - **GitHub**: https://github.com/jaysmit/storyme-app
+
+---
+
+## CRITICAL: Vercel Domain Aliasing
+
+**fableandme.com does NOT auto-update with deployments!**
+
+After every `vercel deploy --prod`, you MUST manually alias to fableandme.com:
+
+```bash
+# 1. Deploy to production
+vercel deploy --prod
+
+# 2. Get the deployment URL from output (e.g., storyme-xxxxx-jaysmit.vercel.app)
+
+# 3. Alias to fableandme.com
+vercel alias set storyme-xxxxx-jaysmit.vercel.app fableandme.com
+```
+
+**Why this happens**: The custom domain (fableandme.com) is linked to a specific deployment, not automatically updated when you deploy. Only the default Vercel domain (storyme-app-roan.vercel.app) updates automatically.
+
+**Symptoms if you forget**:
+- fableandme.com shows old code
+- Changes work on storyme-app-roan.vercel.app but not fableandme.com
+- Buttons/features appear broken only on fableandme.com
+
+**Quick one-liner after deployment**:
+```bash
+vercel deploy --prod && vercel alias set $(vercel ls -l 1 | grep storyme | awk '{print $2}') fableandme.com
+```
 
 ## Tech Stack
 - **Framework**: Next.js 15 (App Router, TypeScript)
