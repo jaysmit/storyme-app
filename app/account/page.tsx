@@ -476,6 +476,21 @@ export default function AccountPage() {
             )}
           </section>
 
+          {/* Your Data Section */}
+          <section className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-6">
+            <h2 className="text-xl font-bold text-white mb-4">Your Data</h2>
+            <p className="text-text-muted mb-4">
+              Download a copy of all your data including your profile, characters, books, and activity history.
+            </p>
+            <a
+              href="/api/account/export"
+              download
+              className="inline-block px-6 py-2 bg-accent-gold text-brand-dark font-bold rounded-full hover:bg-accent-gold-light transition-colors"
+            >
+              Download My Data
+            </a>
+          </section>
+
           {/* Danger Zone */}
           <section className="bg-red-500/10 border border-red-500/30 rounded-2xl p-6">
             <h2 className="text-xl font-bold text-red-400 mb-4">Danger Zone</h2>
