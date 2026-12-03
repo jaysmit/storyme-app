@@ -553,7 +553,12 @@ Track per book:
   - Change Password: Requires current password verification before allowing change
   - Change Email: Sends verification to new email, shows success state
   - Preserved existing delete account functionality
-- Next task: A5-A6 (welcome/purchase emails - need Resend setup) or A7 (cookie consent)
+- **A7: Cookie consent banner (complete)**
+  - CookieConsent component: fixed banner at bottom, Accept/Decline buttons, privacy link
+  - ConsentAnalytics wrapper: only loads Vercel Analytics + SpeedInsights when accepted
+  - Stores preference in localStorage (fableandme-cookie-consent)
+  - Page reloads on accept to properly initialize analytics
+- Next task: A8 (data export) or A5-A6 (emails - need Resend domain)
 
 ---
 
@@ -571,7 +576,7 @@ Track per book:
 | ~~A4~~ | ~~#21 Profile editing~~ | ✅ DONE - Display name + avatar upload on /account |
 | A5 | #22 Welcome email | Send after verification (needs Resend first) |
 | A6 | #23 Purchase confirmation | Email receipt after Stripe payment |
-| A7 | #28 Cookie consent banner | GDPR compliance, analytics consent |
+| ~~A7~~ | ~~#28 Cookie consent banner~~ | ✅ DONE - GDPR banner, consent-gated analytics |
 | A8 | #29 Data export | "Download my data" on /account |
 | A9 | #33 Accessibility audit | Keyboard nav, screen readers, contrast |
 | A10 | #34 Session management | View/revoke sessions on /account |
