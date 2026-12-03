@@ -10,32 +10,25 @@ AI-powered children's storybook creator. Users upload photos of family members, 
 
 ---
 
-## CRITICAL: Vercel Domain Aliasing
+## Vercel Domain Configuration
 
-**fableandme.com does NOT auto-update with deployments!**
+**fableandme.com is now properly linked to the storyme-app project.**
 
-After every `vercel deploy --prod`, you MUST manually alias to fableandme.com:
+As of 2026-12-03, `vercel domains add fableandme.com storyme-app` was run to link the domain to the project. This means:
+- ✅ All production deployments automatically update fableandme.com
+- ✅ No manual aliasing required
+- ✅ Both URLs work: fableandme.com and storyme-app-roan.vercel.app
 
+**If domain issues occur again:**
 ```bash
-# 1. Deploy to production
-vercel deploy --prod
+# Check domain configuration
+vercel domains inspect fableandme.com
 
-# 2. Get the deployment URL from output (e.g., storyme-xxxxx-jaysmit.vercel.app)
+# Re-link if needed
+vercel domains add fableandme.com storyme-app
 
-# 3. Alias to fableandme.com
-vercel alias set storyme-xxxxx-jaysmit.vercel.app fableandme.com
-```
-
-**Why this happens**: The custom domain (fableandme.com) is linked to a specific deployment, not automatically updated when you deploy. Only the default Vercel domain (storyme-app-roan.vercel.app) updates automatically.
-
-**Symptoms if you forget**:
-- fableandme.com shows old code
-- Changes work on storyme-app-roan.vercel.app but not fableandme.com
-- Buttons/features appear broken only on fableandme.com
-
-**Quick one-liner after deployment**:
-```bash
-vercel deploy --prod && vercel alias set $(vercel ls -l 1 | grep storyme | awk '{print $2}') fableandme.com
+# Manual alias as fallback
+vercel alias set <deployment-url> fableandme.com
 ```
 
 ## Tech Stack
