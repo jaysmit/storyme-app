@@ -58,6 +58,33 @@ function RegisterForm() {
     }
   }
 
+  // Resend verification email
+  const [resending, setResending] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState(false);
+
+  async function handleResendVerification() {
+    setResending(true);
+    setResendSuccess(false);
+
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+
+    setResending(false);
+
+    if (error) {
+      setError(error.message);
+    } else {
+      setResendSuccess(true);
+      // Reset success message after 5 seconds
+      setTimeout(() => setResendSuccess(false), 5000);
+    }
+  }
+
   // Show verification sent message
   if (verificationSent) {
     return (
@@ -80,6 +107,21 @@ function RegisterForm() {
           >
             Use a different email
           </button>
+
+          {resendSuccess ? (
+            <p className="text-green-400 text-sm">
+              ✓ Verification email sent! Check your inbox.
+            </p>
+          ) : (
+            <button
+              onClick={handleResendVerification}
+              disabled={resending}
+              className="text-accent-gold hover:text-accent-gold-light text-sm font-medium disabled:opacity-50"
+            >
+              {resending ? "Sending..." : "Resend verification email"}
+            </button>
+          )}
+
           <p className="text-text-muted text-xs">
             Didn&apos;t receive the email? Check your spam folder.
           </p>

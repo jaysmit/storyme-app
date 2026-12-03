@@ -556,7 +556,15 @@ function BooksPageContent() {
     fetchBooks();
   }, []);
 
-  // Auto-refresh and trigger generation when there are generating books
+  // Compute whether we're generating (stable boolean, not a callback)
+  const isGenerating = books.some((book) => {
+    const category = categorizeBook(book);
+    if (category === "generating") return true;
+    if (book.status === "draft" && !book.preview_pages?.some((p) => p.page_number === 0)) return true;
+    return false;
+  });
+
+  // Auto-refresh polling - ONLY depends on isGenerating and loading
   useEffect(() => {
     // Clear existing intervals
     if (pollIntervalRef.current) {
@@ -568,20 +576,8 @@ function BooksPageContent() {
       triggerIntervalRef.current = null;
     }
 
-    if (hasGeneratingBooks() && !loading) {
+    if (isGenerating && !loading) {
       debugLog("Starting auto-refresh for generating books");
-
-      // Show countdown modal if not already showing and there are un-dismissed generating books
-      const generatingBooks = books.filter(b => categorizeBook(b) === "generating");
-      // Check for new generating books that haven't been dismissed
-      const dismissedIds = Array.isArray(countdownDismissed) ? countdownDismissed : [];
-      const undismissedGenerating = generatingBooks.filter(b => !dismissedIds.includes(b.id));
-      if (undismissedGenerating.length > 0 && !showCountdownModal) {
-        const firstGenerating = undismissedGenerating[0];
-        setCountdownBookTitle(getStoryTitle(firstGenerating));
-        setShowCountdownModal(true);
-        setCountdownSeconds(120);
-      }
 
       // Poll for status updates
       pollIntervalRef.current = setInterval(() => {
@@ -596,24 +592,41 @@ function BooksPageContent() {
 
       // Also trigger immediately
       triggerPendingGeneration();
-    } else if (!hasGeneratingBooks()) {
-      // All books done, close the modal and reset dismissed state for next time
-      if (showCountdownModal) {
-        setShowCountdownModal(false);
-        setCountdownSeconds(120);
-      }
-      // Clear localStorage when no books are generating
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("countdownDismissed");
-      }
-      setCountdownDismissed([]);
     }
 
     return () => {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
       if (triggerIntervalRef.current) clearInterval(triggerIntervalRef.current);
     };
-  }, [hasGeneratingBooks, loading, triggerPendingGeneration, books, showCountdownModal, countdownDismissed]);
+  }, [isGenerating, loading, fetchBooks, triggerPendingGeneration]);
+
+  // Countdown modal show/hide - separate effect to avoid dependency loop
+  useEffect(() => {
+    if (isGenerating && !loading) {
+      // Show modal for un-dismissed generating books
+      const generatingBooks = books.filter(b => categorizeBook(b) === "generating");
+      const undismissedGenerating = generatingBooks.filter(b => !countdownDismissed.includes(b.id));
+      if (undismissedGenerating.length > 0 && !showCountdownModal) {
+        const firstGenerating = undismissedGenerating[0];
+        setCountdownBookTitle(getStoryTitle(firstGenerating));
+        setShowCountdownModal(true);
+        setCountdownSeconds(120);
+      }
+    } else if (!isGenerating && !loading) {
+      // All books done - cleanup modal state
+      setShowCountdownModal(false);
+      setCountdownSeconds(120);
+      // Clear localStorage
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("countdownDismissed");
+      }
+      // Only update state if not already empty to avoid re-render loop
+      setCountdownDismissed(prev => prev.length > 0 ? [] : prev);
+    }
+    // NOTE: Intentionally NOT including showCountdownModal or countdownDismissed
+    // to avoid dependency loop - this effect SETS these values
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isGenerating, loading, books]);
 
   // Countdown timer effect
   useEffect(() => {
@@ -976,13 +989,7 @@ function BooksPageContent() {
         <div className="max-w-6xl mx-auto">
           <div className="flex justify-between items-center mb-10">
             <div>
-              <h1 className="text-4xl font-black text-white mb-2">My Books <span className="text-xs text-red-500 font-normal">v1203b</span></h1>
-              <button
-                onClick={() => { alert('CLICK WORKS!'); console.log('TEST CLICK'); }}
-                className="mt-2 px-4 py-2 bg-red-500 text-white rounded"
-              >
-                TEST CLICK ME
-              </button>
+              <h1 className="text-4xl font-black text-white mb-2">My Books</h1>
               <p className="text-lg text-text-muted">
                 Your personalized storybooks and covers.
               </p>

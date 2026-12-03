@@ -20,8 +20,8 @@
 
 This is the active implementation checklist. Retain working functionality. Do not restart read-only audits or require historical phase gates. Use the enterprise reference plan's objectives, risks and test ideas selectively when relevant.
 
-**Current task:** L4.5 — Test Stripe payment flow
-**Status:** NEXT (requires Stripe env vars)
+**Current task:** Section 11 — Next Session Task Queue (start with A1: Forgot password)
+**Status:** READY — autonomous tasks prioritized first
 
 For each session:
 1. Read `STORYME_MASTER.md` if working on generation/character logic
@@ -521,6 +521,56 @@ Track per book:
   - Remaining for later: Business entity (Pty Ltd), Insurance, Legal review
 - Deployed to storyme-app-roan.vercel.app
 - Next task: Test consent flow, consider Phase 2 (business structure, insurance)
+
+**2026-12-03 (Night):**
+- **Email verification improvements:**
+  - Success toast on /create when user arrives with ?verified=true
+  - "Resend verification email" button on register page
+  - Login page already handles verified/error states
+- **Delete button alignment:** Fixed on /create/custom crew cards (now top row with other buttons)
+- **Comprehensive task list created** for launch readiness
+
+---
+
+## 11. Next Session Task Queue
+
+**Start here next session.** Prioritized by: autonomous first (no owner input), then by importance.
+
+### Phase A: Autonomous Tasks (Claude can complete without owner)
+
+| Priority | Task | Description |
+|----------|------|-------------|
+| A1 | #18 Forgot password flow | /forgot-password, /reset-password pages + Supabase auth |
+| A2 | #19 Change password | Add to /account page |
+| A3 | #20 Change email | Add to /account with verification |
+| A4 | #21 Profile editing | Display name, avatar, preferences |
+| A5 | #22 Welcome email | Send after verification (needs Resend first) |
+| A6 | #23 Purchase confirmation | Email receipt after Stripe payment |
+| A7 | #28 Cookie consent banner | GDPR compliance, analytics consent |
+| A8 | #29 Data export | "Download my data" on /account |
+| A9 | #33 Accessibility audit | Keyboard nav, screen readers, contrast |
+| A10 | #34 Session management | View/revoke sessions on /account |
+| A11 | #32 PWA enhancements | Offline books, install prompt |
+
+### Phase B: Requires Owner Input/Action
+
+| Priority | Task | Owner Action Needed |
+|----------|------|---------------------|
+| B1 | #24 Resend domain | Create Resend account, add DNS records for fableandme.com |
+| B2 | #25 Supabase email templates | Access Supabase dashboard, customize templates |
+| B3 | #26 Social login | Set up Google/Apple OAuth apps, provide credentials |
+| B4 | #27 Sentry monitoring | Create Sentry account, provide DSN |
+| B5 | #30 Rate limiting | May need Upstash/Vercel KV setup |
+| B6 | #31 Print ordering | Choose provider (Lulu/Blurb), set up account |
+| B7 | #35 Referral system | Decide reward amounts |
+| B8 | #36 Gift cards | Decide implementation approach |
+
+### Recommended Next Session Flow
+
+1. Start with A1-A4 (auth/account features) - no dependencies
+2. Then A7-A10 (compliance/security)
+3. Owner can work on B1-B2 in parallel (email setup)
+4. A5-A6 (email features) after B1 is complete
 
 ---
 

@@ -12,7 +12,7 @@ import StoryPreviewModal from "@/components/ui/StoryPreviewModal";
 import TokenConfirmModal from "@/components/ui/TokenConfirmModal";
 import { createClient } from "@/lib/supabase/client";
 import type { Character, IdentityProfile, PageStatus } from "@/lib/types";
-import { showError } from "@/components/ui/Toast";
+import { showError, showSuccess } from "@/components/ui/Toast";
 import type { User } from "@supabase/supabase-js";
 import { useBookGeneration } from "@/hooks/useBookGeneration";
 import PageGenerationGrid from "@/components/PageGenerationGrid";
@@ -435,6 +435,18 @@ function CreatePageInner() {
       setNotificationPermission(Notification.permission);
     }
   }, []);
+
+  // Show success toast if email was just verified
+  const verifiedParam = searchParams.get("verified");
+  useEffect(() => {
+    if (verifiedParam === "true") {
+      showSuccess("Email verified!", "Your account is now active. Start creating your storybook!");
+      // Clear the verified param from URL
+      const url = new URL(window.location.href);
+      url.searchParams.delete("verified");
+      router.replace(url.pathname + url.search, { scroll: false });
+    }
+  }, [verifiedParam, router]);
 
   // Request notification permission
   const requestNotificationPermission = async () => {
@@ -900,8 +912,14 @@ function CreatePageInner() {
   // Handle caricature result modal regenerate (with changes)
   const handleCaricatureRegenerate = async (profile: IdentityProfile, feedback?: string) => {
     if (!caricatureResultCharacter) return;
+
+    // Close modal immediately - card will show loading state
+    const charIdToRegenerate = caricatureResultCharacter.id;
+    setShowCaricatureResult(false);
     setIsRegenerating(true);
-    await generateCaricature(caricatureResultCharacter.id, profile, feedback);
+
+    // Generate in background - will reopen modal when done
+    await generateCaricature(charIdToRegenerate, profile, feedback);
   };
 
   // Handle caricature result modal close

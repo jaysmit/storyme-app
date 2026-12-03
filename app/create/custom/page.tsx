@@ -582,6 +582,29 @@ function CustomStoryPageInner() {
     });
   };
 
+  // Delete a character
+  const deleteCharacter = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm("Delete this character?")) return;
+
+    try {
+      const res = await fetch(`/api/characters/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setCharacters((prev) => prev.filter((c) => c.id !== id));
+        setSelectedCharacterIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      } else {
+        showError("Delete Failed", "Could not delete character. Please try again.");
+      }
+    } catch (error) {
+      console.error("Failed to delete character:", error);
+      showError("Delete Failed", "Could not delete character. Please try again.");
+    }
+  };
+
   // Open caricature result modal to edit/regenerate
   const openCaricatureResult = (char: Character, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -1869,6 +1892,19 @@ function CustomStoryPageInner() {
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                          </button>
+                        )}
+
+                        {/* Delete button - in line with edit button */}
+                        {!isGenerating && (
+                          <button
+                            onClick={(e) => deleteCharacter(char.id, e)}
+                            className="absolute top-2 right-20 w-7 h-7 rounded-full bg-black/60 text-text-muted hover:bg-red-500 hover:text-white flex items-center justify-center transition-colors z-10"
+                            title="Delete character"
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M3 6h18M8 6V4h8v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
                             </svg>
                           </button>
                         )}

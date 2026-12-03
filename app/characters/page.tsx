@@ -321,8 +321,14 @@ export default function CharactersPage() {
   // Handle regenerate from caricature result modal (with changes)
   async function handleCaricatureRegenerate(profile: IdentityProfile, feedback?: string) {
     if (!caricatureResultCharacter) return;
+
+    // Close modal immediately - card will show loading state
+    const charToRegenerate = caricatureResultCharacter;
+    setShowCaricatureResult(false);
     setIsRegenerating(true);
-    await generateIllustration(caricatureResultCharacter, profile, feedback);
+
+    // Generate in background - will reopen modal when done
+    await generateIllustration(charToRegenerate, profile, feedback);
   }
 
   // Handle close of caricature result modal

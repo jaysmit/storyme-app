@@ -346,25 +346,9 @@ export default function CaricatureResultModal({
     }
   }
 
-  if (!isOpen || !character) return null;
-
-  // If regenerating, show loading state instead of modal content
-  if (isRegenerating) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-        <div className="relative bg-brand-purple rounded-3xl overflow-hidden max-w-sm w-full shadow-2xl border border-brand-purple-muted p-8">
-          <div className="flex flex-col items-center justify-center">
-            <div className="w-16 h-16 border-4 border-accent-gold border-t-transparent rounded-full animate-spin mb-4" />
-            <h2 className="text-xl font-bold text-white mb-2">Regenerating...</h2>
-            <p className="text-text-muted text-sm text-center">
-              Creating a new caricature with your updated features
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Don't show modal if closed or no character
+  // Also don't show if regenerating - the modal closes and card shows loading state
+  if (!isOpen || !character || isRegenerating) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -402,21 +386,9 @@ export default function CaricatureResultModal({
 
         {/* Content - scrollable */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Image comparison */}
-          <div className="grid grid-cols-2 gap-4">
-            {/* Original */}
-            <div>
-              <p className="text-xs text-text-muted mb-2 text-center">Original</p>
-              <div className="aspect-square rounded-2xl overflow-hidden bg-brand-dark">
-                <img
-                  src={character.original_photo_url}
-                  alt="Original photo"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            </div>
-            {/* Generated */}
-            <div>
+          {/* Caricature image - single centered view */}
+          <div className="flex justify-center">
+            <div className="w-48 sm:w-56">
               <p className="text-xs text-text-muted mb-2 text-center">Caricature</p>
               <div className="aspect-square rounded-2xl overflow-hidden bg-brand-dark">
                 <img

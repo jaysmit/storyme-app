@@ -92,6 +92,31 @@ You can enable auto-deploy later when the app is stable.
 | "use client" missing | Add to files using hooks, onClick, useState, etc. |
 | Hydration mismatch | Ensure server/client render same content |
 | `next/navigation` vs `next/router` | Always use `next/navigation` in App Router |
+| **Link navigation not working** | useEffect dependency loop - see below |
+
+### useEffect Dependency Loop Breaking Link Navigation (2026-12-03)
+
+**Symptoms:** Next.js Link components don't navigate on click, but onClick handlers work, and right-click "open in new tab" works.
+
+**Root Cause:** A useEffect that both DEPENDS ON and MODIFIES the same state creates a constant re-render loop that breaks React's event handling for Links.
+
+**Bad Pattern:**
+```javascript
+// DON'T DO THIS - creates infinite loop
+useEffect(() => {
+  if (someCondition) {
+    setCountdownDismissed([]); // Creates NEW array every time
+  }
+}, [countdownDismissed]); // Depends on what it modifies!
+```
+
+**Fix:**
+1. Split into separate effects - one for polling, one for UI state
+2. Use stable computed booleans instead of callbacks in dependency arrays
+3. Guard state updates: `setCountdownDismissed(prev => prev.length > 0 ? [] : prev)`
+4. Use `eslint-disable-next-line react-hooks/exhaustive-deps` with comment explaining why
+
+**Example fix applied to `/books` page:** Separated polling logic (depends on `isGenerating`, `loading`) from countdown modal logic (can skip dependencies it modifies).
 
 ### Supabase
 - Server client: `createClient()` from `@/lib/supabase/server`
