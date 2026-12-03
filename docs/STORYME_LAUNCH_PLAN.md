@@ -547,7 +547,13 @@ Track per book:
   - Added "Forgot password?" link to login page (between label and input)
   - Updated auth callback to handle recovery token type, redirect to reset-password
   - Auto-redirect to /create after successful password reset
-- Next task: A2 (change password on /account page)
+- **A2-A4: Account page features (complete)**
+  - Rewrote /account page with four sections: Profile, Change Password, Change Email, Danger Zone
+  - Profile: Avatar upload (to photos bucket), display name editing, initials fallback
+  - Change Password: Requires current password verification before allowing change
+  - Change Email: Sends verification to new email, shows success state
+  - Preserved existing delete account functionality
+- Next task: A5-A6 (welcome/purchase emails - need Resend setup) or A7 (cookie consent)
 
 ---
 
@@ -560,9 +566,9 @@ Track per book:
 | Priority | Task | Description |
 |----------|------|-------------|
 | ~~A1~~ | ~~#18 Forgot password flow~~ | ✅ DONE - /forgot-password, /reset-password pages |
-| A2 | #19 Change password | Add to /account page |
-| A3 | #20 Change email | Add to /account with verification |
-| A4 | #21 Profile editing | Display name, avatar, preferences |
+| ~~A2~~ | ~~#19 Change password~~ | ✅ DONE - On /account page with current password verification |
+| ~~A3~~ | ~~#20 Change email~~ | ✅ DONE - On /account page with email verification |
+| ~~A4~~ | ~~#21 Profile editing~~ | ✅ DONE - Display name + avatar upload on /account |
 | A5 | #22 Welcome email | Send after verification (needs Resend first) |
 | A6 | #23 Purchase confirmation | Email receipt after Stripe payment |
 | A7 | #28 Cookie consent banner | GDPR compliance, analytics consent |
