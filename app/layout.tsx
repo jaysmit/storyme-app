@@ -49,6 +49,10 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full">
       <body className="min-h-full flex flex-col bg-brand-dark text-text-light">
+        {/* Skip to main content link for keyboard users */}
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
         {children}
         {/* App-wide generation orchestrator - automatically resumes incomplete books */}
         <AuthenticatedOrchestrator />

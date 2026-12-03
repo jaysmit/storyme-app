@@ -1543,7 +1543,7 @@ function CreatePageInner() {
         </div>
       </div>
 
-      <main className="flex-1 py-12 px-6">
+      <main id="main-content" className="flex-1 py-12 px-6">
         <div className="max-w-4xl mx-auto">
           {/* Step 0: Choose Workflow */}
           {currentStep === "choose" && (

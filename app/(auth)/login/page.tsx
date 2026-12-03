@@ -155,7 +155,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-brand-dark flex flex-col">
       <Header theme="dark" />
 
-      <main className="flex-1 flex items-center justify-center px-6 py-12">
+      <main id="main-content" className="flex-1 flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-md">
           <Suspense fallback={<LoginFormFallback />}>
             <LoginForm />

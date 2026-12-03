@@ -296,7 +296,7 @@ export default function AccountPage() {
     <div className="min-h-screen bg-brand-dark flex flex-col">
       <Header />
 
-      <main className="flex-1 py-16 px-6">
+      <main id="main-content" className="flex-1 py-16 px-6">
         <div className="max-w-2xl mx-auto space-y-8">
           <h1 className="text-4xl font-black text-white">Account Settings</h1>
 

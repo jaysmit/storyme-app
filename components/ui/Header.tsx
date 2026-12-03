@@ -210,6 +210,9 @@ export default function Header({ theme = "dark" }: HeaderProps) {
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 className="flex items-center gap-2 font-bold py-2"
                 style={{ color: textColor }}
+                aria-expanded={showUserMenu}
+                aria-haspopup="true"
+                aria-label={`User menu for ${displayName}`}
               >
                 <div
                   className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold"
@@ -241,6 +244,8 @@ export default function Header({ theme = "dark" }: HeaderProps) {
                 <div
                   className="absolute right-0 top-full mt-2 w-48 rounded-xl shadow-lg z-50 border overflow-hidden"
                   style={{ background: "#1E1B4B", borderColor: "#3D3A6E" }}
+                  role="menu"
+                  aria-orientation="vertical"
                 >
                   <div className="px-4 py-3 border-b" style={{ borderColor: "#3D3A6E" }}>
                     <p className="text-sm font-bold text-white truncate">{displayName}</p>
@@ -391,6 +396,8 @@ export default function Header({ theme = "dark" }: HeaderProps) {
           className="md:hidden w-9 h-9 flex items-center justify-center"
           onClick={() => setShowMobileMenu(!showMobileMenu)}
           style={{ color: textColor }}
+          aria-expanded={showMobileMenu}
+          aria-label={showMobileMenu ? "Close menu" : "Open menu"}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             {showMobileMenu ? (
