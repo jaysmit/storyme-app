@@ -6,6 +6,7 @@ import { DebugConsole } from "@/components/DebugConsole";
 import { ToastContainer } from "@/components/ui/Toast";
 import { CookieConsent } from "@/components/CookieConsent";
 import { ConsentAnalytics } from "@/components/ConsentAnalytics";
+import { InstallPrompt } from "@/components/InstallPrompt";
 
 export const metadata: Metadata = {
   title: {
@@ -35,7 +36,8 @@ export const metadata: Metadata = {
     follow: true,
   },
   icons: {
-    icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2314163A'/%3E%3Cpath d='M7 12c4-2 9-2 13 2v17c-4-3-9-3-13-1z M33 12c-4-2-9-2-13 2v17c4-3 9-3 13-1z' fill='none' stroke='%23F4C95D' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E",
+    icon: "/icon-192.png",
+    apple: "/apple-touch-icon.png",
   },
 };
 
@@ -58,6 +60,8 @@ export default function RootLayout({
         </Suspense>
         {/* Cookie consent banner */}
         <CookieConsent />
+        {/* PWA install prompt */}
+        <InstallPrompt />
         {/* Vercel Analytics & Speed Insights - only loaded with consent */}
         <ConsentAnalytics />
       </body>
