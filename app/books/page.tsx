@@ -434,26 +434,9 @@ function BooksPageContent() {
   const [showCountdownModal, setShowCountdownModal] = useState(false);
   const [countdownSeconds, setCountdownSeconds] = useState(120);
   const [countdownBookTitle, setCountdownBookTitle] = useState("");
-  const [countdownDismissed, setCountdownDismissed] = useState<string[]>(() => {
-    // Initialize from localStorage on client
-    if (typeof window !== "undefined") {
-      const dismissed = localStorage.getItem("countdownDismissed");
-      if (dismissed) {
-        try {
-          const { bookIds, timestamp } = JSON.parse(dismissed);
-          // Clear if older than 1 hour (allow showing for new books)
-          if (Date.now() - timestamp > 60 * 60 * 1000) {
-            localStorage.removeItem("countdownDismissed");
-            return [];
-          }
-          return bookIds as string[];
-        } catch {
-          return [];
-        }
-      }
-    }
-    return [];
-  });
+  // Initialize with empty array to avoid hydration mismatch
+  // localStorage is read in useEffect after hydration
+  const [countdownDismissed, setCountdownDismissed] = useState<string[]>([]);
   const [autoPreviewHandled, setAutoPreviewHandled] = useState(false);
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
   const [regenerationErrors, setRegenerationErrors] = useState<Record<string, string>>({});
@@ -462,6 +445,24 @@ function BooksPageContent() {
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const triggerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const lastTriggerRef = useRef<number>(0);
+
+  // Load dismissed book IDs from localStorage after hydration
+  useEffect(() => {
+    const dismissed = localStorage.getItem("countdownDismissed");
+    if (dismissed) {
+      try {
+        const { bookIds, timestamp } = JSON.parse(dismissed);
+        // Clear if older than 1 hour
+        if (Date.now() - timestamp > 60 * 60 * 1000) {
+          localStorage.removeItem("countdownDismissed");
+        } else {
+          setCountdownDismissed(bookIds as string[]);
+        }
+      } catch {
+        // Invalid data, ignore
+      }
+    }
+  }, []);
 
   // Check if any books need generation (generating or with pending pages)
   const hasGeneratingBooks = useCallback(() => {
