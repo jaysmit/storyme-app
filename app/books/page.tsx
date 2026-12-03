@@ -402,6 +402,7 @@ function BookCard({
             <>
               <Link
                 href={`/create?book=${book.id}`}
+                prefetch={false}
                 className="flex-1 px-4 py-2.5 bg-accent-gold text-brand-dark font-bold rounded-full text-center hover:bg-accent-gold-light transition-colors text-sm"
               >
                 Generate Book
@@ -418,6 +419,7 @@ function BookCard({
             <>
               <Link
                 href={`/book/${book.id}/print`}
+                prefetch={false}
                 className="flex-1 px-4 py-2.5 bg-accent-gold text-brand-dark font-bold rounded-full text-center hover:bg-accent-gold-light transition-colors text-sm"
               >
                 Print Book
@@ -1038,6 +1040,7 @@ function BooksPageContent() {
             </div>
             <Link
               href="/create"
+              prefetch={false}
               className="px-6 py-3 bg-accent-gold text-brand-dark font-extrabold rounded-full hover:bg-accent-gold-light transition-colors flex items-center gap-2"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -1061,6 +1064,7 @@ function BooksPageContent() {
               </p>
               <Link
                 href="/create"
+                prefetch={false}
                 className="inline-block bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors"
               >
                 Create a Book
