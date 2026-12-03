@@ -650,4 +650,55 @@ Once B1 is complete, welcome and purchase confirmation emails will start working
 
 ---
 
+## 12. Tomorrow's Task Queue (2026-12-04)
+
+### Priority Tasks
+
+| # | Task | Description | Notes |
+|---|------|-------------|-------|
+| 1 | **Enable email verification** | Turn on "Confirm email" in Supabase Auth settings | After friend finishes testing |
+| 2 | **B2: Supabase email templates** | Customize verification/reset email templates | Optional but professional |
+| 3 | **Book Editor Page (new feature)** | Full editor for completed books | See details below |
+| 4 | **L5.4: Mobile testing** | End-to-end flow on real device | Required for beta |
+| 5 | **Test emails** | Verify welcome + purchase emails work | Now that Resend is live |
+
+### Book Editor Page Feature (Task #3)
+
+**Purpose:** After a book is fully generated, users will want to make changes to individual pages.
+
+**Core Requirements:**
+- Access from /books page for completed books ("Edit Book" button)
+- Full-page editor at `/book/[id]/edit` (extends existing edit page)
+- Navigate through all pages with thumbnails
+- Per-page regeneration with edit instructions
+- **Free edit tokens included with each book** (e.g., 3-5 free regenerations)
+- After free edits exhausted, requires tokens
+
+**Database Changes Needed:**
+- Add `free_edits_remaining` column to books table (default: 3-5)
+- Decrement on each regeneration
+- Track in generation_logs
+
+**UI Components:**
+- Page navigator with thumbnails
+- Edit instructions textarea
+- "Regenerate" button showing cost (Free or 1 token)
+- Version history to revert changes
+- Save/done button
+
+**Existing Infrastructure:**
+- `/book/[id]/edit` page exists (text overlays + image regeneration)
+- `/api/books/[id]/retry-page` endpoint exists for regeneration
+- Version history already implemented (PageVersion type)
+
+### Quick Wins (If Time Permits)
+
+| Task | Description |
+|------|-------------|
+| Simplify token display | On books page after script approval, only show generation cost |
+| Test countdown timers | Verify no React navigation issues |
+| B4: Sentry setup | Error monitoring (if owner provides DSN) |
+
+---
+
 **End of plan.**

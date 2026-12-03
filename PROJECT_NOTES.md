@@ -240,6 +240,48 @@ vercel logs storyme-app-roan.vercel.app --follow
 - [x] Header navigation updated with "My Books" link
 - [x] Error states and loading indicators throughout
 
+### Recent Changes (2026-12-03 Evening) - Email System & Countdown Timers
+
+- [x] **GenerationCountdown Component** (`components/GenerationCountdown.tsx`)
+  - Countdown timer that persists across page refresh using localStorage
+  - Shows estimated time remaining, switches to "Almost there..." when overtime
+  - Storage keys: `fableandme-gen-character-{id}`, `fableandme-gen-book-edit-{bookId}-page-{pageNumber}`
+  - Helper functions: `startGenerationTimer()`, `clearGenerationTimer()`, `isGenerationInProgress()`
+
+- [x] **Countdown Timer Integration**
+  - Characters page: Shows countdown during caricature generation
+  - Book edit page: Shows countdown during image regeneration
+  - **Note:** Previous timers caused navigation issues (useEffect loops) - monitor for issues
+
+- [x] **Welcome Email (A5)** - `lib/email.ts`
+  - `sendWelcomeEmail()` function with branded HTML template
+  - Sent after email verification via auth callback
+  - Mentions 5 free tokens and getting started steps
+
+- [x] **Purchase Confirmation Email (A6)** - `lib/email.ts`
+  - `sendPurchaseConfirmationEmail()` function with receipt format
+  - Shows pack name, tokens, loyalty bonus, amount paid, new balance
+  - Integrated into Stripe webhook
+
+- [x] **Resend Setup (B1) - COMPLETE**
+  - Domain verified: fableandme.com (Tokyo region)
+  - API key added to Vercel: RESEND_API_KEY
+  - All email functions now operational
+
+- [x] **Create Page Cleanup**
+  - Removed "Create your own story" CTA section from /create
+  - Removed "Prefer a ready-made story?" section from /create/custom
+
+**Files Changed:**
+- `components/GenerationCountdown.tsx` (new)
+- `app/characters/page.tsx` (countdown integration)
+- `app/book/[id]/edit/BookEditContent.tsx` (countdown integration)
+- `app/auth/callback/route.ts` (welcome email)
+- `app/api/stripe/webhook/route.ts` (purchase email)
+- `lib/email.ts` (new email functions)
+- `app/create/page.tsx` (removed CTA)
+- `app/create/custom/page.tsx` (removed prefer section)
+
 ### Recent Changes (2026-12-03) - Email Verification & Navigation Fix
 
 - [x] **Navigation Fix** - /books page Links weren't navigating
