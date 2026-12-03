@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Analytics } from "@vercel/analytics/react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { AuthenticatedOrchestrator } from "@/components/AuthenticatedOrchestrator";
 import { DebugConsole } from "@/components/DebugConsole";
 import { ToastContainer } from "@/components/ui/Toast";
+import { CookieConsent } from "@/components/CookieConsent";
+import { ConsentAnalytics } from "@/components/ConsentAnalytics";
 
 export const metadata: Metadata = {
   title: {
@@ -56,9 +56,10 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <DebugConsole />
         </Suspense>
-        {/* Vercel Analytics & Speed Insights */}
-        <Analytics />
-        <SpeedInsights />
+        {/* Cookie consent banner */}
+        <CookieConsent />
+        {/* Vercel Analytics & Speed Insights - only loaded with consent */}
+        <ConsentAnalytics />
       </body>
     </html>
   );
