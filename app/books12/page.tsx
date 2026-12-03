@@ -95,6 +95,7 @@ function Content() {
 
       {showViewer && (
         <BookViewer
+          title="Test Book"
           pages={[
             { page_number: 0, url: "/images/the-dragon-of-castle-valley.jpg", title: "Cover", story_text: "Test" }
           ]}
