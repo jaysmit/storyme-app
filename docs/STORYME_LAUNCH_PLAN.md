@@ -1,4 +1,4 @@
-# StoryMe — Practical launch and scalability plan
+# Fable & Me — Practical launch and scalability plan
 
 **Version:** 1.2 | **Date:** 2026-12-02 | **Status:** Ready for adoption
 **Location:** `docs/STORYME_LAUNCH_PLAN.md`
@@ -106,7 +106,7 @@ Quick validation that existing system works, not extensive audit.
 1. Create Resend account at resend.com
 2. Add domain and verify (SPF/DKIM)
 3. Add `RESEND_API_KEY` to Vercel env vars
-4. Optionally set `RESEND_FROM_EMAIL` (defaults to noreply@storyme.app)
+4. Optionally set `RESEND_FROM_EMAIL` (defaults to noreply@fableandme.com)
 
 ---
 
@@ -166,7 +166,7 @@ Must complete before public launch. Simplified for beta.
 - [x] Stripe test mode works (or free tokens for testers) - **VERIFIED 2026-12-03**
 - [x] Kill switch exists and tested (L3.7)
 - [x] Privacy policy published (/privacy)
-- [ ] Support email receives messages - needs hello@storyme.com forwarding
+- [ ] Support email receives messages - needs hello@fableandme.com forwarding
 - [ ] Mobile upload flow verified on real device
 - [ ] No critical bugs in core flow
 
@@ -411,7 +411,7 @@ Track per book:
 - **Remaining blockers for beta:**
   - Stripe env vars (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET)
   - Resend env var (RESEND_API_KEY)
-  - Support email forwarding (hello@storyme.com)
+  - Support email forwarding (hello@fableandme.com)
 - **L5.3 Storage policies applied** (migration 023_storage_policies.sql - ran via API)
 - **Additional improvements:**
   - Added coupon redemption to /tokens page
@@ -420,7 +420,7 @@ Track per book:
   - Updated FAQ with token/pricing questions
   - Beta requirement updated: coupon system works as Stripe alternative
 - **Beta status:** 5/6 requirements met, only need support email forwarding
-- Next task: Set up hello@storyme.com email forwarding, then L6 private beta
+- Next task: Set up hello@fableandme.com email forwarding, then L6 private beta
 
 **2026-12-02 (Late night):**
 - **UX improvements:**
@@ -529,6 +529,19 @@ Track per book:
   - Login page already handles verified/error states
 - **Delete button alignment:** Fixed on /create/custom crew cards (now top row with other buttons)
 - **Comprehensive task list created** for launch readiness
+
+**2026-12-03 (Late):**
+- **Rebrand to "Fable & Me"** - App renamed from Story-me, new domain fableandme.com
+- **Updated branding in:**
+  - package.json (name: fableandme)
+  - CLAUDE.md, STORYME_MASTER.md, PROJECT_NOTES.md (titles)
+  - robots.txt (sitemap URL → fableandme.com)
+  - globals.css (comment)
+  - docs/STORYME_LAUNCH_PLAN.md (title + email references)
+- **Already correct:** layout.tsx, manifest.ts, sitemap.ts, Header, Footer, lib/email.ts
+- **Domain:** fableandme.com linked via `vercel domains add` (previous session)
+- Deployed to https://fableandme.com
+- Next task: Continue with Section 11 (A1 - forgot password flow)
 
 ---
 

@@ -1,6 +1,6 @@
-# StoryMe — Master Application Logic & Architecture
+# Fable & Me — Master Application Logic & Architecture
 
-> **Single Source of Truth** for StoryMe's architecture, business logic, image generation rules, character replacement logic, book structure, and ongoing improvements.
+> **Single Source of Truth** for Fable & Me's architecture, business logic, image generation rules, character replacement logic, book structure, and ongoing improvements.
 
 ---
 
@@ -26,7 +26,7 @@
 
 ## 1. Claude's Instructions
 
-Whenever working on the StoryMe application:
+Whenever working on the Fable & Me application:
 
 ### Before Making Changes
 - [ ] Read `STORYME_MASTER.md` if not already read during the current session
@@ -130,7 +130,7 @@ page_number, story_text, master_image_filename, slot_id
 
 ## 4. How Character Replacement Works
 
-This is the core concept of StoryMe. Understanding this is essential.
+This is the core concept of Fable & Me. Understanding this is essential.
 
 ### The Separation Principle
 

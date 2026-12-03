@@ -1,4 +1,4 @@
-# Story-me App Project Notes
+# Fable & Me App Project Notes
 
 ## Overview
 AI-powered children's storybook creator. Users upload photos of family members, which get transformed into storybook characters using DALL-E, then placed into customizable story templates with various art styles.
@@ -860,7 +860,7 @@ GENERATION_CONFIG = {
 - [x] **Navigation**: Updated Footer links (Worlds→Stories, Pricing→Get Tokens, added Create)
 - [x] **Pricing Page**: Added token CTA banner, renamed to "Printed Books (Coming Soon)"
 - [x] **Custom Story**: Increased script countdown from 30s to 40s
-- [x] **Beta Status**: 5/6 requirements met - only need hello@storyme.com email forwarding
+- [x] **Beta Status**: 5/6 requirements met - only need hello@fableandme.com email forwarding
 - [x] **Spending Protection**: Kill switch, daily cap, admin dashboard (L3 complete)
 - [x] **Stripe Integration**: Checkout, webhooks, /tokens page (L4 code complete, needs env vars)
 - [x] **Account Deletion**: /account page with delete functionality

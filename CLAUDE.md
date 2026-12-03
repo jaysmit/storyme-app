@@ -1,4 +1,4 @@
-# StoryMe — Claude Code instructions
+# Fable & Me — Claude Code instructions
 
 ## Document hierarchy
 
