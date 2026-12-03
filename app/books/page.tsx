@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import Link from "next/link";
+// Using regular <a> tags instead of Next.js Link due to hydration issues
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import BookViewer from "@/components/BookViewer";
@@ -352,12 +352,12 @@ function BookCard({
         <div className="flex gap-2">
           {category === "cover" && (
             <>
-              <Link
+              <a
                 href={`/create?book=${book.id}`}
                 className="flex-1 px-4 py-2.5 bg-accent-gold text-brand-dark font-bold rounded-full text-center hover:bg-accent-gold-light transition-colors text-sm"
               >
                 Generate Book
-              </Link>
+              </a>
               <button
                 onClick={() => onPreview(book, category)}
                 className="px-4 py-2.5 border border-brand-purple-muted text-text-muted font-bold rounded-full hover:border-accent-gold hover:text-white transition-colors text-sm"
@@ -368,12 +368,12 @@ function BookCard({
           )}
           {category === "book" && (
             <>
-              <Link
+              <a
                 href={`/book/${book.id}/print`}
                 className="flex-1 px-4 py-2.5 bg-accent-gold text-brand-dark font-bold rounded-full text-center hover:bg-accent-gold-light transition-colors text-sm"
               >
                 Print Book
-              </Link>
+              </a>
               <button
                 onClick={() => onPreview(book, category)}
                 className="px-4 py-2.5 border border-brand-purple-muted text-text-muted font-bold rounded-full hover:border-accent-gold hover:text-white transition-colors text-sm"
@@ -980,7 +980,7 @@ function BooksPageContent() {
                 Your personalized storybooks and covers.
               </p>
             </div>
-            <Link
+            <a
               href="/create"
               className="px-6 py-3 bg-accent-gold text-brand-dark font-extrabold rounded-full hover:bg-accent-gold-light transition-colors flex items-center gap-2"
             >
@@ -988,7 +988,7 @@ function BooksPageContent() {
                 <path d="M12 5v14M5 12h14" />
               </svg>
               New Book
-            </Link>
+            </a>
           </div>
 
           {loading ? (
@@ -1003,12 +1003,12 @@ function BooksPageContent() {
               <p className="text-text-muted mb-6">
                 Create your first personalized storybook!
               </p>
-              <Link
+              <a
                 href="/create"
                 className="inline-block bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors"
               >
                 Create a Book
-              </Link>
+              </a>
             </div>
           ) : (
             <div className="space-y-12">
