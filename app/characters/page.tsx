@@ -68,9 +68,12 @@ export default function CharactersPage() {
       if (res.ok) {
         const data = await res.json();
         setCharacters(data.characters || []);
+      } else {
+        showError("Failed to Load", "Could not load your characters. Please refresh the page.");
       }
     } catch (error) {
       console.error("Failed to fetch characters:", error);
+      showError("Connection Error", "Could not connect to server. Please check your internet connection.");
     }
     setLoading(false);
   }
@@ -110,6 +113,8 @@ export default function CharactersPage() {
             age: null,
             height_cm: null,
             saving: false,
+            consentGiven: false,
+            consentType: null,
           },
           ...prev,
         ]);
@@ -164,6 +169,9 @@ export default function CharactersPage() {
           petType: petTypeToSave,
           age: pending.age,
           height_cm: pending.height_cm,
+          sex: pending.sex,
+          consentGiven: pending.consentGiven,
+          consentType: pending.consentType,
         }),
       });
 
@@ -182,6 +190,7 @@ export default function CharactersPage() {
       }
     } catch (error) {
       console.error("Failed to save character:", error);
+      showError("Save Failed", "Could not save character. Please try again.");
       setPendingCharacters((prev) =>
         prev.map((p) => (p.id === pending.id ? { ...p, saving: false } : p))
       );
@@ -195,9 +204,12 @@ export default function CharactersPage() {
       const res = await fetch(`/api/characters/${id}`, { method: "DELETE" });
       if (res.ok) {
         setCharacters((prev) => prev.filter((c) => c.id !== id));
+      } else {
+        showError("Delete Failed", "Could not delete character. Please try again.");
       }
     } catch (error) {
       console.error("Failed to delete character:", error);
+      showError("Delete Failed", "Could not delete character. Please try again.");
     }
   }
 
@@ -215,9 +227,12 @@ export default function CharactersPage() {
         setCharacters((prev) =>
           prev.map((c) => (c.id === id ? { ...c, name: editName } : c))
         );
+      } else {
+        showError("Update Failed", "Could not update character name. Please try again.");
       }
     } catch (error) {
       console.error("Failed to update character:", error);
+      showError("Update Failed", "Could not update character name. Please try again.");
     }
 
     setEditingId(null);

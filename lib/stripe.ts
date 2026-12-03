@@ -18,36 +18,53 @@ export function getStripe(): Stripe {
   return stripeClient;
 }
 
-// Token pack pricing - L4.1
+// Token pack pricing - AUD with Beta discount (35% off regular price)
+// Regular prices: Starter $14.99, Family $24.99, Value $39.99
 export const TOKEN_PACKS = [
   {
-    id: "pack_10",
-    name: "Starter Pack",
-    tokens: 10,
-    price: 499, // cents
-    priceDisplay: "$4.99",
-    description: "Perfect for trying out StoryMe",
-    popular: false,
-  },
-  {
-    id: "pack_25",
-    name: "Family Pack",
-    tokens: 25,
-    price: 999, // cents
+    id: "pack_60",
+    name: "Starter",
+    tokens: 60,
+    price: 999, // cents AUD (beta price)
+    regularPrice: 1499, // cents AUD (regular price)
     priceDisplay: "$9.99",
-    description: "Create multiple books",
-    popular: true,
+    regularPriceDisplay: "$14.99",
+    description: "~2 full books (20 pages each)",
+    popular: false,
+    isBeta: true,
+    discount: 35,
   },
   {
-    id: "pack_50",
-    name: "Value Pack",
-    tokens: 50,
-    price: 1799, // cents
-    priceDisplay: "$17.99",
-    description: "Best value for avid creators",
+    id: "pack_120",
+    name: "Family",
+    tokens: 120,
+    price: 1699, // cents AUD (beta price)
+    regularPrice: 2499, // cents AUD (regular price)
+    priceDisplay: "$16.99",
+    regularPriceDisplay: "$24.99",
+    description: "~4 full books - great for families",
+    popular: true,
+    isBeta: true,
+    discount: 32,
+  },
+  {
+    id: "pack_220",
+    name: "Value",
+    tokens: 220,
+    price: 2699, // cents AUD (beta price)
+    regularPrice: 3999, // cents AUD (regular price)
+    priceDisplay: "$26.99",
+    regularPriceDisplay: "$39.99",
+    description: "~7 full books - best value",
     popular: false,
+    isBeta: true,
+    discount: 33,
   },
 ] as const;
+
+// Loyalty program: 15% bonus tokens after 3 purchases
+export const LOYALTY_THRESHOLD = 3;
+export const LOYALTY_BONUS_PERCENT = 15;
 
 export type TokenPackId = typeof TOKEN_PACKS[number]["id"];
 
@@ -61,11 +78,13 @@ export function getTokenPack(packId: string) {
 export async function createCheckoutSession({
   userId,
   packId,
+  customerEmail,
   successUrl,
   cancelUrl,
 }: {
   userId: string;
   packId: TokenPackId;
+  customerEmail?: string;
   successUrl: string;
   cancelUrl: string;
 }): Promise<{ sessionId: string; url: string }> {
@@ -78,10 +97,11 @@ export async function createCheckoutSession({
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
+    customer_email: customerEmail, // Pre-fill email field
     line_items: [
       {
         price_data: {
-          currency: "usd",
+          currency: "aud", // Australian Dollars
           product_data: {
             name: `${pack.name} - ${pack.tokens} Tokens`,
             description: pack.description,

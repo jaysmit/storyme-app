@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { AuthenticatedOrchestrator } from "@/components/AuthenticatedOrchestrator";
 import { DebugConsole } from "@/components/DebugConsole";
@@ -7,25 +9,25 @@ import { ToastContainer } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
   title: {
-    default: "StoryMe — Picture books starring your family",
-    template: "%s | StoryMe",
+    default: "Fable & Me — Picture books starring your family",
+    template: "%s | Fable & Me",
   },
   description: "Turn your kids, grandparents and even the dog into the heroes of their own illustrated storybook. AI-powered personalized children's books in minutes.",
-  keywords: ["children's books", "personalized books", "AI storybooks", "custom picture books", "family stories", "kids books"],
-  authors: [{ name: "StoryMe" }],
-  creator: "StoryMe",
-  metadataBase: new URL("https://storyme-app-roan.vercel.app"),
+  keywords: ["children's books", "personalized books", "AI storybooks", "custom picture books", "family stories", "kids books", "fable and me"],
+  authors: [{ name: "Fable & Me" }],
+  creator: "Fable & Me",
+  metadataBase: new URL("https://fableandme.com"),
   openGraph: {
     type: "website",
     locale: "en_AU",
-    url: "https://storyme-app-roan.vercel.app",
-    siteName: "StoryMe",
-    title: "StoryMe — Picture books starring your family",
+    url: "https://fableandme.com",
+    siteName: "Fable & Me",
+    title: "Fable & Me — Picture books starring your family",
     description: "Turn your kids, grandparents and even the dog into the heroes of their own illustrated storybook.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "StoryMe — Picture books starring your family",
+    title: "Fable & Me — Picture books starring your family",
     description: "Turn your kids, grandparents and even the dog into the heroes of their own illustrated storybook.",
   },
   robots: {
@@ -54,6 +56,9 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <DebugConsole />
         </Suspense>
+        {/* Vercel Analytics & Speed Insights */}
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

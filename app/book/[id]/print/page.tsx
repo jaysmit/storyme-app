@@ -65,7 +65,7 @@ function PrintBookContent() {
           <p className="mt-8 text-text-muted text-sm">
             Want to be notified when printing is available?
             <br />
-            <a href="mailto:hello@storyme.com" className="text-accent-gold hover:underline">
+            <a href="mailto:hello@fableandme.com" className="text-accent-gold hover:underline">
               Contact us
             </a>{" "}
             and we&apos;ll let you know!

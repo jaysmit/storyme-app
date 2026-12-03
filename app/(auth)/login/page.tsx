@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -16,6 +16,15 @@ function LoginForm() {
   const supabase = createClient();
 
   const redirectTo = searchParams.get("redirect") || "/create";
+  const urlError = searchParams.get("error");
+  const verified = searchParams.get("verified");
+
+  // Set initial error from URL
+  useEffect(() => {
+    if (urlError) {
+      setError(urlError);
+    }
+  }, [urlError]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -83,6 +92,12 @@ function LoginForm() {
           />
         </div>
 
+        {verified && (
+          <p className="text-green-400 text-sm text-center bg-green-400/10 py-2 px-4 rounded-lg">
+            Email verified! You can now sign in.
+          </p>
+        )}
+
         {error && (
           <p className="text-accent-pink text-sm text-center">{error}</p>
         )}
@@ -99,7 +114,7 @@ function LoginForm() {
       <p className="text-text-muted text-center mt-6">
         Don&apos;t have an account?{" "}
         <Link
-          href="/register"
+          href={email ? `/register?email=${encodeURIComponent(email)}` : "/register"}
           className="text-accent-gold hover:text-accent-gold-light font-bold"
         >
           Sign up

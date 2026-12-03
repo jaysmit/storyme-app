@@ -75,7 +75,7 @@ export default function FAQPage() {
           <div className="mt-12 text-center">
             <p className="text-text-muted mb-4">Still have questions?</p>
             <a
-              href="mailto:hello@storyme.com"
+              href="mailto:hello@fableandme.com"
               className="inline-block bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full"
             >
               Contact us

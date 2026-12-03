@@ -481,6 +481,16 @@ export default function BookViewer({
           )}
         </div>
 
+        {/* AI Disclaimer */}
+        <div className="px-4 pt-3 text-center">
+          <p className="text-[10px] text-text-muted/70">
+            AI-generated illustrations are artistic interpretations. Likeness may vary.{" "}
+            <a href="/guidelines" target="_blank" className="text-accent-gold/70 hover:text-accent-gold">
+              Learn more
+            </a>
+          </p>
+        </div>
+
         {/* Thumbnails with status indicators */}
         <div className="p-4 border-t border-brand-purple-muted">
           <div className="flex justify-center gap-2 flex-wrap">

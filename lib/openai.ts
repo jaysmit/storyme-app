@@ -124,7 +124,7 @@ export async function generateStoryScript(params: {
   referenceImages?: ReferenceImageInfo[];
   crewReferences?: CrewReference[];
   // New enhanced parameters
-  textLength?: "short" | "medium" | "long";
+  textLength?: number | "short" | "medium" | "long"; // Number of lines (1-10) or legacy preset
   readingAge?: string;
   writingStyle?: string;
   customWritingStyle?: string;
@@ -144,12 +144,18 @@ export async function generateStoryScript(params: {
     ? `- Title: Create an engaging, memorable title based on the story idea below`
     : `- Title: "${params.title}"`;
 
-  // Build text length instruction
-  const textLengthInstruction = {
-    short: "1-2 sentences per page, very brief and simple",
-    medium: "3-4 sentences per page, balanced detail",
-    long: "5-6 sentences per page, more detailed and descriptive"
-  }[params.textLength || "medium"];
+  // Build text length instruction - support both numeric (1-10 lines) and legacy presets
+  let textLengthInstruction: string;
+  if (typeof params.textLength === "number") {
+    const lines = Math.min(Math.max(params.textLength, 1), 10);
+    textLengthInstruction = `exactly ${lines} ${lines === 1 ? "line" : "lines"} of text per page`;
+  } else {
+    textLengthInstruction = {
+      short: "1-2 sentences per page, very brief and simple",
+      medium: "3-4 sentences per page, balanced detail",
+      long: "5-6 sentences per page, more detailed and descriptive"
+    }[params.textLength || "medium"] || "3-4 sentences per page, balanced detail";
+  }
 
   // Build reading age instruction
   const readingAgeInstruction = {

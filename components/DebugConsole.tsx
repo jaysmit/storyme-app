@@ -1,19 +1,35 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 /**
  * DebugConsole - Loads Eruda mobile debugging console
  *
- * Add ?debug=true to any URL to enable on-screen console.
- * Shows console logs, network requests, errors, DOM inspector, etc.
+ * Enabled when:
+ * - ?debug=true in URL
+ * - ?debug=false to explicitly disable
+ * - Automatically on mobile devices (for beta testing)
  *
  * Example: https://storyme-app-roan.vercel.app/create/custom?debug=true
  */
 export function DebugConsole() {
   const searchParams = useSearchParams();
-  const debugEnabled = searchParams.get("debug") === "true";
+  const debugParam = searchParams.get("debug");
+  const [isMobile, setIsMobile] = useState(false);
+
+  // Detect mobile
+  useEffect(() => {
+    const checkMobile = () => {
+      const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+      const isSmallScreen = window.innerWidth < 768;
+      setIsMobile(isTouchDevice && isSmallScreen);
+    };
+    checkMobile();
+  }, []);
+
+  // Enable debug: explicit ?debug=true, or auto on mobile (unless ?debug=false)
+  const debugEnabled = debugParam === "true" || (isMobile && debugParam !== "false");
 
   useEffect(() => {
     if (!debugEnabled) return;

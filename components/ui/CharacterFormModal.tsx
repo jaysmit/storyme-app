@@ -48,6 +48,9 @@ export interface PendingCharacter {
   age: number | null; // Age in years for proportionate sizing
   height_cm: number | null; // Height in centimeters
   saving: boolean;
+  // Consent fields for legal compliance
+  consentGiven: boolean;
+  consentType: "self" | "parent" | "guardian" | "authorized" | null;
 }
 
 interface CharacterFormModalProps {
@@ -73,6 +76,7 @@ export default function CharacterFormModal({
   const [localAge, setLocalAge] = useState<number | null>(null);
   const [localHeight, setLocalHeight] = useState<number | null>(null);
   const [showConfirmClose, setShowConfirmClose] = useState(false);
+  const [consentGiven, setConsentGiven] = useState(false);
 
   // Sync local state when pendingCharacter changes
   useEffect(() => {
@@ -84,6 +88,7 @@ export default function CharacterFormModal({
       setLocalSex(pendingCharacter.sex);
       setLocalAge(pendingCharacter.age);
       setLocalHeight(pendingCharacter.height_cm);
+      setConsentGiven(pendingCharacter.consentGiven || false);
       setShowConfirmClose(false);
     }
   }, [pendingCharacter?.id]);
@@ -124,11 +129,17 @@ export default function CharacterFormModal({
     if (!localName.trim()) return false;
     if (localType === "pet" && !localPetType) return false;
     if (localType === "other" && !localCustomType.trim()) return false;
+    if (!consentGiven) return false; // Consent is required
     return true;
   };
 
   const handleSave = () => {
     if (!isValid()) return;
+    // Determine consent type based on character type and age
+    let consentType: "self" | "parent" | "guardian" | "authorized" = "self";
+    if (localType === "person" && localAge !== null && localAge < 18) {
+      consentType = "parent"; // Assume parent for minors
+    }
     // Update the pending character with local values and trigger save
     const updated: PendingCharacter = {
       ...pendingCharacter,
@@ -139,6 +150,8 @@ export default function CharacterFormModal({
       sex: localType === "person" ? localSex : null, // Only save sex for people
       age: localAge,
       height_cm: localHeight,
+      consentGiven: consentGiven,
+      consentType: consentType,
     };
     onSave(updated);
   };
@@ -181,18 +194,18 @@ export default function CharacterFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/70 backdrop-blur-sm"
         onClick={attemptClose}
       />
 
-      {/* Modal */}
-      <div className="relative bg-brand-purple rounded-3xl overflow-hidden max-w-md w-full shadow-2xl border border-brand-purple-muted">
+      {/* Modal - scrollable on mobile */}
+      <div className="relative bg-brand-purple rounded-3xl overflow-hidden max-w-md w-full shadow-2xl border border-brand-purple-muted max-h-[90vh] overflow-y-auto my-auto">
         {/* Header with image */}
         <div className="relative">
-          <div className="aspect-square max-h-72 bg-brand-dark">
+          <div className="aspect-square max-h-48 sm:max-h-72 bg-brand-dark">
             <img
               src={pendingCharacter.photoBase64}
               alt="New character"
@@ -392,6 +405,39 @@ export default function CharacterFormModal({
               />
             </div>
           )}
+
+          {/* Consent checkbox - required */}
+          <div className="bg-brand-dark/50 rounded-xl p-4 border border-brand-purple-muted">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <div className="pt-0.5">
+                <input
+                  type="checkbox"
+                  checked={consentGiven}
+                  onChange={(e) => setConsentGiven(e.target.checked)}
+                  disabled={pendingCharacter.saving}
+                  className="w-5 h-5 rounded border-brand-purple-muted bg-brand-dark text-accent-gold focus:ring-accent-gold focus:ring-offset-0 cursor-pointer"
+                />
+              </div>
+              <div className="flex-1">
+                <span className="text-white text-sm font-medium block mb-1">
+                  I confirm I have the right to use this photo
+                </span>
+                <span className="text-text-muted text-xs leading-relaxed block">
+                  {localType === "person" && localAge !== null && localAge < 18 ? (
+                    <>I am the parent or legal guardian of this child, or I have obtained written consent from their parent/guardian to create this character.</>
+                  ) : localType === "person" ? (
+                    <>This is my own photo, or I have permission from the person pictured to use their likeness.</>
+                  ) : (
+                    <>I own this photo or have permission to use it.</>
+                  )}
+                  {" "}
+                  <a href="/guidelines" target="_blank" className="text-accent-gold hover:underline">
+                    View content guidelines
+                  </a>
+                </span>
+              </div>
+            </label>
+          </div>
 
           {/* Actions */}
           <div className="flex gap-3 pt-2">

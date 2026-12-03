@@ -128,11 +128,11 @@ Must complete before public launch. Simplified for beta.
 
 ### L4 — Payments with Stripe (O1, O5, O9)
 
-- [x] L4.1 Decide token pack pricing: 10/$4.99, 25/$9.99 (popular), 50/$17.99
+- [x] L4.1 Decide token pack pricing: 60/$9.99, 120/$16.99 (popular), 220/$26.99 AUD (beta pricing with 35% discount)
 - [x] L4.2 Integrate Stripe Checkout (lib/stripe.ts, /api/stripe/checkout)
 - [x] L4.3 Webhook to credit tokens on successful payment (idempotent via stripe:session_id check)
 - [x] L4.4 "Buy tokens" page at /tokens with balance display and pack selection
-- [ ] L4.5 Test: purchase flow, duplicate webhooks, failed payment
+- [x] L4.5 Test: purchase flow, duplicate webhooks, failed payment (tested 2026-12-03)
 
 **Done when:** Can buy tokens and use them to generate books.
 
@@ -163,7 +163,7 @@ Must complete before public launch. Simplified for beta.
 - [x] L5.5 Account deletion implemented (/account page, /api/account/delete)
 
 **Beta launch requires ALL of:**
-- [x] Stripe test mode works (or free tokens for testers) - **coupon system works as alternative**
+- [x] Stripe test mode works (or free tokens for testers) - **VERIFIED 2026-12-03**
 - [x] Kill switch exists and tested (L3.7)
 - [x] Privacy policy published (/privacy)
 - [ ] Support email receives messages - needs hello@storyme.com forwarding
@@ -202,7 +202,27 @@ Do not plan for 1,000+ books/day until L7 proves demand. Revisit:
 - Plan upgrades
 - Physical printing
 - More templates
-- Subscriptions
+
+### L8.S — Subscription model (DEFERRED until L7)
+
+**Monthly subscription concept:** ~$9.99/month (40% savings vs token packs)
+- Included tokens per month (e.g., 50 tokens)
+- Exclusive art styles (subscription-only)
+- Premium AI models (higher quality, subscription-only)
+- Priority generation queue
+- Early access to new features
+
+**Subscription-only features (future):**
+- 3-4 premium art styles (e.g., Realistic Portrait, Oil Painting, Fine Art)
+- Alternative AI image models (when available from OpenAI)
+- HD/print-quality export options
+- Advanced editing tools
+
+**Value for company exit:**
+- Recurring revenue increases company valuation (SaaS multiplier)
+- MRR (Monthly Recurring Revenue) valued higher than one-time purchases
+- Subscriber count = predictable revenue
+- Lower churn = higher lifetime value
 
 ---
 
@@ -223,6 +243,28 @@ The current system uses:
 
 ## 5. Financial model (simplified)
 
+### Token pricing (AUD)
+
+| Pack | Tokens | Beta Price | Regular Price | Discount |
+|------|--------|------------|---------------|----------|
+| Starter | 60 | $9.99 | $14.99 | 35% |
+| Family | 120 | $16.99 | $24.99 | 32% |
+| Value | 220 | $26.99 | $39.99 | 33% |
+
+**Token usage:**
+- 1 character illustration = 1 token
+- 1 book page = 1 token
+- Example 20-page book with 5 characters = ~26 tokens
+
+### Loyalty program
+
+After 3 purchases, users receive **15% bonus tokens** on all future purchases.
+- Tracked via `profiles.purchase_count` column
+- Applied automatically in webhook
+- Incentivizes repeat purchases
+
+### Cost per book
+
 Track per book:
 - Character caricatures (pre-book): ~$0.04-0.08 each
 - Cover generation: ~$0.04
@@ -235,9 +277,21 @@ Track per book:
 - Script: $0.03
 - **Total: ~$0.60**
 
-**Target pricing:** Charge enough for 70%+ margin after AI costs.
-- If cost is $0.60, minimum price ~$2.00
-- Suggested: $4.99-9.99 depending on page count
+### Margins
+
+**Beta pricing (35% discount):**
+- 60 tokens at $9.99 = $0.17/token
+- Cost ~$0.04/token = **~75% margin**
+
+**Post-beta pricing (full price):**
+- 60 tokens at $14.99 = $0.25/token
+- Cost ~$0.04/token = **~85% margin**
+
+**Monthly fixed costs (estimate):**
+- Vercel Pro: ~$20/month
+- Supabase Pro: ~$25/month
+- Domain + email: ~$15/year
+- **~$50/month breakeven at ~$75 revenue**
 
 **Fill in real numbers** from generation_logs during L1.
 
@@ -285,6 +339,9 @@ Track per book:
 | D06 | Defer scale planning until demand proven | Adopted |
 | D07 | Defer capacity testing until pre-launch | Adopted |
 | D08 | Email notifications needed before beta | Adopted |
+| D09 | AUD pricing with 35% beta discount | Adopted |
+| D10 | Loyalty program: 15% bonus after 3 purchases | Adopted |
+| D11 | Subscription model deferred until L7, reserve premium features | Adopted |
 
 ---
 
@@ -388,6 +445,82 @@ Track per book:
   - Created `app/manifest.ts` for web app manifest (needs icon files)
 - Deployed to storyme-app-roan.vercel.app
 - Next task: L6 private beta (pending support email setup by owner)
+
+**2026-12-03:**
+- **Bug fixes:**
+  - Fixed 406 error on profiles is_admin query (Header.tsx: changed `.single()` to `.maybeSingle()`)
+  - Improved character generation error handling - OpenAI credit exhaustion now returns 503 with user-friendly message
+  - Login page passes email to register page via URL params
+  - Register page pre-fills email from URL params
+- **UX improvements:**
+  - Added "Generate Now" button to character cards on create page when illustration is pending
+  - Added "Generate Now" button to custom story page character cards
+  - Debug console auto-enables on mobile devices (can disable with ?debug=false)
+  - Made character form modal scrollable on mobile (max-h-[90vh] with overflow-y-auto)
+- **OpenAI API issue:** Credits exhausted - owner needs to add credits at https://platform.openai.com/settings/organization/billing/
+- **Beta status:** Stripe working (L4.5 verified), but generation blocked by OpenAI credits
+- Deployed to storyme-app-roan.vercel.app
+
+**2026-12-03 (PM):**
+- **New AUD pricing with beta discounts:**
+  - Starter: 60 tokens, $9.99 (was $14.99 regular, 35% off)
+  - Family: 120 tokens, $16.99 (was $24.99 regular, 32% off)
+  - Value: 220 tokens, $26.99 (was $39.99 regular, 33% off)
+  - Currency changed from USD to AUD
+- **Loyalty program implemented:**
+  - 15% bonus tokens after 3 purchases
+  - Migration 024_purchase_count.sql adds purchase_count column to profiles
+  - Webhook updated to track purchase count and apply loyalty bonus
+  - Tokens page shows loyalty progress and bonus status
+- **Stripe checkout improvements:**
+  - Pre-fills email field for logged-in users
+- **Custom story UX:**
+  - Text length changed from presets to numeric input (1-10 lines)
+  - Live example text updates as user changes line count
+  - State preservation when redirecting to buy tokens (localStorage)
+- **Books page:**
+  - Shows elapsed generation timer instead of book emoji
+  - Timer based on timestamp for accurate display after refresh
+- **Subscription roadmap documented (L8.S):**
+  - Monthly subscription concept ~$9.99/month
+  - Subscription-only features reserved: premium art styles, AI models
+  - Value for company exit noted (MRR, SaaS multiplier)
+- **Decisions added:** D09 (AUD pricing), D10 (loyalty program), D11 (subscription deferred)
+- Next task: Deploy changes, test new pricing flow end-to-end
+
+**2026-12-03 (Evening):**
+- **Legal protection implementation - comprehensive suite:**
+  - **Parental consent checkbox:** Added to CharacterFormModal with dynamic text based on character type/age
+  - **Migration 025_consent_tracking.sql:** Added consent_given, consent_timestamp, consent_type columns to characters
+  - **Updated 3 pages:** characters/page.tsx, create/page.tsx, create/custom/page.tsx to pass consent data
+  - **Updated characters API:** Stores consent data with timestamp on character creation
+- **Terms of Service rewritten (14 sections):**
+  - Eligibility (18+), Photo Rights & Consent, AI-Generated Content Disclaimer
+  - Token System & Payments, Refund Policy, Intellectual Property
+  - Prohibited Uses, Limitation of Liability (capped at 12 months paid)
+  - Indemnification, Dispute Resolution (Victoria, Australia), Account Termination
+  - Australian Consumer Law Notice
+- **Privacy Policy rewritten (13 sections):**
+  - Prominent Children's Privacy section
+  - Full data collection disclosure, third-party processors list (Supabase, OpenAI, Stripe, Vercel, Resend)
+  - Data retention periods, Your Privacy Rights, Data Security
+  - Data breach response, International transfers, OAIC contact info
+- **Content Guidelines page created (/guidelines):**
+  - Photo requirements (acceptable vs prohibited)
+  - Story content guidelines, Consent requirements
+  - AI limitations acknowledgment, Content moderation
+  - Reporting and Takedown process, Best practices
+- **AI disclaimers added throughout:**
+  - CaricatureResultModal: inline disclaimer about artistic interpretation
+  - BookViewer: disclaimer above thumbnails
+  - Tokens page: banner with AI-Generated Content notice
+  - Created reusable AIDisclaimer.tsx component
+- **Risk mitigation status:**
+  - HIGH: Children's privacy ✅, Parental consent ✅, AI disclaimer ✅, Refund policy ✅
+  - MEDIUM: Limitation of liability ✅, Indemnification ✅, Arbitration clause ✅
+  - Remaining for later: Business entity (Pty Ltd), Insurance, Legal review
+- Deployed to storyme-app-roan.vercel.app
+- Next task: Test consent flow, consider Phase 2 (business structure, insurance)
 
 ---
 

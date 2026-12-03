@@ -23,7 +23,24 @@ interface ReferenceImage {
   uploadedAt: Date;
 }
 
-// Text length options with examples
+// Generate example text based on number of lines
+function generateExampleText(lines: number): string {
+  const sentences = [
+    "Max found a golden key under the old tree.",
+    "It sparkled brilliantly in the sunlight.",
+    "His heart raced with excitement.",
+    "This key must unlock something special!",
+    "He looked around for a secret door.",
+    "The forest seemed to whisper ancient secrets.",
+    "Birds sang overhead as if cheering him on.",
+    "Max knew this was the start of a great adventure.",
+    "He carefully put the key in his pocket.",
+    "Today was going to be the best day ever!",
+  ];
+  return sentences.slice(0, Math.min(lines, sentences.length)).join(" ");
+}
+
+// Text length options (kept for reference but not used in UI)
 const textLengthOptions = [
   { id: "short", name: "Short", sentences: "1-2 sentences",
     example: "Max found a golden key under the old tree. It sparkled in the sunlight." },
@@ -146,7 +163,7 @@ function CustomStoryPageInner() {
   const styleFileInputRef = useRef<HTMLInputElement>(null);
 
   // New enhanced describe step state
-  const [textLength, setTextLength] = useState<"short" | "medium" | "long">("medium");
+  const [textLinesPerPage, setTextLinesPerPage] = useState<number>(2);
   const [readingAge, setReadingAge] = useState<string>("preschool");
   const [writingStyle, setWritingStyle] = useState<string>("narrative");
   const [customWritingStyle, setCustomWritingStyle] = useState<string>("");
@@ -224,6 +241,93 @@ function CustomStoryPageInner() {
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
+
+  // Save custom story state to localStorage before redirecting to tokens
+  const saveStateForTokenPurchase = useCallback(() => {
+    const state = {
+      currentStep,
+      selectedCharacterIds: Array.from(selectedCharacterIds),
+      orderedCharacterIds,
+      bookTitle,
+      letAIDecideTitle,
+      bookDescription,
+      pageCount,
+      selectedStyle,
+      customStyleDescription,
+      textLinesPerPage,
+      readingAge,
+      writingStyle,
+      customWritingStyle,
+      toneMood,
+      lessonMoral,
+      includeDialogue,
+      avoidTopics,
+      scriptGenerated,
+      savedAt: Date.now(),
+    };
+    localStorage.setItem("customStoryState", JSON.stringify(state));
+    console.log("[saveStateForTokenPurchase] Saved state:", state);
+  }, [
+    currentStep, selectedCharacterIds, orderedCharacterIds, bookTitle, letAIDecideTitle,
+    bookDescription, pageCount, selectedStyle, customStyleDescription, textLinesPerPage,
+    readingAge, writingStyle, customWritingStyle, toneMood, lessonMoral, includeDialogue,
+    avoidTopics, scriptGenerated
+  ]);
+
+  // Restore state after returning from token purchase
+  const restoreStateFromTokenPurchase = useCallback(() => {
+    try {
+      const saved = localStorage.getItem("customStoryState");
+      if (!saved) return false;
+
+      const state = JSON.parse(saved);
+      // Only restore if saved within last hour
+      if (Date.now() - state.savedAt > 60 * 60 * 1000) {
+        localStorage.removeItem("customStoryState");
+        return false;
+      }
+
+      console.log("[restoreStateFromTokenPurchase] Restoring state:", state);
+
+      setCurrentStep(state.currentStep || "crew");
+      setSelectedCharacterIds(new Set(state.selectedCharacterIds || []));
+      setOrderedCharacterIds(state.orderedCharacterIds || []);
+      setBookTitle(state.bookTitle || "");
+      setLetAIDecideTitle(state.letAIDecideTitle || false);
+      setBookDescription(state.bookDescription || "");
+      setPageCount(state.pageCount || 10);
+      setSelectedStyle(state.selectedStyle || null);
+      setCustomStyleDescription(state.customStyleDescription || "");
+      setTextLinesPerPage(state.textLinesPerPage || 2);
+      setReadingAge(state.readingAge || "preschool");
+      setWritingStyle(state.writingStyle || "narrative");
+      setCustomWritingStyle(state.customWritingStyle || "");
+      setToneMood(state.toneMood || "");
+      setLessonMoral(state.lessonMoral || "");
+      setIncludeDialogue(state.includeDialogue ?? true);
+      setAvoidTopics(state.avoidTopics || "");
+      setScriptGenerated(state.scriptGenerated || false);
+
+      // Clear saved state after restoring
+      localStorage.removeItem("customStoryState");
+      return true;
+    } catch (error) {
+      console.error("[restoreStateFromTokenPurchase] Error:", error);
+      localStorage.removeItem("customStoryState");
+      return false;
+    }
+  }, []);
+
+  // Check for return from token purchase
+  useEffect(() => {
+    const success = searchParams.get("success");
+    if (success === "true") {
+      // User just bought tokens, restore their state
+      restoreStateFromTokenPurchase();
+      // Clean URL
+      router.replace("/create/custom");
+    }
+  }, [searchParams, router, restoreStateFromTokenPurchase]);
 
   // Auth check and character fetch
   useEffect(() => {
@@ -328,6 +432,8 @@ function CustomStoryPageInner() {
           height_cm: null,
           sex: null,
           saving: false,
+          consentGiven: false,
+          consentType: null,
         };
         setPendingCharacters((prev) => [...prev, newPending]);
       };
@@ -364,6 +470,8 @@ function CustomStoryPageInner() {
           height_cm: null,
           sex: null,
           saving: false,
+          consentGiven: false,
+          consentType: null,
         };
         setPendingCharacters((prev) => [...prev, newPending]);
       };
@@ -400,6 +508,8 @@ function CustomStoryPageInner() {
           age: pending.age,
           height_cm: pending.height_cm,
           sex: pending.sex,
+          consentGiven: pending.consentGiven,
+          consentType: pending.consentType,
         }),
       });
 
@@ -532,6 +642,7 @@ function CustomStoryPageInner() {
       }
     } catch (err) {
       console.error("[handleCaricatureRegenerate] Failed to regenerate:", err);
+      showError("Regeneration Failed", err instanceof Error ? err.message : "Could not regenerate illustration. Please try again.");
     } finally {
       setGeneratingCharacterId(null);
     }
@@ -541,6 +652,51 @@ function CustomStoryPageInner() {
   const handleCaricatureConfirm = useCallback(() => {
     setShowCaricatureResult(false);
     setCaricatureResultChar(null);
+  }, []);
+
+  // Generate caricature for a character that doesn't have one yet
+  const generateCharacterCaricature = useCallback(async (charId: string) => {
+    console.log("[generateCharacterCaricature] Starting for:", charId);
+    setGeneratingCharacterId(charId);
+
+    // Update local state to show generating
+    setCharacters((prev) =>
+      prev.map((c) => (c.id === charId ? { ...c, generation_status: "generating" } : c))
+    );
+
+    try {
+      const res = await fetch(`/api/characters/${charId}/generate`, {
+        method: "POST",
+      });
+      console.log("[generateCharacterCaricature] Response status:", res.status);
+
+      if (res.ok) {
+        const { character: updatedChar } = await res.json();
+        setCharacters((prev) =>
+          prev.map((c) => (c.id === updatedChar.id ? updatedChar : c))
+        );
+        console.log("[generateCharacterCaricature] Caricature generated successfully");
+        // Open the result modal to show the caricature
+        setCaricatureResultChar(updatedChar);
+        setShowCaricatureResult(true);
+      } else {
+        const errorData = await res.json();
+        const errorMsg = errorData.error || errorData.message || "Unknown error";
+        console.error("[generateCharacterCaricature] Error:", errorMsg);
+        showError("Generation Failed", errorMsg);
+        setCharacters((prev) =>
+          prev.map((c) => (c.id === charId ? { ...c, generation_status: "failed" } : c))
+        );
+      }
+    } catch (error) {
+      console.error("[generateCharacterCaricature] Failed:", error);
+      showError("Generation Failed", error instanceof Error ? error.message : "Could not generate illustration. Please try again.");
+      setCharacters((prev) =>
+        prev.map((c) => (c.id === charId ? { ...c, generation_status: "failed" } : c))
+      );
+    } finally {
+      setGeneratingCharacterId(null);
+    }
   }, []);
 
   const canProceed = () => {
@@ -696,7 +852,7 @@ function CustomStoryPageInner() {
           referenceImages: referenceImagesData,
           crewReferences,
           // New enhanced parameters
-          textLength,
+          textLength: textLinesPerPage,
           readingAge,
           writingStyle,
           customWritingStyle: writingStyle === "custom" ? customWritingStyle : undefined,
@@ -1671,8 +1827,17 @@ function CustomStoryPageInner() {
                                 alt={char.name}
                                 className="w-full h-full object-cover opacity-60"
                               />
-                              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40">
+                              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 gap-2">
                                 <p className="text-white font-bold text-sm">Illustration pending</p>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    generateCharacterCaricature(char.id);
+                                  }}
+                                  className="px-3 py-1.5 bg-accent-gold text-brand-dark text-xs font-bold rounded-full hover:bg-accent-gold-light transition-colors"
+                                >
+                                  Generate Now
+                                </button>
                               </div>
                             </>
                           )}
@@ -1894,32 +2059,34 @@ function CustomStoryPageInner() {
                 </div>
               </div>
 
-              {/* Text Length Slider with Live Preview */}
+              {/* Text Length per Page - Number of Lines */}
               <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
                 <label className="block text-white font-bold mb-3">
-                  Text Length per Page
+                  Lines of Text per Page
                 </label>
-                <div className="flex gap-2 mb-4">
-                  {textLengthOptions.map((option) => (
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
                     <button
-                      key={option.id}
-                      onClick={() => setTextLength(option.id as "short" | "medium" | "long")}
-                      className={`flex-1 py-3 px-4 rounded-xl border-2 transition-all text-center ${
-                        textLength === option.id
-                          ? "border-accent-gold bg-accent-gold/10"
-                          : "border-brand-purple-muted bg-brand-dark hover:border-accent-gold/50"
+                      key={num}
+                      onClick={() => setTextLinesPerPage(num)}
+                      className={`w-12 h-12 rounded-xl border-2 transition-all text-center font-bold ${
+                        textLinesPerPage === num
+                          ? "border-accent-gold bg-accent-gold/10 text-accent-gold"
+                          : "border-brand-purple-muted bg-brand-dark text-white hover:border-accent-gold/50"
                       }`}
                     >
-                      <span className="font-bold text-white block">{option.name}</span>
-                      <span className="text-xs text-text-muted">{option.sentences}</span>
+                      {num}
                     </button>
                   ))}
                 </div>
+                <p className="text-sm text-text-muted mb-4">
+                  {textLinesPerPage === 1 ? "1 line" : `${textLinesPerPage} lines`} per page
+                </p>
                 {/* Live preview */}
                 <div className="bg-brand-dark rounded-xl p-4 border border-brand-purple-muted">
-                  <p className="text-xs text-text-muted uppercase tracking-wide mb-2">Example:</p>
+                  <p className="text-xs text-text-muted uppercase tracking-wide mb-2">Example ({textLinesPerPage} {textLinesPerPage === 1 ? "line" : "lines"}):</p>
                   <p className="text-white text-sm leading-relaxed italic">
-                    &ldquo;{textLengthOptions.find(o => o.id === textLength)?.example}&rdquo;
+                    &ldquo;{generateExampleText(textLinesPerPage)}&rdquo;
                   </p>
                 </div>
               </div>
@@ -4047,12 +4214,17 @@ Use #01, #02 etc. to reference your uploaded images.`}
               </button>
             ) : (
               <div className="space-y-3">
-                <a
-                  href="/tokens"
+                <button
+                  onClick={() => {
+                    // Save state before redirecting
+                    saveStateForTokenPurchase();
+                    // Redirect to tokens page with return URL
+                    router.push("/tokens?return=/create/custom");
+                  }}
                   className="block w-full py-4 bg-accent-gold text-brand-dark rounded-xl font-bold text-lg text-center hover:bg-accent-gold/90 transition-colors"
                 >
                   Buy Tokens
-                </a>
+                </button>
                 <button
                   onClick={() => setShowTokenModal(false)}
                   className="w-full py-3 border border-brand-purple-muted text-white rounded-xl font-medium hover:bg-brand-purple-muted transition-colors"

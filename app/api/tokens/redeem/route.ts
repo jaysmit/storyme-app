@@ -4,8 +4,13 @@ import { addTokens } from "@/lib/tokens";
 
 // Valid coupon codes (in production, these would be in a database)
 const VALID_COUPONS: Record<string, { tokens: number; description: string; maxUses?: number }> = {
+  // Development
   "JAKESFRIEND": { tokens: 100, description: "Development coupon - 100 tokens" },
-  // Add more coupons here as needed
+  // Beta testers
+  "BETA2026": { tokens: 50, description: "Beta tester coupon - 50 tokens" },
+  "FAMILYFUN": { tokens: 25, description: "Family beta coupon - 25 tokens" },
+  "STORYTIME": { tokens: 25, description: "Friend beta coupon - 25 tokens" },
+  "BOOKWORM": { tokens: 25, description: "Beta coupon - 25 tokens" },
 };
 
 // Track coupon usage per user (in production, this would be in a database)

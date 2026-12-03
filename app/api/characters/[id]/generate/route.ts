@@ -8,7 +8,7 @@ import {
   completeGenerationLog,
   failGenerationLog,
 } from "@/lib/generation-logs";
-import { checkSpendingAllowed } from "@/lib/spending-check";
+import { checkSpendingAllowed, checkUserSpendingAllowed, recordUserTokenUsage } from "@/lib/spending-check";
 
 // POST /api/characters/[id]/generate - Generate AI character image from photo
 export async function POST(
@@ -69,6 +69,16 @@ export async function POST(
     return NextResponse.json(
       { error: spendingCheck.reason, spendingBlocked: true },
       { status: 503 }
+    );
+  }
+
+  // Check per-user spending limits (suspension + daily token limit)
+  const userSpendingCheck = await checkUserSpendingAllowed(user.id, tokenCost);
+  if (!userSpendingCheck.allowed) {
+    console.log(`[USER_SPENDING] Character generation blocked for ${user.id}: ${userSpendingCheck.reason}`);
+    return NextResponse.json(
+      { error: userSpendingCheck.reason, userLimitReached: true },
+      { status: 429 }
     );
   }
 
@@ -562,6 +572,9 @@ Before finalising, ensure:
           `Generated illustration for ${character.name}`
         );
 
+        // Record daily usage for per-user limits
+        await recordUserTokenUsage(user.id, tokenCost);
+
         // Complete generation log (retry case)
         if (generationLog) {
           await completeGenerationLog(generationLog.id, {
@@ -595,6 +608,9 @@ Before finalising, ensure:
       `Generated illustration for ${character.name}`
     );
 
+    // Record daily usage for per-user limits
+    await recordUserTokenUsage(user.id, tokenCost);
+
     // Complete generation log
     if (generationLog) {
       await completeGenerationLog(generationLog.id, {
@@ -622,10 +638,27 @@ Before finalising, ensure:
       .update({ generation_status: "failed" })
       .eq("id", id);
 
+    // Check for OpenAI credit exhaustion error
+    const isOpenAICreditError = error instanceof Error &&
+      (error.message.includes("credits remaining") ||
+       error.message.includes("insufficient_quota") ||
+       error.message.includes("credit_balance_exhausted"));
+
     // Fail generation log
     const errorMessage = error instanceof Error ? error.message : "Failed to generate image";
     if (generationLog) {
       await failGenerationLog(generationLog.id, errorMessage);
+    }
+
+    // Return user-friendly message for credit exhaustion
+    if (isOpenAICreditError) {
+      return NextResponse.json(
+        {
+          error: "Image generation service is temporarily unavailable. Please try again later.",
+          code: "service_unavailable",
+        },
+        { status: 503 }
+      );
     }
 
     return NextResponse.json(

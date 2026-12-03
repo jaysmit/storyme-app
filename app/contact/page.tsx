@@ -114,8 +114,8 @@ export default function ContactPage() {
           <div className="mt-8 text-center text-text-muted">
             <p>
               Or email us directly at{" "}
-              <a href="mailto:hello@storyme.com" className="text-accent-gold hover:underline">
-                hello@storyme.com
+              <a href="mailto:hello@fableandme.com" className="text-accent-gold hover:underline">
+                hello@fableandme.com
               </a>
             </p>
           </div>

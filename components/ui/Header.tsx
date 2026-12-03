@@ -54,11 +54,16 @@ export default function Header({ theme = "dark" }: HeaderProps) {
 
     async function checkAdminStatus(userId: string) {
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("profiles")
           .select("is_admin")
           .eq("id", userId)
-          .single();
+          .maybeSingle(); // Use maybeSingle to avoid 406 when no profile exists
+        if (error) {
+          console.log("Admin check error (non-critical):", error.message);
+          setIsAdmin(false);
+          return;
+        }
         setIsAdmin(data?.is_admin === true);
       } catch {
         setIsAdmin(false);
@@ -146,7 +151,7 @@ export default function Header({ theme = "dark" }: HeaderProps) {
           />
         </svg>
         <span className="font-display text-lg md:text-[28px] font-black tracking-tight">
-          StoryMe
+          Fable & Me
         </span>
       </Link>
 

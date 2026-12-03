@@ -10,11 +10,11 @@ export default function Footer() {
             href="/"
             className="font-display text-[28px] font-black text-white no-underline"
           >
-            StoryMe
+            Fable & Me
           </Link>
           <span>Picture books where the people you love are the heroes.</span>
           <span className="text-sm">
-            &copy; 2026 StoryMe
+            &copy; 2026 Fable & Me
           </span>
         </div>
 

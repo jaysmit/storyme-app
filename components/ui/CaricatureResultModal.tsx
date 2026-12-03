@@ -503,6 +503,17 @@ export default function CaricatureResultModal({
           )}
         </div>
 
+        {/* AI Disclaimer */}
+        <div className="px-6 py-3 bg-brand-dark/30 border-t border-brand-purple-muted/50">
+          <p className="text-[11px] text-text-muted text-center leading-relaxed">
+            AI-generated illustration is an artistic interpretation, not a photorealistic reproduction.
+            Likeness may vary.{" "}
+            <a href="/guidelines" target="_blank" className="text-accent-gold/80 hover:text-accent-gold">
+              Learn more
+            </a>
+          </p>
+        </div>
+
         {/* Footer */}
         <div className="p-6 border-t border-brand-purple-muted shrink-0">
           <button

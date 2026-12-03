@@ -3,7 +3,9 @@
  *
  * Used by generation routes to verify:
  * 1. Generation is not paused (kill switch)
- * 2. Daily spending cap not exceeded
+ * 2. Global daily spending cap not exceeded
+ * 3. Per-user daily token limit not exceeded
+ * 4. User is not suspended
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -14,6 +16,14 @@ export interface SpendingCheckResult {
   todaySpend: number;
   dailyCap: number;
   isPaused: boolean;
+}
+
+export interface UserSpendingCheckResult {
+  allowed: boolean;
+  reason: string;
+  tokensAvailable: number;
+  dailyLimit: number;
+  tokensUsedToday: number;
 }
 
 /**
@@ -137,4 +147,141 @@ export async function checkSpendingAllowed(): Promise<SpendingCheckResult> {
 export async function isGenerationPaused(): Promise<boolean> {
   const result = await checkSpendingAllowed();
   return result.isPaused;
+}
+
+/**
+ * Check per-user spending limits
+ * Verifies user is not suspended and within daily token limits
+ */
+export async function checkUserSpendingAllowed(
+  userId: string,
+  tokensNeeded: number = 1
+): Promise<UserSpendingCheckResult> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  try {
+    // Get user profile
+    const { data: profile, error } = await supabase
+      .from("profiles")
+      .select("tokens, daily_token_limit, tokens_used_today, last_usage_reset, is_suspended, suspended_reason")
+      .eq("id", userId)
+      .single();
+
+    if (error || !profile) {
+      return {
+        allowed: false,
+        reason: "User profile not found",
+        tokensAvailable: 0,
+        dailyLimit: 0,
+        tokensUsedToday: 0,
+      };
+    }
+
+    // Check if suspended
+    if (profile.is_suspended) {
+      return {
+        allowed: false,
+        reason: profile.suspended_reason || "Account suspended",
+        tokensAvailable: 0,
+        dailyLimit: profile.daily_token_limit || 50,
+        tokensUsedToday: 0,
+      };
+    }
+
+    // Reset daily usage if new day
+    const today = new Date().toISOString().split("T")[0];
+    let tokensUsedToday = profile.tokens_used_today || 0;
+
+    if (profile.last_usage_reset !== today) {
+      tokensUsedToday = 0;
+    }
+
+    // Check if has enough tokens
+    if ((profile.tokens || 0) < tokensNeeded) {
+      return {
+        allowed: false,
+        reason: "Insufficient tokens",
+        tokensAvailable: profile.tokens || 0,
+        dailyLimit: profile.daily_token_limit || 50,
+        tokensUsedToday,
+      };
+    }
+
+    // Check daily limit
+    const dailyLimit = profile.daily_token_limit || 50;
+    if (tokensUsedToday + tokensNeeded > dailyLimit) {
+      return {
+        allowed: false,
+        reason: "Daily generation limit reached. Try again tomorrow.",
+        tokensAvailable: profile.tokens || 0,
+        dailyLimit,
+        tokensUsedToday,
+      };
+    }
+
+    return {
+      allowed: true,
+      reason: "OK",
+      tokensAvailable: profile.tokens || 0,
+      dailyLimit,
+      tokensUsedToday,
+    };
+  } catch (error) {
+    console.error("[USER_SPENDING] Unexpected error:", error);
+    // On unexpected error, allow (global checks will still apply)
+    return {
+      allowed: true,
+      reason: "Error checking user limits",
+      tokensAvailable: 0,
+      dailyLimit: 50,
+      tokensUsedToday: 0,
+    };
+  }
+}
+
+/**
+ * Record token usage for a user (updates daily tracking)
+ */
+export async function recordUserTokenUsage(
+  userId: string,
+  tokensUsed: number
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const today = new Date().toISOString().split("T")[0];
+
+  try {
+    // Get current profile
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("last_usage_reset, tokens_used_today")
+      .eq("id", userId)
+      .single();
+
+    const shouldReset = profile?.last_usage_reset !== today;
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        tokens_used_today: shouldReset ? tokensUsed : (profile?.tokens_used_today || 0) + tokensUsed,
+        last_usage_reset: today,
+      })
+      .eq("id", userId);
+
+    if (error) {
+      console.error("[USER_SPENDING] Error recording usage:", error);
+      return { success: false, error: error.message };
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error("[USER_SPENDING] Unexpected error recording usage:", error);
+    return { success: false, error: "Failed to record usage" };
+  }
 }

@@ -49,6 +49,8 @@ export async function POST(request: NextRequest) {
     let age: number | null;
     let height_cm: number | null;
     let ageGroup: string | null;
+    let consentGiven: boolean;
+    let consentType: string | null;
     let fileBuffer: Buffer;
     let fileExt: string;
     let mimeType: string;
@@ -72,6 +74,8 @@ export async function POST(request: NextRequest) {
       age = body.age ? parseInt(body.age) : null;
       height_cm = body.height_cm ? parseInt(body.height_cm) : null;
       ageGroup = body.ageGroup || deriveAgeGroup(age);
+      consentGiven = body.consentGiven === true;
+      consentType = body.consentType || null;
 
       if (!body.photoBase64 || !name) {
         return NextResponse.json(
@@ -105,6 +109,8 @@ export async function POST(request: NextRequest) {
       const heightStr = formData.get("height_cm") as string | null;
       height_cm = heightStr ? parseInt(heightStr) : null;
       ageGroup = (formData.get("ageGroup") as string | null) || deriveAgeGroup(age);
+      consentGiven = formData.get("consentGiven") === "true";
+      consentType = formData.get("consentType") as string | null;
 
       if (!file || !name) {
         return NextResponse.json(
@@ -160,6 +166,15 @@ export async function POST(request: NextRequest) {
     }
     if (height_cm !== null) {
       baseData.height_cm = height_cm;
+    }
+
+    // Add consent tracking (required for legal compliance)
+    baseData.consent_given = consentGiven;
+    if (consentGiven) {
+      baseData.consent_timestamp = new Date().toISOString();
+    }
+    if (consentType) {
+      baseData.consent_type = consentType;
     }
 
     let character;

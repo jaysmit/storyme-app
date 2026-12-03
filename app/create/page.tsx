@@ -129,6 +129,7 @@ function Step5GenerateBook({
       router.push("/books");
     } catch (err) {
       console.error("Failed to start generation:", err);
+      showError("Generation Failed", err instanceof Error ? err.message : "Could not start book generation. Please try again.");
       setIsStarting(false);
     }
   };
@@ -496,6 +497,7 @@ function CreatePageInner() {
         }
       } catch (error) {
         console.error("Failed to fetch stories:", error);
+        showError("Failed to Load", "Could not load stories. Please refresh the page.");
       }
       setLoadingStories(false);
 
@@ -653,6 +655,7 @@ function CreatePageInner() {
         setResumingBook(false);
       } catch (error) {
         console.error("Error resuming book:", error);
+        showError("Failed to Resume", "Could not resume your book. Please try again.");
         setResumingBook(false);
       }
     }
@@ -755,9 +758,12 @@ function CreatePageInner() {
               : c
           )
         );
+      } else {
+        showError("Update Failed", "Could not update character. Please try again.");
       }
     } catch (error) {
       console.error("Failed to update character:", error);
+      showError("Update Failed", "Could not update character. Please try again.");
     }
 
     setEditingCharacterId(null);
@@ -780,9 +786,12 @@ function CreatePageInner() {
           next.delete(id);
           return next;
         });
+      } else {
+        showError("Delete Failed", "Could not delete character. Please try again.");
       }
     } catch (error) {
       console.error("Failed to delete character:", error);
+      showError("Delete Failed", "Could not delete character. Please try again.");
     }
   };
 
@@ -925,6 +934,8 @@ function CreatePageInner() {
             age: null,
             height_cm: null,
             saving: false,
+            consentGiven: false,
+            consentType: null,
           },
         ]);
       };
@@ -963,6 +974,8 @@ function CreatePageInner() {
               age: null,
               height_cm: null,
               saving: false,
+              consentGiven: false,
+              consentType: null,
             },
           ]);
         };
@@ -1016,6 +1029,10 @@ function CreatePageInner() {
           characterType: pending.characterType,
           petType: petTypeToSave,
           age: pending.age,
+          height_cm: pending.height_cm,
+          sex: pending.sex,
+          consentGiven: pending.consentGiven,
+          consentType: pending.consentType,
         }),
       });
 
@@ -1031,12 +1048,14 @@ function CreatePageInner() {
         // Immediately start generation (no analysis step)
         generateCaricature(newChar.id);
       } else {
+        showError("Save Failed", "Could not save character. Please try again.");
         setPendingCharacters((prev) =>
           prev.map((p) => (p.id === pending.id ? { ...p, saving: false } : p))
         );
       }
     } catch (error) {
       console.error("Failed to save character:", error);
+      showError("Save Failed", "Could not save character. Please try again.");
       setPendingCharacters((prev) =>
         prev.map((p) => (p.id === pending.id ? { ...p, saving: false } : p))
       );
@@ -1689,15 +1708,24 @@ function CreatePageInner() {
                                 </div>
                               </>
                             ) : (
-                              // No generated image - show original with pending message
+                              // No generated image - show original with Generate Now button
                               <>
                                 <img
                                   src={char.original_photo_url}
                                   alt={char.name}
                                   className="w-full h-full object-cover opacity-60"
                                 />
-                                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40">
+                                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 gap-2">
                                   <p className="text-white font-bold text-sm">Illustration pending</p>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      generateCaricature(char.id);
+                                    }}
+                                    className="px-3 py-1.5 bg-accent-gold text-brand-dark text-xs font-bold rounded-full hover:bg-accent-gold-light transition-colors"
+                                  >
+                                    Generate Now
+                                  </button>
                                 </div>
                               </>
                             )}

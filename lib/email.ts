@@ -24,7 +24,7 @@ function getResend(): Resend {
 }
 
 // Email from address - must be verified in Resend
-const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "StoryMe <noreply@storyme.app>";
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "Fable & Me <noreply@fableandme.com>";
 
 interface BookCompletionEmailData {
   to: string;
@@ -54,13 +54,13 @@ export async function sendBookCompletionEmail(data: BookCompletionEmailData): Pr
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Your StoryMe Book is Ready!</title>
+  <title>Your Fable & Me Book is Ready!</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #14163A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
   <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
     <!-- Header -->
     <div style="text-align: center; margin-bottom: 32px;">
-      <h1 style="color: #F4C95D; font-size: 28px; margin: 0;">StoryMe</h1>
+      <h1 style="color: #F4C95D; font-size: 28px; margin: 0;">Fable & Me</h1>
     </div>
 
     <!-- Main Card -->
@@ -95,8 +95,8 @@ export async function sendBookCompletionEmail(data: BookCompletionEmailData): Pr
     <!-- Footer -->
     <div style="text-align: center; margin-top: 32px;">
       <p style="color: #6B6999; font-size: 12px; margin: 0;">
-        You received this email because you created a book on StoryMe.<br>
-        <a href="${appUrl}" style="color: #F4C95D;">storyme.app</a>
+        You received this email because you created a book on Fable & Me.<br>
+        <a href="${appUrl}" style="color: #F4C95D;">fableandme.com</a>
       </p>
     </div>
   </div>
@@ -113,7 +113,7 @@ ${data.pageCount} pages of magical illustrations featuring your family are ready
 View your book: ${bookUrl}
 
 ---
-StoryMe - Picture books starring your family
+Fable & Me - Picture books starring your family
       `.trim(),
     });
 
@@ -150,7 +150,7 @@ interface ContactFormEmailData {
 export async function sendContactFormEmail(data: ContactFormEmailData): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResend();
-    const supportEmail = process.env.SUPPORT_EMAIL || "hello@storyme.com";
+    const supportEmail = process.env.SUPPORT_EMAIL || "hello@fableandme.com";
 
     const { error } = await resend.emails.send({
       from: FROM_EMAIL,

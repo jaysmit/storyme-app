@@ -2,8 +2,8 @@ import { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "StoryMe",
-    short_name: "StoryMe",
+    name: "Fable & Me",
+    short_name: "Fable & Me",
     description: "Turn your family into the heroes of their own illustrated storybook",
     start_url: "/",
     display: "standalone",

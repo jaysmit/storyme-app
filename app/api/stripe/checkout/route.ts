@@ -44,11 +44,15 @@ export async function POST(request: NextRequest) {
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
 
+    // Get return URL from request body (for preserving user's location)
+    const returnUrl = body.returnUrl || "/tokens";
+
     const { sessionId, url } = await createCheckoutSession({
       userId: user.id,
       packId,
-      successUrl: `${baseUrl}/tokens?success=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancelUrl: `${baseUrl}/tokens?canceled=true`,
+      customerEmail: user.email || undefined, // Pre-fill email from logged-in user
+      successUrl: `${baseUrl}${returnUrl}${returnUrl.includes("?") ? "&" : "?"}success=true&session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${baseUrl}${returnUrl}${returnUrl.includes("?") ? "&" : "?"}canceled=true`,
     });
 
     return NextResponse.json({ sessionId, url });

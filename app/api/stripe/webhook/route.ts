@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
-import { constructWebhookEvent } from "@/lib/stripe";
+import { constructWebhookEvent, LOYALTY_THRESHOLD, LOYALTY_BONUS_PERCENT } from "@/lib/stripe";
 import type Stripe from "stripe";
 
 /**
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * Handle successful checkout - credit tokens to user
+ * Handle successful checkout - credit tokens to user with loyalty bonus
  */
 async function handleCheckoutComplete(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -98,12 +98,30 @@ async function handleCheckoutComplete(
     return;
   }
 
+  // Get current purchase count for loyalty bonus calculation
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("purchase_count")
+    .eq("id", userId)
+    .single();
+
+  const currentPurchaseCount = profile?.purchase_count ?? 0;
+  const newPurchaseCount = currentPurchaseCount + 1;
+
+  // Check if user qualifies for loyalty bonus (after this purchase)
+  const qualifiesForBonus = newPurchaseCount >= LOYALTY_THRESHOLD;
+  const bonusTokens = qualifiesForBonus ? Math.floor(tokenCount * LOYALTY_BONUS_PERCENT / 100) : 0;
+  const totalTokens = tokenCount + bonusTokens;
+
+  console.log(`[WEBHOOK] Purchase count: ${currentPurchaseCount} -> ${newPurchaseCount}, ` +
+    `Loyalty bonus: ${qualifiesForBonus ? `${bonusTokens} tokens (${LOYALTY_BONUS_PERCENT}%)` : "not yet eligible"}`);
+
   // Credit tokens using the add_tokens function
   const { data: result, error } = await supabase.rpc("add_tokens", {
     p_user_id: userId,
-    p_amount: tokenCount,
+    p_amount: totalTokens,
     p_action: "purchase",
-    p_description: `stripe:${session.id}`,
+    p_description: `stripe:${session.id}${bonusTokens > 0 ? ` (+${bonusTokens} loyalty bonus)` : ""}`,
   });
 
   if (error) {
@@ -111,9 +129,21 @@ async function handleCheckoutComplete(
     throw error;
   }
 
+  // Increment purchase count
+  const { error: updateError } = await supabase
+    .from("profiles")
+    .update({ purchase_count: newPurchaseCount })
+    .eq("id", userId);
+
+  if (updateError) {
+    console.error("[WEBHOOK] Failed to update purchase count:", updateError);
+    // Don't throw - tokens were already credited, this is non-critical
+  }
+
   const newBalance = Array.isArray(result) ? result[0]?.new_balance : result?.new_balance;
   console.log(
-    `[WEBHOOK] Successfully credited ${tokenCount} tokens to user ${userId}. ` +
+    `[WEBHOOK] Successfully credited ${totalTokens} tokens to user ${userId} ` +
+    `(${tokenCount} base${bonusTokens > 0 ? ` + ${bonusTokens} loyalty bonus` : ""}). ` +
     `New balance: ${newBalance}`
   );
 }
