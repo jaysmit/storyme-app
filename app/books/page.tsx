@@ -976,7 +976,13 @@ function BooksPageContent() {
         <div className="max-w-6xl mx-auto">
           <div className="flex justify-between items-center mb-10">
             <div>
-              <h1 className="text-4xl font-black text-white mb-2">My Books <span className="text-xs text-red-500 font-normal">v1203a</span></h1>
+              <h1 className="text-4xl font-black text-white mb-2">My Books <span className="text-xs text-red-500 font-normal">v1203b</span></h1>
+              <button
+                onClick={() => { alert('CLICK WORKS!'); console.log('TEST CLICK'); }}
+                className="mt-2 px-4 py-2 bg-red-500 text-white rounded"
+              >
+                TEST CLICK ME
+              </button>
               <p className="text-lg text-text-muted">
                 Your personalized storybooks and covers.
               </p>
