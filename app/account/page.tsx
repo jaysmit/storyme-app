@@ -44,6 +44,13 @@ export default function AccountPage() {
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
 
+  // Session management
+  const [sessionInfo, setSessionInfo] = useState<{
+    createdAt: string;
+    lastSignIn: string;
+  } | null>(null);
+  const [signingOutAll, setSigningOutAll] = useState(false);
+
   useEffect(() => {
     async function fetchUser() {
       const { data: { user } } = await supabase.auth.getUser();
@@ -67,10 +74,29 @@ export default function AccountPage() {
         setDisplayName(profileData.name || "");
       }
 
+      // Get session info
+      setSessionInfo({
+        createdAt: user.created_at,
+        lastSignIn: user.last_sign_in_at || user.created_at,
+      });
+
       setLoading(false);
     }
     fetchUser();
   }, [router, supabase]);
+
+  // Sign out all devices
+  const handleSignOutAll = async () => {
+    setSigningOutAll(true);
+    try {
+      await supabase.auth.signOut({ scope: "global" });
+      showSuccess("Signed out", "You have been signed out of all devices");
+      router.push("/login");
+    } catch (error) {
+      showError("Sign out failed", error instanceof Error ? error.message : "Please try again");
+      setSigningOutAll(false);
+    }
+  };
 
   // Profile update
   const handleSaveProfile = async () => {
@@ -474,6 +500,52 @@ export default function AccountPage() {
                 </button>
               </form>
             )}
+          </section>
+
+          {/* Security Section */}
+          <section className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-6">
+            <h2 className="text-xl font-bold text-white mb-6">Security</h2>
+
+            {sessionInfo && (
+              <div className="mb-6 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-text-muted">Account created</span>
+                  <span className="text-white">
+                    {new Date(sessionInfo.createdAt).toLocaleDateString("en-AU", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-text-muted">Last sign in</span>
+                  <span className="text-white">
+                    {new Date(sessionInfo.lastSignIn).toLocaleDateString("en-AU", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="border-t border-brand-purple-muted pt-6">
+              <h3 className="text-sm font-bold text-text-muted mb-2">Sign out everywhere</h3>
+              <p className="text-text-muted text-sm mb-4">
+                Sign out of all devices and browsers where you are currently logged in.
+              </p>
+              <button
+                onClick={handleSignOutAll}
+                disabled={signingOutAll}
+                className="px-6 py-2 border border-brand-purple-muted text-white font-bold rounded-full hover:bg-brand-purple-muted transition-colors disabled:opacity-50"
+              >
+                {signingOutAll ? "Signing out..." : "Sign Out All Devices"}
+              </button>
+            </div>
           </section>
 
           {/* Your Data Section */}
