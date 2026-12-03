@@ -240,6 +240,30 @@ vercel logs storyme-app-roan.vercel.app --follow
 - [x] Header navigation updated with "My Books" link
 - [x] Error states and loading indicators throughout
 
+### Recent Changes (2026-12-03) - Email Verification & Navigation Fix
+
+- [x] **Navigation Fix** - /books page Links weren't navigating
+  - Root cause: useEffect dependency loop constantly re-rendering
+  - Fix: Split into separate effects, used stable computed booleans
+  - Documented in "Common Errors & Fixes" section above
+
+- [x] **Email Verification Improvements**
+  - Success toast on /create when user arrives with ?verified=true
+  - "Resend verification email" button on register page
+  - Login page already handles verified/error states from callback
+
+- [x] **UI Improvements**
+  - Delete button aligned with other buttons on /create/custom crew cards
+  - Non-blocking character regeneration (modal closes, card shows loading)
+  - Removed original photo from CaricatureResultModal (shows only caricature)
+
+- [x] **Code Cleanup**
+  - Deleted test pages (books2-12, myBooks)
+
+- [x] **Launch Prep**
+  - Created 19 tasks for launch readiness (see Section 11 of STORYME_LAUNCH_PLAN.md)
+  - Tasks prioritized: autonomous first, then requiring owner input
+
 ### Recent Changes (2026-12-01) - Character Creation on Custom Story Page
 
 - [x] **Custom Page Step 1: Character Creation**
