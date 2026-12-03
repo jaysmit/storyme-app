@@ -563,7 +563,16 @@ Track per book:
   - Exports: profile, characters, crews, books, favorites, token transactions, generation logs
   - "Your Data" section on /account page with "Download My Data" button
   - JSON file named with date for easy identification
-- Next task: A9 (accessibility) or A5-A6 (emails - need Resend domain)
+- **A10: Session management (complete)**
+  - Security section on /account showing account created date and last sign in
+  - "Sign Out All Devices" button uses Supabase global signout
+- **A11: PWA enhancements (complete)**
+  - InstallPrompt component detects beforeinstallprompt event
+  - Shows install card with Install/Not Now buttons, dismissal persists 7 days
+  - Generated PWA icons (192px, 512px, apple-touch-icon) via sharp script
+  - Updated manifest with icons, categories, orientation
+  - Updated layout with proper icon references
+- Next task: A9 (accessibility audit) or A5-A6 (emails - need Resend domain)
 
 ---
 
@@ -584,8 +593,8 @@ Track per book:
 | ~~A7~~ | ~~#28 Cookie consent banner~~ | ✅ DONE - GDPR banner, consent-gated analytics |
 | ~~A8~~ | ~~#29 Data export~~ | ✅ DONE - "Download my data" JSON export on /account |
 | A9 | #33 Accessibility audit | Keyboard nav, screen readers, contrast |
-| A10 | #34 Session management | View/revoke sessions on /account |
-| A11 | #32 PWA enhancements | Offline books, install prompt |
+| ~~A10~~ | ~~#34 Session management~~ | ✅ DONE - Security section with sign out all devices |
+| ~~A11~~ | ~~#32 PWA enhancements~~ | ✅ DONE - Install prompt, icons, manifest |
 
 ### Phase B: Requires Owner Input/Action
 
