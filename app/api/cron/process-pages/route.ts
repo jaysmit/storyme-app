@@ -122,7 +122,7 @@ export async function GET(request: NextRequest) {
             .eq("id", book.id);
 
           // Trigger the actual generation (fire and forget)
-          const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+          const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
 
           // Don't await - let it run in background
           fetch(`${baseUrl}/api/books/${book.id}/generate-page`, {

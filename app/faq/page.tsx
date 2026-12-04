@@ -8,7 +8,7 @@ const faqs = [
   },
   {
     q: "How much does a book cost?",
-    a: "A typical 10-page book uses about 11 tokens (1 for cover + 10 for interior pages). Token packs start at $4.99 for 10 tokens. Character illustrations created for one book can be reused in future books at no extra cost.",
+    a: "A typical 10-page book uses about 11 tokens (1 for cover + 10 for interior pages). Token packs start at $9.99 AUD for 60 tokens during beta. Character illustrations are reusable - once created, they can appear in unlimited future books at no extra cost.",
   },
   {
     q: "How does the character transformation work?",
@@ -28,7 +28,7 @@ const faqs = [
   },
   {
     q: "Can I make changes after I've created my book?",
-    a: "Yes! You can regenerate individual pages or the cover. Each regeneration uses 1 token.",
+    a: "Yes! Each completed book includes 3 free edits. After that, each page regeneration costs 1 token. You can describe what changes you want and our AI will update the image while keeping your characters looking the same.",
   },
   {
     q: "What if I'm not happy with the character transformation?",
@@ -41,6 +41,14 @@ const faqs = [
   {
     q: "Do tokens expire?",
     a: "No, tokens never expire. Use them whenever you're ready to create.",
+  },
+  {
+    q: "How do I edit a completed book?",
+    a: "Open any completed book and click the Edit button. You can describe changes you want (like 'make the sky more blue' or 'add more stars') and regenerate individual pages. The first 3 edits per book are free!",
+  },
+  {
+    q: "Can I create my own custom story?",
+    a: "Yes! Choose 'Create Your Own Story' on the create page. Describe your story idea, choose an art style, and our AI will write and illustrate a unique book just for your family.",
   },
 ];
 

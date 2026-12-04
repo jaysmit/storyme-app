@@ -159,7 +159,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
     const workerId = generateWorkerId();
 
     console.log(`[custom-story/trigger] Triggering ${pagesToTrigger.length} pages for book ${bookId.substring(0, 8)}...`);

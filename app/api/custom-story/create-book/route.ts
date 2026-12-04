@@ -237,7 +237,7 @@ export async function POST(request: NextRequest) {
     console.log(`[custom-story/create-book] Created book ${book.id}`);
 
     // Trigger initial batch of pages
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
     const workerId = generateWorkerId();
     const initialBatch = pageStatuses.slice(0, GENERATION_CONFIG.DEFAULT_CONCURRENCY);
 

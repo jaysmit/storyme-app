@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
 
     console.log(`[CRON] Found ${books.length} books mid-generation`);
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
     let totalTriggered = 0;
 
     for (const book of books) {

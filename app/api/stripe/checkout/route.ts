@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
 
     // Get return URL from request body (for preserving user's location)
     const returnUrl = body.returnUrl || "/tokens";

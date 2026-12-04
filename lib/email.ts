@@ -41,7 +41,7 @@ interface BookCompletionEmailData {
 export async function sendBookCompletionEmail(data: BookCompletionEmailData): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResend();
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
     const bookUrl = `${appUrl}/book/${data.bookId}`;
 
     const { error } = await resend.emails.send({

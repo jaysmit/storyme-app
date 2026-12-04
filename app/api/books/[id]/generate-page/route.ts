@@ -490,7 +490,7 @@ export async function POST(
 
           if (nonCoverPages.length > 0) {
             console.log(`[CHAIN] Triggering ${nonCoverPages.length} pages (${activeCount} active, ${slotsAvailable} slots, concurrency: ${GENERATION_CONFIG.DEFAULT_CONCURRENCY})`);
-            const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+            const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
 
             // Use waitUntil to ensure chain triggers complete
             const chainPromises = nonCoverPages.map((page) =>
@@ -570,7 +570,7 @@ export async function POST(
         const nonCoverPages = pagesToTrigger.filter(p => p.pageId !== "cover" && p.pageNumber !== 0);
         if (nonCoverPages.length > 0) {
           console.log(`[CHAIN-FAIL] Despite failure, triggering ${nonCoverPages.length} other pages`);
-          const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+          const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
 
           // Use waitUntil for chain triggers on failure path too
           const failChainPromises = nonCoverPages.slice(0, 2).map((page) => // Limit to 2 on failure

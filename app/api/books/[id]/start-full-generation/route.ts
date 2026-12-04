@@ -210,7 +210,7 @@ export async function POST(
 
     // Trigger initial batch of pages to start generation immediately
     // Uses configurable concurrency from GENERATION_CONFIG
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
     const workerId = generateWorkerId();
 
     const initialBatch = pagesToGenerate.slice(0, GENERATION_CONFIG.DEFAULT_CONCURRENCY);

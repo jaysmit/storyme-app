@@ -11,7 +11,7 @@ import { useSearchParams } from "next/navigation";
  * - ?debug=false to explicitly disable
  * - Automatically on mobile devices (for beta testing)
  *
- * Example: https://storyme-app-roan.vercel.app/create/custom?debug=true
+ * Example: https://fableandme.com/create/custom?debug=true
  */
 export function DebugConsole() {
   const searchParams = useSearchParams();

@@ -113,7 +113,7 @@ export async function POST(
 
     // Generate a worker ID for this trigger batch
     const workerId = generateWorkerId();
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
 
     // Trigger generation for each eligible page
     const triggeredPageIds: string[] = [];

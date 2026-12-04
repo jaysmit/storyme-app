@@ -637,7 +637,7 @@ NO TEXT in the image - illustration only.`;
     if (metadata.artStyleData?.reference_image_url) {
       try {
         // Build absolute URL for style reference
-        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
         const styleRefUrl = metadata.artStyleData.reference_image_url.startsWith("http")
           ? metadata.artStyleData.reference_image_url
           : `${baseUrl}${metadata.artStyleData.reference_image_url}`;
@@ -834,7 +834,7 @@ NO TEXT in the image - illustration only.`;
 
     // Trigger next pages if not all complete
     if (!allComplete) {
-      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://storyme-app-roan.vercel.app";
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
       const { pagesToTrigger } = calculatePagesToTrigger(finalPageStatuses, GENERATION_CONFIG.DEFAULT_CONCURRENCY);
 
       // Use waitUntil to ensure chain triggers complete
