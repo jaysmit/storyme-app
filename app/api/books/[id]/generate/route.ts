@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getOpenAI } from "@/lib/openai";
 import { checkTokens, deductTokens } from "@/lib/tokens";
@@ -33,7 +34,7 @@ import {
   type ProcessedImage,
 } from "@/lib/image-processing";
 import { personalizeAllPages } from "@/lib/story-text";
-import { checkSpendingAllowed } from "@/lib/spending-check";
+import { checkSpendingAllowed, checkAndSendSpendingAlert } from "@/lib/spending-check";
 
 // Character from database
 interface CharacterInput {
@@ -701,6 +702,9 @@ async function handleV2Generation(
     });
   }
 
+  // Check if spending alert should be sent (non-blocking)
+  waitUntil(checkAndSendSpendingAlert());
+
   return NextResponse.json({
     book: updatedBook,
     pages: generatedPages,
@@ -1323,6 +1327,9 @@ export async function POST(
         },
       });
     }
+
+    // Check if spending alert should be sent (non-blocking)
+    waitUntil(checkAndSendSpendingAlert());
 
     return NextResponse.json({
       book: updatedBook,

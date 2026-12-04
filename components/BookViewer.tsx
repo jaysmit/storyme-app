@@ -329,9 +329,9 @@ export default function BookViewer({
             {/* Action buttons - icons on mobile, text on desktop */}
             {showActions && bookId && (
               <>
-                {/* Edit button */}
+                {/* Edit button - use /editor for completed books, /edit for covers */}
                 <Link
-                  href={bookCategory === "cover" ? `/book/${bookId}/edit?page=0` : `/book/${bookId}/edit`}
+                  href={bookCategory === "book" ? `/book/${bookId}/editor` : `/book/${bookId}/edit?page=0`}
                   className="p-2 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-full border border-brand-purple-muted text-white hover:border-accent-gold hover:text-accent-gold transition-colors flex items-center gap-1.5"
                   title={bookCategory === "cover" ? "Edit Cover" : "Edit Book"}
                 >

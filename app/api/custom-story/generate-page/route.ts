@@ -5,7 +5,7 @@ import { getOpenAI, artStylePrompts } from "@/lib/openai";
 import { GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/lib/types";
 import { generateWorkerId, generateGenerationId, calculatePagesToTrigger } from "@/lib/generation-manager";
 import { startGenerationLog, completeGenerationLog, failGenerationLog } from "@/lib/generation-logs";
-import { checkSpendingAllowed } from "@/lib/spending-check";
+import { checkSpendingAllowed, checkAndSendSpendingAlert } from "@/lib/spending-check";
 import { sendBookCompletionEmail, isEmailConfigured } from "@/lib/email";
 import { getDefaultHeightFromAge } from "@/lib/book-blueprints";
 import { downloadImage, type ProcessedImage } from "@/lib/image-processing";
@@ -828,6 +828,9 @@ NO TEXT in the image - illustration only.`;
         image_size: isCover ? "1024x1024" : "1536x1024",
       });
     }
+
+    // Check if spending alert should be sent (non-blocking)
+    waitUntil(checkAndSendSpendingAlert());
 
     // Trigger next pages if not all complete
     if (!allComplete) {

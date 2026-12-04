@@ -20,7 +20,7 @@
 
 This is the active implementation checklist. Retain working functionality. Do not restart read-only audits or require historical phase gates. Use the enterprise reference plan's objectives, risks and test ideas selectively when relevant.
 
-**Current task:** All autonomous tasks (A1-A11) COMPLETE. Owner action needed for B1-B8.
+**Current task:** L3 Spending Protection COMPLETE. All autonomous tasks (A1-A11) COMPLETE. Owner action needed for B1-B8.
 **Status:** BLOCKED — waiting for owner to set up Resend (B1) and other external services
 
 For each session:
@@ -118,7 +118,7 @@ Must complete before public launch. Simplified for beta.
 - [x] L3.2 Set daily spend cap in admin dashboard (e.g., $50/day for beta)
 - [x] L3.3 Implement kill switch: admin toggle to pause all generation
 - [x] L3.4 Add daily spend total and kill switch toggle to admin dashboard
-- [ ] L3.5 Alert owner when spend reaches 80% of daily cap
+- [x] L3.5 Alert owner when spend reaches 80% of daily cap (email notification, once per day)
 - [x] L3.6 Limit free character generations: signup bonus only, then require tokens (token system enforced)
 - [x] L3.7 Test: kill switch stops new generation (verified 2026-12-02)
 
@@ -601,6 +601,38 @@ Track per book:
 - **Note on countdown timers:** May need monitoring - previous timer caused navigation issues via useEffect loops. Current implementation uses stable storage keys and proper cleanup.
 - **Email tasks status:** Code complete, requires owner to set up Resend (B1) with RESEND_API_KEY env var
 
+**2026-12-04:**
+- **Fixed popups persistence:**
+  - Cookie consent: Added 500ms delay before showing, starts with null status to prevent flash
+  - Install prompt: Changed from 7-day to 30-day dismissal, added 2-second delay before showing
+- **New Book Editor page (`/book/[id]/editor`):**
+  - Dedicated page for editing completed books (separate from complex `/edit` page)
+  - Scrollable thumbnail strip for all pages with generation status indicators
+  - Large preview with loading state during regeneration
+  - Edit instructions textarea for describing changes
+  - "Regenerate (Free)" or "Regenerate (1 token)" button based on remaining edits
+  - Version history panel with click-to-revert functionality (max 5 versions)
+  - Real-time polling every 3s while pages are regenerating
+  - Toast notifications for start/complete/fail/revert actions
+- **Free edits system:**
+  - Migration 028: Added `free_edits_remaining` column (default 3)
+  - New `/api/books/[id]/editor-regenerate` endpoint handles free edit deduction
+  - Existing completed books set to 3 free edits
+- **Edit instructions for interior pages:**
+  - Added `editInstructions` parameter to `generateSinglePage` function
+  - Both V1 and V2 generation paths append user edit instructions to prompts
+  - Instructions passed through from editor UI to OpenAI API
+- **BookViewer update:** Edit button now links to `/editor` for completed books
+- **L3.5 Spending alert system:**
+  - Added `sendSpendingAlertEmail()` to lib/email.ts for admin notifications
+  - Added `checkAndSendSpendingAlert()` to lib/spending-check.ts
+  - Alert triggers when daily spend >= 80% of cap (configurable via alert_threshold_percent)
+  - Only sends one alert per day (tracks last_alert_date in app_settings)
+  - Integrated into 4 generation routes: cover, page, character, custom-story
+  - Uses `waitUntil()` for non-blocking execution
+- **Editor header:** Now displays book title (extracted from metadata/generation_config)
+- Deployed to fableandme.com
+
 ---
 
 ## 11. Next Session Task Queue
@@ -658,7 +690,7 @@ Once B1 is complete, welcome and purchase confirmation emails will start working
 |---|------|-------------|-------|
 | 1 | **Enable email verification** | Turn on "Confirm email" in Supabase Auth settings | After friend finishes testing |
 | 2 | **B2: Supabase email templates** | Customize verification/reset email templates | Optional but professional |
-| 3 | **Book Editor Page (new feature)** | Full editor for completed books | See details below |
+| ~~3~~ | ~~**Book Editor Page (new feature)**~~ | ~~Full editor for completed books~~ | ✅ DONE 2026-12-04 |
 | 4 | **L5.4: Mobile testing** | End-to-end flow on real device | Required for beta |
 | 5 | **Test emails** | Verify welcome + purchase emails work | Now that Resend is live |
 

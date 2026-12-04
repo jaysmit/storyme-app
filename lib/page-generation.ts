@@ -203,7 +203,8 @@ export async function generateSinglePage(
   pageId: string,
   blueprintBookId: string,
   characters: CharacterInput[],
-  existingNameMapping?: NameMapping
+  existingNameMapping?: NameMapping,
+  editInstructions?: string
 ): Promise<GeneratePageResult> {
   const resolvedBookId = resolveBookId(blueprintBookId);
 
@@ -220,7 +221,8 @@ export async function generateSinglePage(
         userId,
         pageId,
         characters,
-        existingNameMapping
+        existingNameMapping,
+        editInstructions
       );
     }
 
@@ -275,7 +277,14 @@ export async function generateSinglePage(
     }
 
     // Build prompt from blueprint
-    const prompt = buildPromptFromBlueprint(blueprint, page, crewAssignments);
+    let prompt = buildPromptFromBlueprint(blueprint, page, crewAssignments);
+
+    // Append edit instructions if provided (for regeneration with edits)
+    if (editInstructions) {
+      prompt += `\n\n=== USER EDIT REQUEST ===\nThe user has requested these specific changes to the image:\n${editInstructions}\n\nPlease apply these changes while maintaining character likenesses and overall scene composition.`;
+      console.log(`[V1] Edit instructions: ${editInstructions}`);
+    }
+
     console.log(`\n=== GENERATING ${pageId.toUpperCase()} ===`);
     console.log(`Prompt length: ${prompt.length} characters`);
 
@@ -410,7 +419,8 @@ async function generateV2Page(
   userId: string,
   pageId: string,
   characters: CharacterInput[],
-  existingNameMapping?: NameMapping
+  existingNameMapping?: NameMapping,
+  editInstructions?: string
 ): Promise<GeneratePageResult> {
   // V2 pageId format: "page-N" where N is the page number
   const pageNumber = parseInt(pageId.replace("page-", ""), 10);
@@ -489,7 +499,14 @@ async function generateV2Page(
   }
 
   // Build V2 prompt (pass removals for characters to be deleted from scene)
-  const prompt = buildPromptFromV2Blueprint(blueprint, page, assignments, removals);
+  let prompt = buildPromptFromV2Blueprint(blueprint, page, assignments, removals);
+
+  // Append edit instructions if provided (for regeneration with edits)
+  if (editInstructions) {
+    prompt += `\n\n=== USER EDIT REQUEST ===\nThe user has requested these specific changes to the image:\n${editInstructions}\n\nPlease apply these changes while maintaining character likenesses and overall scene composition.`;
+    console.log(`[V2] Edit instructions: ${editInstructions}`);
+  }
+
   console.log(`V2 Prompt length: ${prompt.length} characters`);
 
   const openai = getOpenAI();

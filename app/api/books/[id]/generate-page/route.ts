@@ -21,7 +21,7 @@ import {
   calculatePagesToTrigger,
   logGenerationStatus,
 } from "@/lib/generation-manager";
-import { checkSpendingAllowed } from "@/lib/spending-check";
+import { checkSpendingAllowed, checkAndSendSpendingAlert } from "@/lib/spending-check";
 import { sendBookCompletionEmail, isEmailConfigured } from "@/lib/email";
 
 /**
@@ -330,7 +330,9 @@ export async function POST(
       userId,
       pageId,
       config.bookId,
-      characters
+      characters,
+      undefined,  // existingNameMapping
+      body.editInstructions  // editInstructions
     );
 
     if (result.success && result.url) {
@@ -462,6 +464,9 @@ export async function POST(
           },
         });
       }
+
+      // Check if spending alert should be sent (non-blocking)
+      waitUntil(checkAndSendSpendingAlert());
 
       // Chain trigger: Spawn multiple pending pages to maintain parallelism
       // Uses configurable concurrency from GENERATION_CONFIG

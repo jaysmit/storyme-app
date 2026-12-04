@@ -14,26 +14,34 @@ export function InstallPrompt() {
   const [showPrompt, setShowPrompt] = useState(false);
 
   useEffect(() => {
-    // Check if already dismissed recently (within 7 days)
+    // Check if already dismissed (within 30 days)
     const dismissed = localStorage.getItem(DISMISSED_KEY);
     if (dismissed) {
       const dismissedDate = new Date(dismissed);
       const daysSinceDismissed = (Date.now() - dismissedDate.getTime()) / (1000 * 60 * 60 * 24);
-      if (daysSinceDismissed < 7) {
+      if (daysSinceDismissed < 30) {
+        // Don't even add the event listener if recently dismissed
         return;
       }
     }
 
+    // Small delay to let page settle before showing install prompt
+    let showTimer: NodeJS.Timeout | null = null;
+
     const handler = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setShowPrompt(true);
+      // Delay showing the prompt to avoid interrupting user
+      showTimer = setTimeout(() => {
+        setShowPrompt(true);
+      }, 2000);
     };
 
     window.addEventListener("beforeinstallprompt", handler);
 
     return () => {
       window.removeEventListener("beforeinstallprompt", handler);
+      if (showTimer) clearTimeout(showTimer);
     };
   }, []);
 

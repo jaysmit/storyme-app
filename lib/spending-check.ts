@@ -9,6 +9,7 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { sendSpendingAlertEmail, isEmailConfigured } from "./email";
 
 export interface SpendingCheckResult {
   allowed: boolean;
@@ -283,5 +284,94 @@ export async function recordUserTokenUsage(
   } catch (error) {
     console.error("[USER_SPENDING] Unexpected error recording usage:", error);
     return { success: false, error: "Failed to record usage" };
+  }
+}
+
+/**
+ * Check if spending has reached alert threshold and send notification if needed
+ * Should be called after each successful generation
+ */
+export async function checkAndSendSpendingAlert(): Promise<void> {
+  // Skip if email not configured
+  if (!isEmailConfigured()) {
+    return;
+  }
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  try {
+    // Get spending controls
+    const { data: settings, error: settingsError } = await supabase
+      .from("app_settings")
+      .select("value")
+      .eq("key", "spending_controls")
+      .single();
+
+    if (settingsError || !settings) {
+      return; // No settings configured
+    }
+
+    const controls = settings.value as {
+      generation_paused: boolean;
+      daily_cap_usd: number;
+      alert_threshold_percent: number;
+      last_alert_date?: string;
+    };
+
+    const threshold = controls.alert_threshold_percent || 80;
+    const today = new Date().toISOString().split("T")[0];
+
+    // Check if alert already sent today
+    if (controls.last_alert_date === today) {
+      return; // Already sent today
+    }
+
+    // Get today's spend
+    const { data: todayLogs } = await supabase
+      .from("generation_logs")
+      .select("estimated_cost_usd")
+      .eq("status", "completed")
+      .gte("created_at", `${today}T00:00:00Z`)
+      .lte("created_at", `${today}T23:59:59Z`);
+
+    const todaySpend = (todayLogs || []).reduce(
+      (sum, log) => sum + (log.estimated_cost_usd || 0),
+      0
+    );
+
+    const percentUsed = (todaySpend / controls.daily_cap_usd) * 100;
+
+    // Check if threshold exceeded
+    if (percentUsed >= threshold) {
+      console.log(`[SPENDING] Alert threshold reached: ${percentUsed.toFixed(1)}% >= ${threshold}%`);
+
+      // Send alert email
+      const result = await sendSpendingAlertEmail({
+        todaySpend,
+        dailyCap: controls.daily_cap_usd,
+        percentUsed,
+      });
+
+      if (result.success) {
+        // Update last_alert_date to prevent duplicate alerts today
+        const updatedControls = {
+          ...controls,
+          last_alert_date: today,
+        };
+
+        await supabase
+          .from("app_settings")
+          .update({ value: updatedControls })
+          .eq("key", "spending_controls");
+
+        console.log(`[SPENDING] Alert sent and recorded for ${today}`);
+      }
+    }
+  } catch (error) {
+    console.error("[SPENDING] Error checking spending alert:", error);
+    // Don't throw - this is a non-critical background task
   }
 }

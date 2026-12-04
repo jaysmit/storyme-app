@@ -15,12 +15,22 @@ export function getConsentStatus(): ConsentStatus {
 }
 
 export function CookieConsent() {
-  const [status, setStatus] = useState<ConsentStatus>("pending");
-  const [mounted, setMounted] = useState(false);
+  // Start as null to prevent any flash - only show after confirmed pending
+  const [status, setStatus] = useState<ConsentStatus | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-    setStatus(getConsentStatus());
+    // Small delay to avoid hydration flash and let page settle
+    const timer = setTimeout(() => {
+      const currentStatus = getConsentStatus();
+      // Only set status if truly pending - otherwise stay hidden
+      if (currentStatus === "pending") {
+        setStatus("pending");
+      } else {
+        setStatus(currentStatus);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
   }, []);
 
   const handleAccept = () => {
@@ -35,8 +45,8 @@ export function CookieConsent() {
     setStatus("declined");
   };
 
-  // Don't render on server or if already decided
-  if (!mounted || status !== "pending") {
+  // Don't render until we've checked localStorage, or if already decided
+  if (status !== "pending") {
     return null;
   }
 

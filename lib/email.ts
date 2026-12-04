@@ -380,6 +380,81 @@ Fable & Me - Picture books starring your family
   }
 }
 
+interface SpendingAlertEmailData {
+  todaySpend: number;
+  dailyCap: number;
+  percentUsed: number;
+}
+
+/**
+ * Send spending alert email to admin when daily spend reaches threshold
+ */
+export async function sendSpendingAlertEmail(data: SpendingAlertEmailData): Promise<{ success: boolean; error?: string }> {
+  try {
+    const resend = getResend();
+    const adminEmail = process.env.ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "hello@fableandme.com";
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
+
+    const { error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: adminEmail,
+      subject: `⚠️ Spending Alert: ${data.percentUsed.toFixed(0)}% of daily cap used`,
+      html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+</head>
+<body style="font-family: sans-serif; padding: 20px; background-color: #14163A; color: #FFFFFF;">
+  <div style="max-width: 500px; margin: 0 auto; background-color: #1E2050; padding: 24px; border-radius: 12px;">
+    <h2 style="color: #F4C95D; margin-top: 0;">⚠️ Daily Spending Alert</h2>
+
+    <p style="color: #B8B5D1;">Your Fable & Me generation costs have reached <strong style="color: #F4C95D;">${data.percentUsed.toFixed(0)}%</strong> of the daily cap.</p>
+
+    <div style="background-color: #14163A; padding: 16px; border-radius: 8px; margin: 20px 0;">
+      <p style="margin: 0 0 8px 0; color: #B8B5D1;">Today's Spend: <strong style="color: #FFFFFF;">$${data.todaySpend.toFixed(2)}</strong></p>
+      <p style="margin: 0; color: #B8B5D1;">Daily Cap: <strong style="color: #FFFFFF;">$${data.dailyCap.toFixed(2)}</strong></p>
+    </div>
+
+    <p style="color: #B8B5D1; font-size: 14px;">
+      If spending continues at this rate, generation may be paused when the cap is reached.
+    </p>
+
+    <a href="${appUrl}/admin/spending" style="display: inline-block; background-color: #F4C95D; color: #14163A; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; margin-top: 16px;">
+      View Spending Controls
+    </a>
+  </div>
+</body>
+</html>
+      `,
+      text: `
+⚠️ Daily Spending Alert
+
+Your Fable & Me generation costs have reached ${data.percentUsed.toFixed(0)}% of the daily cap.
+
+Today's Spend: $${data.todaySpend.toFixed(2)}
+Daily Cap: $${data.dailyCap.toFixed(2)}
+
+If spending continues at this rate, generation may be paused when the cap is reached.
+
+View spending controls: ${appUrl}/admin/spending
+      `.trim(),
+    });
+
+    if (error) {
+      console.error("[EMAIL] Failed to send spending alert email:", error);
+      return { success: false, error: error.message };
+    }
+
+    console.log(`[EMAIL] Spending alert sent - ${data.percentUsed.toFixed(0)}% of daily cap used`);
+    return { success: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[EMAIL] Error sending spending alert email:", message);
+    return { success: false, error: message };
+  }
+}
+
 interface ContactFormEmailData {
   name: string;
   email: string;

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getOpenAI, artStylePrompts } from "@/lib/openai";
 import { checkTokens, deductTokens } from "@/lib/tokens";
@@ -8,7 +9,7 @@ import {
   completeGenerationLog,
   failGenerationLog,
 } from "@/lib/generation-logs";
-import { checkSpendingAllowed, checkUserSpendingAllowed, recordUserTokenUsage } from "@/lib/spending-check";
+import { checkSpendingAllowed, checkUserSpendingAllowed, recordUserTokenUsage, checkAndSendSpendingAlert } from "@/lib/spending-check";
 
 // POST /api/characters/[id]/generate - Generate AI character image from photo
 export async function POST(
@@ -589,6 +590,9 @@ Before finalising, ensure:
           });
         }
 
+        // Check if spending alert should be sent (non-blocking)
+        waitUntil(checkAndSendSpendingAlert());
+
         return NextResponse.json({
           character: { ...retryCharacter, physical_description: physicalDescription },
           tokensUsed: tokenCost,
@@ -623,6 +627,9 @@ Before finalising, ensure:
         },
       });
     }
+
+    // Check if spending alert should be sent (non-blocking)
+    waitUntil(checkAndSendSpendingAlert());
 
     return NextResponse.json({
       character: updatedCharacter,

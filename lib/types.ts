@@ -197,6 +197,7 @@ export interface Book {
   generation_config?: GenerationConfig;
   characters_snapshot?: CharacterSnapshot[];
   metadata?: Record<string, unknown>;
+  free_edits_remaining?: number;  // Free image regenerations (default 3 per book)
   created_at: string;
   updated_at: string;
 }
