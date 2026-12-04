@@ -263,22 +263,21 @@ function TokensContent() {
               return (
                 <div
                   key={pack.id}
-                  className={`relative bg-brand-purple-dark rounded-2xl p-6 border transition-all ${
+                  className={`relative bg-brand-purple-dark rounded-2xl p-6 pt-8 border transition-all ${
                     pack.popular
                       ? "border-brand-gold ring-2 ring-brand-gold/20"
                       : "border-brand-purple-muted hover:border-brand-gold/50"
                   }`}
                 >
-                  {/* Beta discount badge */}
-                  {pack.isBeta && (
-                    <div className="absolute -top-3 -right-3 bg-accent-pink text-white text-xs font-bold px-2 py-1 rounded-full">
-                      {pack.discount}% OFF
+                  {/* Badges - positioned to not overlap */}
+                  {pack.popular && (
+                    <div className="absolute -top-3 left-4 bg-brand-gold text-brand-dark text-xs font-bold px-3 py-1 rounded-full z-10">
+                      MOST POPULAR
                     </div>
                   )}
-
-                  {pack.popular && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brand-gold text-brand-dark text-xs font-bold px-3 py-1 rounded-full">
-                      MOST POPULAR
+                  {pack.isBeta && (
+                    <div className="absolute -top-3 right-4 bg-accent-pink text-white text-xs font-bold px-2 py-1 rounded-full z-10">
+                      {pack.discount}% OFF
                     </div>
                   )}
 

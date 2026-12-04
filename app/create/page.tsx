@@ -416,6 +416,46 @@ function CreatePageInner() {
   const [coverApproved, setCoverApproved] = useState(false);
   const [approvingCover, setApprovingCover] = useState(false);
 
+  // Save state before navigating to buy tokens
+  const saveStateForTokenPurchase = useCallback(() => {
+    const state = {
+      currentStep,
+      selectedCharacterIds: Array.from(selectedCharacterIds),
+      orderedCharacterIds,
+      selectedStory,
+      selectedStyle,
+      currentBookId,
+      timestamp: Date.now(),
+    };
+    sessionStorage.setItem("fableandme-create-state", JSON.stringify(state));
+    console.log("[saveStateForTokenPurchase] Saved state:", state);
+  }, [currentStep, selectedCharacterIds, orderedCharacterIds, selectedStory, selectedStyle, currentBookId]);
+
+  // Restore state after returning from token purchase
+  useEffect(() => {
+    const stored = sessionStorage.getItem("fableandme-create-state");
+    if (stored) {
+      try {
+        const state = JSON.parse(stored);
+        // Only restore if saved within last 30 minutes
+        if (Date.now() - state.timestamp < 30 * 60 * 1000) {
+          console.log("[restoreStateFromTokenPurchase] Restoring state:", state);
+          if (state.currentStep) setCurrentStep(state.currentStep);
+          if (state.selectedCharacterIds) setSelectedCharacterIds(new Set(state.selectedCharacterIds));
+          if (state.orderedCharacterIds) setOrderedCharacterIds(state.orderedCharacterIds);
+          if (state.selectedStory) setSelectedStory(state.selectedStory);
+          if (state.selectedStyle) setSelectedStyle(state.selectedStyle);
+          if (state.currentBookId) setCurrentBookId(state.currentBookId);
+          showSuccess("Welcome back!", "Your progress has been restored.");
+        }
+        // Clear the stored state
+        sessionStorage.removeItem("fableandme-create-state");
+      } catch {
+        // Ignore parse errors
+      }
+    }
+  }, []);
+
   // Fetch tokens
   const fetchTokens = async () => {
     try {
@@ -2796,6 +2836,8 @@ function CreatePageInner() {
         tokenCost={getTokenModalCost()}
         currentBalance={tokenBalance}
         loading={tokenModalLoading}
+        returnUrl="/create"
+        onSaveStateBeforePurchase={saveStateForTokenPurchase}
       />
 
       <Footer />

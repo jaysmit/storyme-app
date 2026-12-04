@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 interface TokenConfirmModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -8,6 +10,10 @@ interface TokenConfirmModalProps {
   tokenCost: number;
   currentBalance: number;
   loading?: boolean;
+  /** URL to return to after purchasing tokens */
+  returnUrl?: string;
+  /** Callback to save state before navigating to buy tokens */
+  onSaveStateBeforePurchase?: () => void;
 }
 
 export default function TokenConfirmModal({
@@ -18,11 +24,25 @@ export default function TokenConfirmModal({
   tokenCost,
   currentBalance,
   loading = false,
+  returnUrl,
+  onSaveStateBeforePurchase,
 }: TokenConfirmModalProps) {
+  const router = useRouter();
+
   if (!isOpen) return null;
 
   const hasEnough = currentBalance >= tokenCost;
   const remainingAfter = currentBalance - tokenCost;
+
+  const handleBuyTokens = () => {
+    // Save state before navigating
+    if (onSaveStateBeforePurchase) {
+      onSaveStateBeforePurchase();
+    }
+    // Navigate to tokens page with return URL
+    const url = returnUrl ? `/tokens?return=${encodeURIComponent(returnUrl)}` : "/tokens";
+    router.push(url);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -128,12 +148,12 @@ export default function TokenConfirmModal({
               )}
             </button>
           ) : (
-            <a
-              href="/tokens"
-              className="flex-1 py-3 rounded-full bg-accent-gold text-brand-purple font-bold hover:bg-accent-gold/90 transition-colors text-center no-underline"
+            <button
+              onClick={handleBuyTokens}
+              className="flex-1 py-3 rounded-full bg-accent-gold text-brand-purple font-bold hover:bg-accent-gold/90 transition-colors text-center"
             >
               Buy Tokens
-            </a>
+            </button>
           )}
         </div>
       </div>
