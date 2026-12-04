@@ -54,8 +54,8 @@ interface Book {
 
 type BookCategory = "cover" | "book" | "generating" | "incomplete";
 
-// Enable debug logging for development (disable before production)
-const DEBUG_API = true;
+// Debug logging - set to false for production
+const DEBUG_API = false;
 
 function debugLog(action: string, data?: unknown) {
   if (DEBUG_API) {
