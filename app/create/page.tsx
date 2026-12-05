@@ -126,7 +126,7 @@ function Step5GenerateBook({
     try {
       await startGeneration();
       // Redirect to books page where they can see progress
-      router.push("/books");
+      router.push(`/books?new=${bookId}`);
     } catch (err) {
       console.error("Failed to start generation:", err);
       showError("Generation Failed", err instanceof Error ? err.message : "Could not start book generation. Please try again.");
@@ -319,20 +319,20 @@ function CreatePageInner() {
   // Determine initial step:
   // - If story is pre-selected from URL, start at characters
   // - If crew is passed from custom page, start at story
-  // - Otherwise, start at choose
+  // - Otherwise, start at characters (skip choose step - custom stories have their own page)
   const getInitialStep = (): Step => {
     if (storyFromUrl) return "characters"; // Story pre-selected, choose crew
     if (crewFromUrl) return "story"; // Crew selected, choose story
-    return "choose"; // Start at choose workflow
+    return "characters"; // Start at characters step (skip choose)
   };
 
   const [currentStep, setCurrentStep] = useState<Step>(getInitialStep());
   const [resumingBook, setResumingBook] = useState(false);
 
-  // Reset to choose step when reset param changes (triggered by Create button in header)
+  // Reset to characters step when reset param changes (triggered by Create button in header)
   useEffect(() => {
     if (resetParam) {
-      setCurrentStep("choose");
+      setCurrentStep("characters");
       // Clear the reset param from URL to avoid issues with browser back
       router.replace("/create", { scroll: false });
     }
@@ -715,23 +715,13 @@ function CreatePageInner() {
     resumeBook();
   }, [resumeBookId, user]);
 
-  // If story is pre-selected or coming from custom page, skip the choose step
-  const skipChooseStep = !!storyFromUrl || !!crewFromUrl;
-
-  const steps: { key: Step; label: string; number: number }[] = skipChooseStep
-    ? [
-        { key: "characters", label: "Choose crew", number: 1 },
-        { key: "story", label: "Choose adventure", number: 2 },
-        { key: "preview", label: "Preview cover", number: 3 },
-        { key: "generate", label: "Generate book", number: 4 },
-      ]
-    : [
-        { key: "choose", label: "Create book", number: 1 },
-        { key: "characters", label: "Choose crew", number: 2 },
-        { key: "story", label: "Choose adventure", number: 3 },
-        { key: "preview", label: "Preview cover", number: 4 },
-        { key: "generate", label: "Generate book", number: 5 },
-      ];
+  // Always skip the choose step - custom stories have their own page at /create/custom
+  const steps: { key: Step; label: string; number: number }[] = [
+    { key: "characters", label: "Choose crew", number: 1 },
+    { key: "story", label: "Choose adventure", number: 2 },
+    { key: "preview", label: "Preview cover", number: 3 },
+    { key: "generate", label: "Generate book", number: 4 },
+  ];
 
   const currentStepIndex = steps.findIndex((s) => s.key === currentStep);
 
@@ -1229,7 +1219,7 @@ function CreatePageInner() {
       setGenerationProgress(100);
 
       // Redirect to books page where they can view the cover
-      router.push("/books");
+      router.push(`/books?new=${book.id}`);
     } catch (error) {
       console.error("Book generation error:", error);
       const errorMessage = error instanceof Error ? error.message : "Generation failed";
@@ -1340,7 +1330,7 @@ function CreatePageInner() {
       setGenerationProgress(100);
 
       // Redirect to books page where generation continues
-      router.push("/books");
+      router.push(`/books?new=${book.id}`);
     } catch (error) {
       console.error("Full book generation error:", error);
       const errorMessage = error instanceof Error ? error.message : "Generation failed";
@@ -1389,7 +1379,7 @@ function CreatePageInner() {
       }
 
       // Step 3: Redirect to books page where they can see progress
-      router.push("/books");
+      router.push(`/books?new=${currentBookId}`);
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : "Unknown error";
       setBookError(errorMsg);

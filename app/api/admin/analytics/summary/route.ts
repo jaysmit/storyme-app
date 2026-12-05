@@ -18,15 +18,28 @@ export interface AnalyticsSummary {
   totalUsers: number;
   activeUsersLast7Days: number;
   activeUsersLast30Days: number;
+  deletedAccounts: number;
+
+  // Token metrics
+  totalTokensPurchased: number;
+  totalTokensUsed: number;
+  avgTokensPerUser: number;
 
   // Book metrics
   totalBooks: number;
   completedBooks: number;
   avgPagesPerBook: number;
 
+  // Character metrics
+  totalCharacters: number;
+  avgCharactersPerUser: number;
+
   // Regeneration metrics
   totalRegenerations: number;
   regenerationRate: number;
+
+  // Live metrics
+  liveUsersNow: number;
 
   // Time period
   periodStart: string;
@@ -148,6 +161,11 @@ export async function GET(request: NextRequest) {
       metrics = logMetrics;
     }
 
+    // Get total books count (all books in database)
+    const { count: totalBooksCount } = await supabase
+      .from("books")
+      .select("*", { count: "exact", head: true });
+
     // Get completed books count
     const { count: completedBooksCount } = await supabase
       .from("books")
@@ -173,10 +191,56 @@ export async function GET(request: NextRequest) {
           pagesPerBook.size
         : 0;
 
+    // Get total users count
+    const { count: totalUsersCount } = await supabase
+      .from("profiles")
+      .select("*", { count: "exact", head: true });
+
+    // Get deleted accounts count
+    const { count: deletedAccountsCount } = await supabase
+      .from("profiles")
+      .select("*", { count: "exact", head: true })
+      .not("deleted_at", "is", null);
+
+    // Get total characters
+    const { count: totalCharactersCount } = await supabase
+      .from("characters")
+      .select("*", { count: "exact", head: true });
+
+    // Get token stats from profiles
+    const { data: tokenStats } = await supabase
+      .from("profiles")
+      .select("tokens, tokens_used");
+
+    const totalTokensPurchased = (tokenStats || []).reduce(
+      (sum, p) => sum + (p.tokens || 0) + (p.tokens_used || 0),
+      0
+    );
+    const totalTokensUsed = (tokenStats || []).reduce(
+      (sum, p) => sum + (p.tokens_used || 0),
+      0
+    );
+
+    // Get live users (active in last 5 minutes)
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const { count: liveUsersCount } = await supabase
+      .from("active_sessions")
+      .select("*", { count: "exact", head: true })
+      .gte("last_seen", fiveMinutesAgo);
+
     const summary: AnalyticsSummary = {
       ...metrics,
+      totalUsers: totalUsersCount || metrics.totalUsers || 0,
+      totalBooks: totalBooksCount || 0,
       completedBooks: completedBooksCount || 0,
       avgPagesPerBook,
+      deletedAccounts: deletedAccountsCount || 0,
+      totalTokensPurchased,
+      totalTokensUsed,
+      avgTokensPerUser: totalUsersCount ? totalTokensPurchased / totalUsersCount : 0,
+      totalCharacters: totalCharactersCount || 0,
+      avgCharactersPerUser: totalUsersCount ? (totalCharactersCount || 0) / totalUsersCount : 0,
+      liveUsersNow: liveUsersCount || 0,
       periodStart: startDate || "All time",
       periodEnd: endDate || "Present",
     };

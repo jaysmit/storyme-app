@@ -20,7 +20,7 @@ export default function Error({
       <div className="text-center max-w-md">
         <div className="text-6xl mb-4">
           <svg
-            className="w-20 h-20 mx-auto text-brand-gold"
+            className="w-20 h-20 mx-auto text-accent-gold"
             viewBox="0 0 24 24"
             fill="currentColor"
           >
@@ -36,7 +36,7 @@ export default function Error({
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <button
             onClick={() => reset()}
-            className="px-8 py-3 bg-brand-gold text-brand-dark font-bold rounded-full hover:bg-brand-gold/90 transition-colors"
+            className="px-8 py-3 bg-accent-gold text-brand-dark font-bold rounded-full hover:bg-accent-gold/90 transition-colors"
           >
             Try Again
           </button>
@@ -47,11 +47,16 @@ export default function Error({
             Go Home
           </Link>
         </div>
-        {process.env.NODE_ENV === "development" && error.message && (
+        {error.message && (
           <div className="mt-8 p-4 bg-red-900/30 border border-red-500/30 rounded-lg text-left">
             <p className="text-xs text-red-400 font-mono break-all">
               {error.message}
             </p>
+            {error.digest && (
+              <p className="text-xs text-red-400/70 mt-2">
+                Digest: {error.digest}
+              </p>
+            )}
           </div>
         )}
       </div>

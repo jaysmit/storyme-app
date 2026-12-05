@@ -9,6 +9,7 @@ interface Page {
   url: string;
   title: string;
   story_text?: string;
+  locked?: boolean;
 }
 
 interface TextOverlay {
@@ -52,6 +53,10 @@ interface BookViewerProps {
   onRegenerateAll?: () => void; // Callback to regenerate all missing pages
   isRegenerating?: boolean; // Whether regeneration is in progress
   purchased?: boolean; // If false, show watermarked low-res previews
+  lockedPages?: Page[]; // Additional pages shown as locked thumbnails (for guest preview)
+  totalPages?: number; // Total number of pages (including locked)
+  onLockedPageClick?: (pageNumber: number) => void; // Callback when guest clicks locked page
+  initialPage?: number; // Initial page index to display (for returning from sign-in)
 }
 
 export default function BookViewer({
@@ -72,6 +77,10 @@ export default function BookViewer({
   onRegenerateAll,
   isRegenerating = false,
   purchased = true, // Default to true for backwards compatibility
+  lockedPages = [],
+  totalPages,
+  onLockedPageClick,
+  initialPage = 0,
 }: BookViewerProps) {
   // Get image URL - use preview API for unpurchased books (watermarked, low-res)
   const getImageUrl = useCallback((pageNum: number, originalUrl: string) => {
@@ -80,9 +89,12 @@ export default function BookViewer({
     // Route through preview API for watermarked version
     return `/api/preview-image/${bookId}/${pageNum}`;
   }, [purchased, bookId]);
-  const [currentPage, setCurrentPage] = useState(0);
+  const [currentPage, setCurrentPage] = useState(() => Math.max(0, Math.min(initialPage, pages.length - 1)));
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [showTitles, setShowTitles] = useState(false); // Titles hidden by default
+  const [shareTooltip, setShareTooltip] = useState<string | null>(null);
+  const [showShareMenu, setShowShareMenu] = useState(false);
 
   // Track elapsed time during generation
   useEffect(() => {
@@ -398,6 +410,174 @@ export default function BookViewer({
               </>
             )}
 
+            {/* Share button */}
+            {bookId && (
+              <div className="relative">
+                <button
+                  onClick={async () => {
+                    const shareUrl = `https://fableandme.com/book/${bookId}`;
+                    const shareData = {
+                      title: `Check out "${title}" on Fable & Me`,
+                      text: `I made this personalized storybook! Take a look:`,
+                      url: shareUrl,
+                    };
+
+                    // Try native share API first (mobile)
+                    if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+                      try {
+                        await navigator.share(shareData);
+                        return;
+                      } catch (err) {
+                        // User cancelled or error - fall through to menu
+                        if ((err as Error).name === "AbortError") return;
+                      }
+                    }
+
+                    // Desktop/fallback - show share menu
+                    setShowShareMenu(!showShareMenu);
+                  }}
+                  className="p-2 rounded-lg hover:bg-brand-purple-muted transition-colors text-text-muted hover:text-white"
+                  title="Share book"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="18" cy="5" r="3" />
+                    <circle cx="6" cy="12" r="3" />
+                    <circle cx="18" cy="19" r="3" />
+                    <path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" />
+                  </svg>
+                </button>
+
+                {/* Share menu dropdown */}
+                {showShareMenu && (
+                  <>
+                    {/* Backdrop to close menu */}
+                    <div
+                      className="fixed inset-0 z-10"
+                      onClick={() => setShowShareMenu(false)}
+                    />
+                    <div className="absolute top-full right-0 mt-2 w-56 bg-brand-dark border border-brand-purple-muted rounded-xl shadow-xl z-20 overflow-hidden">
+                      <div className="p-2 border-b border-brand-purple-muted">
+                        <p className="text-xs text-text-muted px-2">Share this book</p>
+                      </div>
+                      <div className="p-1">
+                        {/* WhatsApp */}
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(`Check out "${title}" - a personalized storybook I made! https://fableandme.com/book/${bookId}`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-brand-purple-muted transition-colors"
+                          onClick={() => setShowShareMenu(false)}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-[#25D366] flex items-center justify-center">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
+                              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+                            </svg>
+                          </div>
+                          <span className="text-white font-medium">WhatsApp</span>
+                        </a>
+
+                        {/* Facebook Messenger */}
+                        <a
+                          href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`https://fableandme.com/book/${bookId}`)}&quote=${encodeURIComponent(`Check out "${title}" - a personalized storybook I made!`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-brand-purple-muted transition-colors"
+                          onClick={() => setShowShareMenu(false)}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-[#0084FF] flex items-center justify-center">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
+                              <path d="M12 2C6.477 2 2 6.145 2 11.243c0 2.908 1.438 5.503 3.688 7.199V22l3.405-1.869c.91.252 1.87.388 2.907.388 5.523 0 10-4.145 10-9.243S17.523 2 12 2zm.996 12.439l-2.545-2.717-4.97 2.717 5.465-5.805 2.608 2.717 4.908-2.717-5.466 5.805z"/>
+                            </svg>
+                          </div>
+                          <span className="text-white font-medium">Facebook</span>
+                        </a>
+
+                        {/* Twitter/X */}
+                        <a
+                          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out "${title}" - a personalized storybook I made on @fableandme!`)}&url=${encodeURIComponent(`https://fableandme.com/book/${bookId}`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-brand-purple-muted transition-colors"
+                          onClick={() => setShowShareMenu(false)}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-black flex items-center justify-center">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="white">
+                              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                            </svg>
+                          </div>
+                          <span className="text-white font-medium">X (Twitter)</span>
+                        </a>
+
+                        {/* Email */}
+                        <a
+                          href={`mailto:?subject=${encodeURIComponent(`Check out "${title}" on Fable & Me`)}&body=${encodeURIComponent(`I made this personalized storybook and wanted to share it with you!\n\nhttps://fableandme.com/book/${bookId}`)}`}
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-brand-purple-muted transition-colors"
+                          onClick={() => setShowShareMenu(false)}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-gray-600 flex items-center justify-center">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
+                              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                              <polyline points="22,6 12,13 2,6"/>
+                            </svg>
+                          </div>
+                          <span className="text-white font-medium">Email</span>
+                        </a>
+
+                        {/* Divider */}
+                        <div className="my-1 border-t border-brand-purple-muted" />
+
+                        {/* Copy Link */}
+                        <button
+                          onClick={async () => {
+                            const shareUrl = `https://fableandme.com/book/${bookId}`;
+                            try {
+                              await navigator.clipboard.writeText(shareUrl);
+                              setShareTooltip("Link copied!");
+                              setTimeout(() => setShareTooltip(null), 2000);
+                            } catch {
+                              setShareTooltip("Copy failed");
+                              setTimeout(() => setShareTooltip(null), 2000);
+                            }
+                            setShowShareMenu(false);
+                          }}
+                          className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-brand-purple-muted transition-colors w-full"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-accent-gold/20 flex items-center justify-center">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4C95D" strokeWidth="2">
+                              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                            </svg>
+                          </div>
+                          <span className="text-white font-medium">Copy Link</span>
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {shareTooltip && (
+                  <div className="absolute top-full right-0 mt-1 px-3 py-1.5 bg-brand-dark border border-brand-purple-muted rounded-lg text-sm text-white whitespace-nowrap z-10">
+                    {shareTooltip}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Toggle titles button */}
+            <button
+              onClick={() => setShowTitles(!showTitles)}
+              className={`p-2 rounded-lg transition-colors ${
+                showTitles
+                  ? "bg-accent-gold/20 text-accent-gold"
+                  : "hover:bg-brand-purple-muted text-text-muted hover:text-white"
+              }`}
+              title={showTitles ? "Hide page titles" : "Show page titles"}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M4 7V4h16v3M9 20h6M12 4v16" />
+              </svg>
+            </button>
+
             {/* Fullscreen button */}
             <button
               onClick={() => setIsFullscreen(!isFullscreen)}
@@ -442,7 +622,7 @@ export default function BookViewer({
 
             {/* Page indicator - center bottom of image */}
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 px-4 py-2 rounded-full text-white text-sm font-bold">
-              {page.page_number === 0 ? "Cover" : `Page ${page.page_number}`} of {pages.length - 1}
+              {page.page_number === 0 ? "Cover" : `Page ${page.page_number}`} of {(totalPages ?? pages.length) - 1}
             </div>
 
             {/* Navigation arrows */}
@@ -471,7 +651,7 @@ export default function BookViewer({
           {/* Story text panel - below image (not on cover) */}
           {page.page_number !== 0 && page.story_text && (
             <div className="bg-white p-6 border-t-4 border-accent-gold">
-              {page.title && (
+              {showTitles && page.title && (
                 <h3 className="text-xl font-black text-brand-dark mb-3">{page.title}</h3>
               )}
               <p className="text-brand-dark text-lg leading-relaxed">
@@ -494,6 +674,7 @@ export default function BookViewer({
         {/* Thumbnails with status indicators */}
         <div className="p-4 border-t border-brand-purple-muted">
           <div className="flex justify-center gap-2 flex-wrap">
+            {/* Viewable pages */}
             {pages.map((p, i) => {
               const status = pageStatuses.find((s) => s.pageNumber === p.page_number);
               const isRegenerating = status && regeneratingPages.has(status.pageId);
@@ -568,11 +749,41 @@ export default function BookViewer({
                 </div>
               );
             })}
+
+            {/* Locked pages (for guest preview) */}
+            {lockedPages.map((p) => (
+              <div key={`locked-${p.page_number}`} className="relative group">
+                <button
+                  onClick={() => onLockedPageClick?.(p.page_number)}
+                  className="relative rounded-lg overflow-hidden transition-all opacity-50 hover:opacity-70 grayscale"
+                  title="Sign in to view this page"
+                >
+                  <img
+                    src={getImageUrl(p.page_number, p.url)}
+                    alt={p.title}
+                    className="w-16 h-10 object-cover"
+                  />
+
+                  {/* Page number */}
+                  <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] font-bold text-center py-0.5">
+                    P{p.page_number}
+                  </div>
+
+                  {/* Lock overlay */}
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                  </div>
+                </button>
+              </div>
+            ))}
           </div>
 
           {/* Page indicator and legend */}
           <div className="flex items-center justify-center gap-4 mt-3 text-xs text-text-muted">
-            <span>Page {currentPage + 1} of {pages.length}</span>
+            <span>Page {currentPage + 1} of {totalPages ?? pages.length}</span>
             {pageStatuses.length > 0 && (
               <>
                 <span className="text-brand-purple-muted">|</span>

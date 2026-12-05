@@ -70,14 +70,17 @@ export async function POST(
       console.log(`[retry-page] Regenerating completed page (user requested edit/regeneration)`);
     }
 
-    // Reset page status to pending
+    // Reset page status to pending and clear all claim fields
     pageStatuses[pageIndex] = {
       ...pageStatus,
       status: "pending",
       error: undefined,
       startedAt: undefined,
       completedAt: undefined,
-      // Keep retryCount for tracking
+      claimedBy: undefined,
+      claimedAt: undefined,
+      generationId: undefined,
+      retryCount: (pageStatus.retryCount || 0) + 1,
     };
 
     // Update book

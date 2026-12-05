@@ -1447,7 +1447,8 @@ function CustomStoryPageInner() {
       console.log("[createBookAndGenerate] Book created:", data);
 
       // Redirect to My Books page where user can see generation progress
-      router.push("/books");
+      const newBookId = data.book?.id || data.bookId;
+      router.push(newBookId ? `/books?new=${newBookId}` : "/books");
     } catch (error) {
       console.error("[createBookAndGenerate] Error:", error);
       setBookCreationError(error instanceof Error ? error.message : "Failed to create book");
@@ -1732,26 +1733,6 @@ function CustomStoryPageInner() {
                 <p className="text-lg text-text-muted max-w-2xl mx-auto">
                   Select the characters who will star in your custom story. You can select up to 5 characters.
                 </p>
-              </div>
-
-              {/* Choose premade adventure option */}
-              <div className="bg-gradient-to-br from-brand-purple/50 to-brand-purple-light/50 border border-brand-purple-muted rounded-3xl p-6 mb-8">
-                <div className="flex flex-col md:flex-row items-center gap-4">
-                  <div className="flex-1 text-center md:text-left">
-                    <h3 className="text-lg font-bold text-white mb-1">
-                      Want a ready-made adventure instead?
-                    </h3>
-                    <p className="text-sm text-text-muted">
-                      Browse our collection of professionally crafted story templates.
-                    </p>
-                  </div>
-                  <Link
-                    href={getPremadeAdventureUrl()}
-                    className="border border-accent-gold text-accent-gold font-bold px-6 py-3 rounded-full hover:bg-accent-gold hover:text-brand-dark transition-colors whitespace-nowrap"
-                  >
-                    Choose premade adventure
-                  </Link>
-                </div>
               </div>
 
               {/* Hidden file inputs - MUST be always rendered for refs to work */}

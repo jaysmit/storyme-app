@@ -269,14 +269,14 @@ function TokensContent() {
                       : "border-brand-purple-muted hover:border-brand-gold/50"
                   }`}
                 >
-                  {/* Badges - positioned to not overlap */}
+                  {/* Badges - positioned above card */}
                   {pack.popular && (
-                    <div className="absolute -top-3 left-4 bg-brand-gold text-brand-dark text-xs font-bold px-3 py-1 rounded-full z-10">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-accent-gold text-brand-purple text-xs font-bold px-3 py-1 rounded-full z-20 whitespace-nowrap shadow-lg">
                       MOST POPULAR
                     </div>
                   )}
-                  {pack.isBeta && (
-                    <div className="absolute -top-3 right-4 bg-accent-pink text-white text-xs font-bold px-2 py-1 rounded-full z-10">
+                  {pack.isBeta && !pack.popular && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-accent-pink text-white text-xs font-bold px-2 py-1 rounded-full z-20 whitespace-nowrap shadow-lg">
                       {pack.discount}% OFF
                     </div>
                   )}
@@ -312,7 +312,7 @@ function TokensContent() {
                       disabled={!!purchasing}
                       className={`w-full py-3 rounded-lg font-bold transition-colors ${
                         pack.popular
-                          ? "bg-brand-gold text-brand-dark hover:bg-brand-gold/90"
+                          ? "bg-accent-gold text-brand-purple hover:bg-accent-gold/90"
                           : "bg-brand-purple-muted text-white hover:bg-brand-purple-muted/80"
                       } ${purchasing ? "opacity-50 cursor-not-allowed" : ""}`}
                     >

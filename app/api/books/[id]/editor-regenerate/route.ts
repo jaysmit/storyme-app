@@ -215,7 +215,7 @@ export async function GET(
 
   const { data: book, error } = await supabase
     .from("books")
-    .select("id, status, free_edits_remaining, page_statuses, preview_pages, metadata, generation_config")
+    .select("id, status, free_edits_remaining, page_statuses, preview_pages, metadata, generation_config, personalized_pages")
     .eq("id", id)
     .eq("user_id", user.id)
     .single();
@@ -257,6 +257,19 @@ export async function GET(
     });
   }
 
+  // Get personalized pages or extract from script for custom stories
+  let personalizedPages = book.personalized_pages || [];
+
+  // For custom stories without personalized_pages, extract from script
+  if (metadata?.isCustomStory && metadata?.script && personalizedPages.length === 0) {
+    personalizedPages = metadata.script
+      .filter(page => page.pageNumber !== 0) // Exclude cover
+      .map(page => ({
+        page_number: page.pageNumber,
+        story_text: (page as { storyText?: string }).storyText || "",
+      }));
+  }
+
   return NextResponse.json({
     bookId: book.id,
     status: book.status,
@@ -268,5 +281,6 @@ export async function GET(
     isCustomStory: metadata?.isCustomStory || false,
     referenceImages: allReferenceImages,
     pageReferenceImages,
+    personalizedPages,
   });
 }

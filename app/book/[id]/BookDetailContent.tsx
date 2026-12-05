@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
@@ -30,10 +31,18 @@ interface BookPage {
   story_text?: string;
 }
 
+interface LockedPage {
+  page_number: number;
+  url: string;
+  title: string;
+  locked: boolean;
+}
+
 interface Book {
   id: string;
   status: string;
   preview_pages: BookPage[];
+  locked_pages?: LockedPage[];
   personalized_pages?: PersonalizedPage[];
   text_overlays?: TextOverlay[];
   metadata?: {
@@ -59,16 +68,32 @@ const storyTitles: Record<string, string> = {
 };
 
 export default function BookDetailContent({ bookId }: Props) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pagesWithText, setPagesWithText] = useState<BookPage[]>([]);
+  const [lockedPages, setLockedPages] = useState<LockedPage[]>([]);
+  const [isOwner, setIsOwner] = useState(false);
+  const [isPreview, setIsPreview] = useState(false);
+  const [totalPages, setTotalPages] = useState(0);
+  const [initialPage, setInitialPage] = useState(0);
 
+  // Check for page parameter in URL (from sign-in redirect)
   useEffect(() => {
-    fetchBook();
-  }, [bookId]);
+    const pageParam = searchParams.get("page");
+    if (pageParam) {
+      const pageNum = parseInt(pageParam, 10);
+      if (!isNaN(pageNum)) {
+        setInitialPage(pageNum);
+        // Clear the page param from URL to avoid re-applying on refresh
+        router.replace(`/book/${bookId}`, { scroll: false });
+      }
+    }
+  }, [searchParams, router, bookId]);
 
-  async function fetchBook() {
+  const fetchBook = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch(`/api/books/${bookId}`);
@@ -76,14 +101,19 @@ export default function BookDetailContent({ bookId }: Props) {
         const data = await res.json();
         const bookData = data.book as Book;
         setBook(bookData);
+        setIsOwner(data.isOwner ?? false);
+        setIsPreview(data.isPreview ?? false);
+        setTotalPages(data.totalPages ?? bookData.preview_pages?.length ?? 0);
+        setLockedPages(bookData.locked_pages ?? []);
 
         // Build pages with story text
-        const pages = (bookData.preview_pages || []).map((p) => ({
+        // Story text may come directly in preview_pages (for non-owners) or from personalized_pages
+        const pages = (bookData.preview_pages || []).map((p: BookPage) => ({
           ...p,
-          story_text: undefined as string | undefined,
+          story_text: p.story_text, // Keep existing story_text if present
         }));
 
-        // Merge personalized text if available
+        // Merge personalized text if available (may override or supplement)
         if (bookData.personalized_pages && bookData.personalized_pages.length > 0) {
           for (const page of pages) {
             const personalized = bookData.personalized_pages.find(
@@ -94,8 +124,8 @@ export default function BookDetailContent({ bookId }: Props) {
               page.story_text = personalized.story_text;
             }
           }
-        } else if (bookData.metadata?.bookId) {
-          // Try to fetch story text from API
+        } else if (bookData.metadata?.bookId && data.isOwner) {
+          // Only fetch story text for owner (non-owners get limited data)
           try {
             const storyRes = await fetch(`/api/books/${bookId}/story-text`);
             if (storyRes.ok) {
@@ -126,7 +156,29 @@ export default function BookDetailContent({ bookId }: Props) {
       setError("Failed to load book");
     }
     setLoading(false);
-  }
+  }, [bookId]);
+
+  // Initial fetch and refresh when coming from editor
+  useEffect(() => {
+    fetchBook();
+  }, [fetchBook]);
+
+  // Also refresh if URL has refresh param (from editor)
+  useEffect(() => {
+    const refresh = searchParams.get("refresh");
+    if (refresh) {
+      fetchBook();
+      // Clear the refresh param from URL
+      router.replace(`/book/${bookId}`, { scroll: false });
+    }
+  }, [searchParams, fetchBook, router, bookId]);
+
+  // Handle locked page click - redirect to sign in with return URL
+  // Must be defined before early returns to maintain hooks order
+  const handleLockedPageClick = useCallback((pageNumber: number) => {
+    const returnUrl = `/book/${bookId}?page=${pageNumber}`;
+    router.push(`/login?redirect=${encodeURIComponent(returnUrl)}`);
+  }, [bookId, router]);
 
   if (loading) {
     return (
@@ -171,6 +223,121 @@ export default function BookDetailContent({ bookId }: Props) {
 
   const storyTitle = storyTitles[book.metadata?.storySlug || ""] || "Your Story";
 
+  // Visitor view (preview mode)
+  if (isPreview && !isOwner) {
+    const hiddenPages = totalPages - pagesWithText.length;
+
+    return (
+      <div className="min-h-screen bg-brand-dark flex flex-col">
+        <Header theme="dark" />
+
+        <main className="flex-1 py-12 px-6">
+          <div className="max-w-5xl mx-auto">
+            {/* Header */}
+            <div className="text-center mb-8">
+              <span className="inline-block px-3 py-1 bg-accent-gold/20 text-accent-gold rounded-full text-sm font-bold mb-4">
+                Shared with you
+              </span>
+              <h1 className="text-4xl font-black text-white mb-2">{storyTitle}</h1>
+              <p className="text-lg text-text-muted">
+                A personalized storybook created with Fable & Me
+              </p>
+            </div>
+
+            {/* Book viewer */}
+            {pagesWithText.length > 0 && (
+              <BookViewer
+                pages={pagesWithText}
+                title={storyTitle}
+                textOverlays={book.text_overlays}
+                bookId={book.id}
+                purchased={false}
+                showActions={false}
+                bookCategory="book"
+                lockedPages={lockedPages}
+                totalPages={totalPages}
+                onLockedPageClick={handleLockedPageClick}
+                initialPage={Math.max(0, Math.min(initialPage, pagesWithText.length - 1))}
+              />
+            )}
+
+            {/* Sign up to see more section */}
+            {hiddenPages > 0 && (
+              <div className="mt-8 bg-gradient-to-br from-brand-purple-light to-brand-purple border border-accent-gold/30 rounded-3xl p-8 text-center relative overflow-hidden">
+                {/* Blurred preview cards */}
+                <div className="absolute inset-0 flex items-center justify-center gap-4 opacity-20">
+                  {[...Array(3)].map((_, i) => (
+                    <div key={i} className="w-32 h-40 bg-brand-purple-muted rounded-lg blur-sm" />
+                  ))}
+                </div>
+
+                <div className="relative z-10">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-accent-gold/20 rounded-full mb-4">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0110 0v4" />
+                    </svg>
+                    <span className="text-accent-gold font-bold">{hiddenPages} more pages</span>
+                  </div>
+
+                  <h2 className="text-2xl font-black text-white mb-2">
+                    Sign up to see the full story
+                  </h2>
+                  <p className="text-text-muted mb-6 max-w-md mx-auto">
+                    Create a free account to view all {totalPages} pages of this magical adventure.
+                  </p>
+
+                  <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                    <Link
+                      href={`/register?redirect=${encodeURIComponent(`/book/${bookId}`)}`}
+                      className="inline-flex items-center justify-center gap-2 bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors"
+                    >
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                        <circle cx="8.5" cy="7" r="4" />
+                        <path d="M20 8v6M23 11h-6" />
+                      </svg>
+                      Sign Up Free
+                    </Link>
+                    <Link
+                      href={`/login?redirect=${encodeURIComponent(`/book/${bookId}`)}`}
+                      className="inline-flex items-center justify-center gap-2 border-2 border-white/30 text-white font-bold px-8 py-4 rounded-full hover:bg-white/10 transition-colors"
+                    >
+                      Already have an account? Log in
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* CTA Section - Create your own */}
+            <div className="mt-8 bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-8 text-center">
+              <div className="text-6xl mb-4">✨</div>
+              <h2 className="text-2xl font-black text-white mb-2">
+                Want to make one for your family?
+              </h2>
+              <p className="text-text-muted mb-6 max-w-md mx-auto">
+                Create your own personalized storybook featuring your loved ones as the heroes. Perfect gift for kids and grandparents alike!
+              </p>
+              <Link
+                href="/create"
+                className="inline-flex items-center gap-2 bg-accent-teal text-white font-extrabold px-8 py-4 rounded-full hover:bg-accent-teal/80 transition-colors"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Create Your Own Story
+              </Link>
+            </div>
+          </div>
+        </main>
+
+        <Footer />
+      </div>
+    );
+  }
+
+  // Owner view (full access)
   return (
     <div className="min-h-screen bg-brand-dark flex flex-col">
       <Header theme="dark" />
@@ -181,17 +348,17 @@ export default function BookDetailContent({ bookId }: Props) {
           <div className="flex justify-between items-start mb-8">
             <div>
               <Link
-                href="/create"
+                href="/books"
                 className="inline-flex items-center gap-2 text-text-muted hover:text-white mb-4 transition-colors"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M19 12H5M12 19l-7-7 7-7" />
                 </svg>
-                Back to create
+                Back to My Books
               </Link>
               <h1 className="text-4xl font-black text-white">{storyTitle}</h1>
               <p className="text-lg text-text-muted mt-2">
-                {pagesWithText.length} preview pages • {book.metadata?.artStyle || "glow"} style
+                {pagesWithText.length} pages • {book.metadata?.artStyle || "glow"} style
               </p>
             </div>
 
@@ -218,26 +385,36 @@ export default function BookDetailContent({ bookId }: Props) {
                 textOverlays={book.text_overlays}
                 bookId={book.id}
                 purchased={book.purchased ?? false}
+                showActions={true}
+                bookCategory="book"
+                initialPage={Math.max(0, Math.min(initialPage, pagesWithText.length - 1))}
               />
 
               {/* Actions */}
               <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
                 <Link
-                  href={`/book/${bookId}/edit`}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-brand-purple border border-brand-purple-muted text-white font-bold rounded-full hover:bg-brand-purple-light transition-colors"
+                  href={`/book/${bookId}/editor`}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-accent-teal text-white font-bold rounded-full hover:bg-accent-teal/80 transition-colors"
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                   </svg>
-                  Edit Text Overlays
+                  Edit Book
                 </Link>
-                <button className="bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors">
-                  Order Printed Book — $49.95
-                </button>
+                <Link
+                  href={`/book/${bookId}/print`}
+                  className="inline-flex items-center justify-center gap-2 bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
+                    <path d="M6 14h12v8H6z" />
+                  </svg>
+                  Order Print
+                </Link>
               </div>
               <p className="text-xs text-text-muted mt-4 text-center">
-                Edit text position and styling before ordering • Includes hardcover book + digital PDF
+                Edit images and text • Order printed hardcover book
               </p>
             </>
           ) : (

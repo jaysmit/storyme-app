@@ -7,6 +7,11 @@ import Link from "next/link";
 import { showSuccess, showError } from "@/components/ui/Toast";
 import type { PageStatus, PageVersion } from "@/lib/types";
 
+interface PersonalizedPage {
+  page_number: number;
+  story_text: string;
+}
+
 interface EditorState {
   bookId: string;
   status: string;
@@ -15,6 +20,8 @@ interface EditorState {
   title?: string;
   pageStatuses: PageStatus[];
   previewPages: { url: string; page_number: number; title?: string }[];
+  isCustomStory?: boolean;
+  personalizedPages?: PersonalizedPage[];
 }
 
 interface BookEditorContentProps {
@@ -33,12 +40,65 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [regeneratingPages, setRegeneratingPages] = useState<Set<string>>(new Set());
 
+  // Tab state: "image" or "text"
+  const [activeTab, setActiveTab] = useState<"image" | "text">("image");
+
+  // Text editing state
+  const [editedText, setEditedText] = useState<Record<number, string>>({});
+  const [isSavingText, setIsSavingText] = useState(false);
+
   // Polling ref
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   // Track previous generating pages to detect completion
   const prevRegeneratingRef = useRef<Set<string>>(new Set());
   // Track failed image loads
   const [failedImages, setFailedImages] = useState<Set<number>>(new Set());
+
+  // Countdown timer for generation (45 seconds)
+  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
+  const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Start countdown when regenerating begins
+  useEffect(() => {
+    if (isRegenerating && countdownSeconds === null) {
+      // Start the countdown
+      setCountdownSeconds(45);
+    } else if (!isRegenerating && countdownSeconds !== null) {
+      // Stop the countdown when generation finishes
+      setCountdownSeconds(null);
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
+    }
+  }, [isRegenerating, countdownSeconds]);
+
+  // Countdown tick effect
+  useEffect(() => {
+    if (countdownSeconds === null || countdownSeconds <= 0) {
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
+      return;
+    }
+
+    countdownIntervalRef.current = setInterval(() => {
+      setCountdownSeconds((prev) => {
+        if (prev === null || prev <= 1) {
+          return 0; // Stop at 0, don't go negative
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
+    };
+  }, [countdownSeconds]);
 
   // Fetch editor state
   const fetchState = useCallback(async () => {
@@ -146,7 +206,76 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [state?.previewPages.length]);
 
-  // Handle regenerate
+  // Handle regenerate with edit (keep image similar, apply changes)
+  const handleEditImage = async () => {
+    if (!state || isRegenerating || !editInstructions.trim()) {
+      if (!editInstructions.trim()) {
+        showError("Please describe the changes you want to make");
+        return;
+      }
+      return;
+    }
+
+    const pageId = selectedPage === 0 ? "cover" : `page-${selectedPage}`;
+
+    setIsRegenerating(true);
+    setRegeneratingPages((prev) => new Set(prev).add(pageId));
+
+    try {
+      const res = await fetch(`/api/books/${bookId}/editor-regenerate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pageId,
+          editInstructions: `IMPORTANT: Keep the current image as similar as possible. Only make these specific changes: ${editInstructions.trim()}`,
+          isEdit: true, // Flag to indicate this is an edit, not a full regenerate
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (res.status === 402) {
+          showError(`You need tokens to edit. You have ${data.tokensAvailable} tokens.`);
+        } else {
+          showError(data.error || "Failed to start edit");
+        }
+        setIsRegenerating(false);
+        setRegeneratingPages((prev) => {
+          const next = new Set(prev);
+          next.delete(pageId);
+          return next;
+        });
+        return;
+      }
+
+      // Update local state with new free edits count
+      setState((prev) =>
+        prev ? { ...prev, freeEditsRemaining: data.freeEditsRemaining } : prev
+      );
+
+      const pageName = selectedPage === 0 ? "Cover" : `Page ${selectedPage}`;
+      showSuccess(`${pageName} edit started!`);
+
+      // Store instructions before clearing
+      const instructions = `IMPORTANT: Keep the current image as similar as possible. Only make these specific changes: ${editInstructions.trim()}`;
+
+      // Clear edit instructions
+      setEditInstructions("");
+
+      // Track this page as regenerating for completion detection
+      prevRegeneratingRef.current.add(pageId);
+
+      // Trigger the actual generation
+      await triggerGeneration(pageId, instructions);
+    } catch (err) {
+      console.error("Edit error:", err);
+      showError("Failed to start edit");
+      setIsRegenerating(false);
+    }
+  };
+
+  // Handle full regenerate (create entirely new image)
   const handleRegenerate = async () => {
     if (!state || isRegenerating) return;
 
@@ -161,7 +290,8 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pageId,
-          editInstructions: editInstructions.trim() || undefined,
+          editInstructions: editInstructions.trim() ? `Create a completely new image with these preferences: ${editInstructions.trim()}` : undefined,
+          isEdit: false,
         }),
       });
 
@@ -190,8 +320,7 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
       const pageName = selectedPage === 0 ? "Cover" : `Page ${selectedPage}`;
       showSuccess(`${pageName} regeneration started!`);
 
-      // Store instructions before clearing
-      const instructions = editInstructions.trim();
+      const instructions = editInstructions.trim() ? `Create a completely new image with these preferences: ${editInstructions.trim()}` : undefined;
 
       // Clear edit instructions
       setEditInstructions("");
@@ -199,8 +328,7 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
       // Track this page as regenerating for completion detection
       prevRegeneratingRef.current.add(pageId);
 
-      // Now trigger the actual generation by calling retry-page then generate-page
-      // The editor-regenerate endpoint sets status to pending, now we need to trigger generation
+      // Trigger the actual generation
       await triggerGeneration(pageId, instructions);
     } catch (err) {
       console.error("Regeneration error:", err);
@@ -212,40 +340,104 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
   // Trigger the actual image generation
   const triggerGeneration = async (pageId: string, instructions?: string) => {
     try {
-      // For cover, use the generate endpoint
-      if (pageId === "cover") {
-        const res = await fetch(`/api/books/${bookId}/generate`, {
+      // Check if this is a custom story
+      const isCustom = state?.isCustomStory;
+
+      if (isCustom) {
+        // Custom stories use the custom-story endpoint for all pages
+        const pageNumber = pageId === "cover" ? 0 : parseInt(pageId.replace("page-", ""), 10);
+        const res = await fetch(`/api/custom-story/generate-page`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            regenerate: true,
+            bookId,
+            pageId,
+            pageNumber,
             editInstructions: instructions || undefined,
           }),
         });
 
         if (!res.ok) {
           const data = await res.json();
-          console.error("Cover generation failed:", data.error);
+          console.error("Custom page generation failed:", data.error);
         }
       } else {
-        // For interior pages, use generate-page with edit instructions
-        const res = await fetch(`/api/books/${bookId}/generate-page`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            pageId,
-            editInstructions: instructions || undefined,
-          }),
-        });
+        // Template books use the standard endpoints
+        if (pageId === "cover") {
+          const res = await fetch(`/api/books/${bookId}/generate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              regenerate: true,
+              editInstructions: instructions || undefined,
+            }),
+          });
 
-        if (!res.ok) {
-          const data = await res.json();
-          console.error("Page generation failed:", data.error);
+          if (!res.ok) {
+            const data = await res.json();
+            console.error("Cover generation failed:", data.error);
+          }
+        } else {
+          // For interior pages, use generate-page with edit instructions
+          const res = await fetch(`/api/books/${bookId}/generate-page`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              pageId,
+              editInstructions: instructions || undefined,
+            }),
+          });
+
+          if (!res.ok) {
+            const data = await res.json();
+            console.error("Page generation failed:", data.error);
+          }
         }
       }
     } catch (err) {
       console.error("Generation trigger error:", err);
     } finally {
+      setIsRegenerating(false);
+    }
+  };
+
+  // Force retry a stuck page
+  const handleForceRetry = async () => {
+    if (!state) return;
+
+    const pageId = selectedPage === 0 ? "cover" : `page-${selectedPage}`;
+    setIsRegenerating(true);
+
+    try {
+      // Use retry-page endpoint to reset the page status
+      const res = await fetch(`/api/books/${bookId}/retry-page`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pageId }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        showError(data.error || "Failed to retry page");
+        setIsRegenerating(false);
+        return;
+      }
+
+      const pageName = selectedPage === 0 ? "Cover" : `Page ${selectedPage}`;
+      showSuccess(`${pageName} retry started!`);
+
+      // Track this page as regenerating for completion detection
+      prevRegeneratingRef.current.add(pageId);
+      setRegeneratingPages((prev) => new Set(prev).add(pageId));
+
+      // Trigger the actual generation
+      await triggerGeneration(pageId);
+
+      // Refresh state
+      await fetchState();
+    } catch (err) {
+      console.error("Force retry error:", err);
+      showError("Failed to retry page");
       setIsRegenerating(false);
     }
   };
@@ -276,6 +468,93 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
     }
   };
 
+  // Save text edits
+  const handleSaveText = async () => {
+    if (!state || isSavingText) return;
+
+    // Check if there are unsaved changes
+    const currentText = getCurrentPageText();
+    const editedTextForPage = editedText[selectedPage];
+
+    if (editedTextForPage === undefined || editedTextForPage === currentText) {
+      showError("No changes to save");
+      return;
+    }
+
+    setIsSavingText(true);
+
+    try {
+      const res = await fetch(`/api/books/${bookId}/update-text`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pageNumber: selectedPage,
+          text: editedTextForPage,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        showError(data.error || "Failed to save text");
+        setIsSavingText(false);
+        return;
+      }
+
+      showSuccess("Text saved!");
+
+      // Update local state
+      setState((prev) => {
+        if (!prev) return prev;
+        const newPersonalizedPages = [...(prev.personalizedPages || [])];
+        const existingIndex = newPersonalizedPages.findIndex(p => p.page_number === selectedPage);
+        if (existingIndex >= 0) {
+          newPersonalizedPages[existingIndex] = { page_number: selectedPage, story_text: editedTextForPage };
+        } else {
+          newPersonalizedPages.push({ page_number: selectedPage, story_text: editedTextForPage });
+        }
+        return { ...prev, personalizedPages: newPersonalizedPages };
+      });
+
+      // Clear edited text for this page (now saved)
+      setEditedText((prev) => {
+        const next = { ...prev };
+        delete next[selectedPage];
+        return next;
+      });
+    } catch (err) {
+      console.error("Save text error:", err);
+      showError("Failed to save text");
+    } finally {
+      setIsSavingText(false);
+    }
+  };
+
+  // Get current page text
+  const getCurrentPageText = (): string => {
+    if (!state) return "";
+    const personalizedPage = state.personalizedPages?.find(p => p.page_number === selectedPage);
+    return personalizedPage?.story_text || "";
+  };
+
+  // Check if text has unsaved changes
+  const hasUnsavedTextChanges = (): boolean => {
+    const currentText = getCurrentPageText();
+    const edited = editedText[selectedPage];
+    return edited !== undefined && edited !== currentText;
+  };
+
+  // Check if a page is stuck (generating for more than 2 minutes)
+  const isPageStuck = (pageStatus: PageStatus | undefined): boolean => {
+    if (!pageStatus) return false;
+    if (pageStatus.status !== "generating" && pageStatus.status !== "pending") return false;
+
+    const startedAt = pageStatus.startedAt || pageStatus.claimedAt;
+    if (!startedAt) return true; // No start time means it's definitely stuck
+
+    const elapsed = Date.now() - new Date(startedAt).getTime();
+    return elapsed > 2 * 60 * 1000; // 2 minutes
+  };
+
   // Get current page data
   const getCurrentPageData = () => {
     if (!state) return null;
@@ -287,11 +566,15 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
       (pp) => pp.page_number === selectedPage
     );
 
+    const isGenerating = pageStatus?.status === "generating" || pageStatus?.status === "pending";
+    const isStuck = isPageStuck(pageStatus);
+
     return {
       pageStatus,
       previewPage,
       pageId: selectedPage === 0 ? "cover" : `page-${selectedPage}`,
-      isGenerating: pageStatus?.status === "generating" || pageStatus?.status === "pending",
+      isGenerating,
+      isStuck,
       url: previewPage?.url || pageStatus?.url,
       versions: pageStatus?.versions || [],
     };
@@ -323,6 +606,8 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
 
   const currentPage = getCurrentPageData();
   const totalPages = state.previewPages.length;
+  const currentText = editedText[selectedPage] ?? getCurrentPageText();
+  const isCover = selectedPage === 0;
 
   return (
     <div className="min-h-screen bg-brand-dark">
@@ -359,12 +644,12 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
               )}
             </div>
 
-            <Link
-              href={`/book/${bookId}`}
+            <button
+              onClick={() => router.push(`/book/${bookId}?refresh=${Date.now()}`)}
               className="px-4 py-2 bg-accent-gold text-brand-dark font-semibold rounded-lg hover:bg-accent-gold-light transition-colors"
             >
               Done
-            </Link>
+            </button>
           </div>
         </div>
       </header>
@@ -409,9 +694,28 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                 <div className="aspect-[4/3] bg-brand-dark rounded-xl overflow-hidden">
                   {currentPage?.isGenerating ? (
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <div className="w-16 h-16 border-4 border-accent-gold border-t-transparent rounded-full animate-spin mb-4" />
-                      <p className="text-text-muted">Generating new image...</p>
-                      <p className="text-sm text-text-muted/60 mt-1">This takes about 45 seconds</p>
+                      {currentPage?.isStuck ? (
+                        <>
+                          <svg className="w-12 h-12 text-amber-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                          </svg>
+                          <p className="text-amber-500 font-medium">Generation appears stuck</p>
+                          <p className="text-sm text-text-muted mt-1">Click Force Retry below to restart</p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="w-16 h-16 border-4 border-accent-gold border-t-transparent rounded-full animate-spin mb-4" />
+                          <p className="text-text-muted">Generating new image...</p>
+                          <p className="text-sm text-text-muted/60 mt-1">
+                            {countdownSeconds !== null && countdownSeconds > 0
+                              ? `${countdownSeconds} seconds remaining`
+                              : countdownSeconds === 0
+                                ? "Almost done..."
+                                : "This takes about 45 seconds"
+                            }
+                          </p>
+                        </>
+                      )}
                     </div>
                   ) : currentPage?.url && !failedImages.has(selectedPage) ? (
                     <div className="relative w-full h-full">
@@ -522,48 +826,169 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
 
           {/* Editor panel */}
           <div className="space-y-4">
-            {/* Edit instructions */}
-            <div className="bg-brand-purple rounded-2xl p-4 border border-brand-purple-muted">
-              <h2 className="font-semibold text-white mb-3">Edit this page</h2>
-
-              <textarea
-                value={editInstructions}
-                onChange={(e) => setEditInstructions(e.target.value)}
-                placeholder="Describe what you want to change...&#10;&#10;Example: Make the background brighter, add more stars in the sky"
-                className="w-full h-32 bg-brand-dark border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted/50 resize-none focus:outline-none focus:border-accent-gold"
-                disabled={currentPage?.isGenerating || isRegenerating}
-              />
-
-              <button
-                onClick={handleRegenerate}
-                disabled={currentPage?.isGenerating || isRegenerating}
-                className={`w-full mt-3 py-3 rounded-xl font-semibold transition-all ${
-                  currentPage?.isGenerating || isRegenerating
-                    ? "bg-brand-dark text-text-muted cursor-not-allowed"
-                    : "bg-accent-gold text-brand-dark hover:bg-accent-gold-light"
-                }`}
-              >
-                {currentPage?.isGenerating || isRegenerating ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <div className="w-4 h-4 border-2 border-brand-dark border-t-transparent rounded-full animate-spin" />
-                    Regenerating...
-                  </span>
-                ) : state.freeEditsRemaining > 0 ? (
-                  "Regenerate (Free)"
-                ) : (
-                  "Regenerate (1 token)"
+            {/* Tab selector */}
+            <div className="bg-brand-purple rounded-2xl border border-brand-purple-muted overflow-hidden">
+              <div className="flex border-b border-brand-purple-muted">
+                <button
+                  onClick={() => setActiveTab("image")}
+                  className={`flex-1 py-3 text-sm font-semibold transition-colors ${
+                    activeTab === "image"
+                      ? "bg-brand-purple-muted text-white"
+                      : "text-text-muted hover:text-white"
+                  }`}
+                >
+                  🖼️ Image
+                </button>
+                {!isCover && (
+                  <button
+                    onClick={() => setActiveTab("text")}
+                    className={`flex-1 py-3 text-sm font-semibold transition-colors ${
+                      activeTab === "text"
+                        ? "bg-brand-purple-muted text-white"
+                        : "text-text-muted hover:text-white"
+                    }`}
+                  >
+                    ✏️ Text {hasUnsavedTextChanges() && <span className="text-amber-500">•</span>}
+                  </button>
                 )}
-              </button>
+              </div>
 
-              <p className="text-xs text-text-muted mt-2 text-center">
-                {state.freeEditsRemaining > 0
-                  ? `${state.freeEditsRemaining} free edit${state.freeEditsRemaining !== 1 ? "s" : ""} remaining`
-                  : `You have ${state.userTokens} tokens`}
-              </p>
+              <div className="p-4">
+                {activeTab === "image" ? (
+                  <>
+                    {/* Force Retry for stuck pages */}
+                    {currentPage?.isStuck ? (
+                      <>
+                        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 mb-4">
+                          <p className="text-sm text-amber-500">
+                            This page appears to be stuck. Click Force Retry to restart generation.
+                          </p>
+                        </div>
+                        <button
+                          onClick={handleForceRetry}
+                          disabled={isRegenerating}
+                          className="w-full py-3 rounded-xl font-semibold transition-all bg-amber-500 text-brand-dark hover:bg-amber-400"
+                        >
+                          {isRegenerating ? (
+                            <span className="flex items-center justify-center gap-2">
+                              <div className="w-4 h-4 border-2 border-brand-dark border-t-transparent rounded-full animate-spin" />
+                              Retrying...
+                            </span>
+                          ) : (
+                            "Force Retry"
+                          )}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <h3 className="font-semibold text-white mb-2">What would you like to do?</h3>
+
+                        <textarea
+                          value={editInstructions}
+                          onChange={(e) => setEditInstructions(e.target.value)}
+                          placeholder="Describe changes (optional for new image)...&#10;&#10;Example: Make the sky more purple, add a rainbow"
+                          className="w-full h-24 bg-brand-dark border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted/50 resize-none focus:outline-none focus:border-accent-gold text-sm"
+                          disabled={currentPage?.isGenerating || isRegenerating}
+                        />
+
+                        <div className="mt-3 space-y-2">
+                          {/* Edit button - requires instructions */}
+                          <button
+                            onClick={handleEditImage}
+                            disabled={currentPage?.isGenerating || isRegenerating || !editInstructions.trim()}
+                            className={`w-full py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
+                              currentPage?.isGenerating || isRegenerating || !editInstructions.trim()
+                                ? "bg-brand-dark text-text-muted cursor-not-allowed"
+                                : "bg-accent-teal text-white hover:bg-accent-teal/80"
+                            }`}
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                            Apply Edit
+                            <span className="text-xs opacity-75">
+                              ({state.freeEditsRemaining > 0 ? "Free" : "1 token"})
+                            </span>
+                          </button>
+
+                          {/* Regenerate button - creates new image */}
+                          <button
+                            onClick={handleRegenerate}
+                            disabled={currentPage?.isGenerating || isRegenerating}
+                            className={`w-full py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
+                              currentPage?.isGenerating || isRegenerating
+                                ? "bg-brand-dark text-text-muted cursor-not-allowed"
+                                : "bg-accent-gold text-brand-dark hover:bg-accent-gold-light"
+                            }`}
+                          >
+                            {currentPage?.isGenerating || isRegenerating ? (
+                              <>
+                                <div className="w-4 h-4 border-2 border-brand-dark border-t-transparent rounded-full animate-spin" />
+                                Generating...
+                              </>
+                            ) : (
+                              <>
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                                Create New Image
+                                <span className="text-xs opacity-75">
+                                  ({state.freeEditsRemaining > 0 ? "Free" : "1 token"})
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="mt-3 text-xs text-text-muted space-y-1">
+                          <p><strong className="text-accent-teal">Apply Edit:</strong> Keep image similar, make specific changes</p>
+                          <p><strong className="text-accent-gold">Create New:</strong> Generate a completely different image</p>
+                        </div>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  /* Text editing tab */
+                  <>
+                    <h3 className="font-semibold text-white mb-2">Edit Page Text</h3>
+                    <p className="text-xs text-text-muted mb-3">
+                      Edit the story text for this page. Changes are saved separately from image edits.
+                    </p>
+
+                    <textarea
+                      value={currentText}
+                      onChange={(e) => setEditedText(prev => ({ ...prev, [selectedPage]: e.target.value }))}
+                      className="w-full h-40 bg-brand-dark border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted/50 resize-none focus:outline-none focus:border-accent-gold text-sm"
+                      placeholder="Enter the story text for this page..."
+                    />
+
+                    <button
+                      onClick={handleSaveText}
+                      disabled={isSavingText || !hasUnsavedTextChanges()}
+                      className={`w-full mt-3 py-3 rounded-xl font-semibold transition-all ${
+                        isSavingText || !hasUnsavedTextChanges()
+                          ? "bg-brand-dark text-text-muted cursor-not-allowed"
+                          : "bg-green-600 text-white hover:bg-green-500"
+                      }`}
+                    >
+                      {isSavingText ? (
+                        <span className="flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          Saving...
+                        </span>
+                      ) : hasUnsavedTextChanges() ? (
+                        "Save Text (Free)"
+                      ) : (
+                        "No Changes"
+                      )}
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
-            {/* Version history */}
-            {currentPage?.versions && currentPage.versions.length > 0 && (
+            {/* Version history - only show in image tab */}
+            {activeTab === "image" && currentPage?.versions && currentPage.versions.length > 0 && (
               <div className="bg-brand-purple rounded-2xl p-4 border border-brand-purple-muted">
                 <h2 className="font-semibold text-white mb-3">
                   Previous versions ({currentPage.versions.length})
@@ -602,10 +1027,10 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
             <div className="bg-brand-purple/50 rounded-2xl p-4 border border-brand-purple-muted/50">
               <h3 className="font-medium text-white mb-2">Tips</h3>
               <ul className="text-sm text-text-muted space-y-1">
-                <li>• Be specific about what to change</li>
-                <li>• You can browse other pages while waiting</li>
+                <li>• <strong>Apply Edit</strong> keeps the image similar</li>
+                <li>• <strong>Create New</strong> generates a fresh image</li>
+                <li>• Text edits are always free</li>
                 <li>• Previous versions are saved automatically</li>
-                <li>• Click a previous version to restore it</li>
               </ul>
             </div>
           </div>

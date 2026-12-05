@@ -644,16 +644,41 @@ function BooksPageContent() {
     return () => clearInterval(timer);
   }, [showCountdownModal, countdownSeconds]);
 
-  // Handle ?preview=bookId URL parameter
+  // Handle ?preview=bookId and ?new=bookId URL parameters
   useEffect(() => {
     if (loading || autoPreviewHandled || books.length === 0) return;
 
+    const newBookId = searchParams.get("new");
     const previewId = searchParams.get("preview");
+
+    // If ?new=bookId is present, this is a new book from create page
+    // Show countdown instead of opening preview
+    if (newBookId) {
+      const newBook = books.find((b) => b.id === newBookId);
+      if (newBook) {
+        const category = categorizeBook(newBook);
+        // If the book is generating, show countdown modal for it
+        if (category === "generating") {
+          setCountdownBookTitle(getStoryTitle(newBook));
+          setShowCountdownModal(true);
+          setCountdownSeconds(120);
+        }
+      }
+      // Clear the URL param
+      router.replace("/books", { scroll: false });
+      setAutoPreviewHandled(true);
+      return;
+    }
+
+    // Handle ?preview=bookId - but DON'T auto-open if book is generating
     if (previewId) {
       const bookToPreview = books.find((b) => b.id === previewId);
       if (bookToPreview) {
         const category = categorizeBook(bookToPreview);
-        openPreview(bookToPreview, category);
+        // Don't auto-open preview for generating books - let them see the countdown
+        if (category !== "generating") {
+          openPreview(bookToPreview, category);
+        }
         router.replace("/books", { scroll: false });
       }
       setAutoPreviewHandled(true);

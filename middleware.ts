@@ -3,7 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Routes that require authentication
 // Note: /create is NOT protected - users can browse freely, login required only when saving/generating
-const protectedRoutes = ["/crews", "/books", "/book", "/characters", "/favorites", "/profile"];
+// Note: /book/[id] is NOT protected - shared books are viewable by anyone (API returns preview for non-owners)
+const protectedRoutes = ["/crews", "/books", "/book/demo/edit", "/book/demo/editor", "/characters", "/favorites", "/profile"];
+
+// Book editing routes need protection (but not viewing)
+const protectedBookPatterns = ["/editor", "/edit", "/print"];
 
 // Routes that should redirect to /create if already logged in
 const authRoutes = ["/login", "/register"];
@@ -47,13 +51,17 @@ export async function middleware(request: NextRequest) {
     (route) => pathname === route || pathname.startsWith(route + "/")
   );
 
+  // Check if this is a protected book editing route (e.g., /book/123/editor, /book/123/edit)
+  const isProtectedBookRoute = pathname.startsWith("/book/") &&
+    protectedBookPatterns.some((pattern) => pathname.endsWith(pattern));
+
   // Check if this is an auth route (login/register)
   const isAuthRoute = authRoutes.some(
     (route) => pathname === route || pathname.startsWith(route + "/")
   );
 
   // Redirect to login if accessing protected route without auth
-  if (isProtectedRoute && !user) {
+  if ((isProtectedRoute || isProtectedBookRoute) && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirect", pathname);

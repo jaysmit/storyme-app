@@ -633,6 +633,28 @@ Track per book:
 - **Editor header:** Now displays book title (extracted from metadata/generation_config)
 - Deployed to fableandme.com
 
+**2026-12-05:**
+- **Guest book preview enhancements:**
+  - All page thumbnails now visible (locked pages shown greyed with lock icon)
+  - Page indicator shows actual total pages "Page X of Y"
+  - Clicking locked thumbnail redirects to sign-in with return URL
+  - Sign-in preserves page state via `?page=N` URL param
+  - Fixed React hooks error #310 (moved useCallback before early returns)
+  - Fixed story text display for custom stories (pull from metadata.script)
+- **Simplified create page workflow:**
+  - Removed cross-workflow buttons ("Choose premade adventure" / "Create your own")
+  - Create page now starts at "characters" step (skips "choose" step)
+  - Custom create page removed "premade adventure" button
+- **Enhanced print ordering page (`/book/[id]/print`):**
+  - Shows actual book cover in 3D mockup with spine effect
+  - Format selection: Hardcover/Softcover with visual indicators
+  - Size selection: Standard (8"×10") / Large (10"×12")
+  - Dynamic pricing preview with estimated shipping (AUD)
+  - Feature highlights: Vibrant colors, thick pages, worldwide shipping, gift ready
+  - Email waitlist signup form using existing contact API
+  - Coming Soon badge on book preview
+- Deployed to fableandme.com
+
 ---
 
 ## 11. Next Session Task Queue

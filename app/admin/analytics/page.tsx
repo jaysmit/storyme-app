@@ -18,11 +18,18 @@ interface Summary {
   totalUsers: number;
   activeUsersLast7Days: number;
   activeUsersLast30Days: number;
+  deletedAccounts: number;
+  totalTokensPurchased: number;
+  totalTokensUsed: number;
+  avgTokensPerUser: number;
   totalBooks: number;
   completedBooks: number;
   avgPagesPerBook: number;
+  totalCharacters: number;
+  avgCharactersPerUser: number;
   totalRegenerations: number;
   regenerationRate: number;
+  liveUsersNow: number;
 }
 
 interface DailyData {

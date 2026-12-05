@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { bookId, pageId, pageNumber, workerId: providedWorkerId, internalSecret } = body;
+    const { bookId, pageId, pageNumber, workerId: providedWorkerId, internalSecret, editInstructions } = body;
 
     if (!bookId || pageId === undefined) {
       return NextResponse.json(
@@ -211,14 +211,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if already completed
-    if (pageStatus.status === "completed" && pageStatus.url) {
+    // Check if already completed (unless edit instructions provided for regeneration)
+    if (pageStatus.status === "completed" && pageStatus.url && !editInstructions) {
       console.log(`[custom-story/generate-page] Page ${pageId} already completed, skipping`);
       return NextResponse.json({
         success: true,
         alreadyComplete: true,
         url: pageStatus.url,
       });
+    }
+
+    // Log if regenerating with edit instructions
+    if (editInstructions) {
+      console.log(`[custom-story/generate-page] Regenerating page ${pageId} with edit instructions: "${editInstructions}"`);
     }
 
     // Check if claimed by another worker (unless claim expired)
@@ -443,7 +448,15 @@ The scene content comes ONLY from the story description above.
 
 ## OUTPUT
 
-A complete book cover with title and characters, ready for printing.`
+A complete book cover with title and characters, ready for printing.${editInstructions ? `
+
+## ⚠️ EDIT INSTRUCTIONS (PRIORITY)
+
+The user has requested specific changes. These take PRIORITY over the original description:
+
+**"${editInstructions}"**
+
+Apply these edits while maintaining character consistency and style.` : ""}`
       : `# CUSTOM CHILDREN'S BOOK ILLUSTRATION — PAGE ${pageStatus.pageNumber}
 
 Create a children's book illustration for this page.
@@ -493,7 +506,15 @@ ${orderedCharacters.map((c) => {
 ## OUTPUT
 
 A single illustration matching the scene description with all characters at their correct heights.
-NO TEXT in the image - illustration only.`;
+NO TEXT in the image - illustration only.${editInstructions ? `
+
+## ⚠️ EDIT INSTRUCTIONS (PRIORITY)
+
+The user has requested specific changes. These take PRIORITY over the original description:
+
+**"${editInstructions}"**
+
+Apply these edits while maintaining character consistency and style.` : ""}`;
 
     // === COMPREHENSIVE GENERATION LOGGING ===
     console.log(`\n${"=".repeat(60)}`);
@@ -505,6 +526,8 @@ NO TEXT in the image - illustration only.`;
     console.log(`  Book Title: ${metadata.bookTitle}`);
     console.log(`  Art Style: ${metadata.artStyle}`);
     console.log(`  Is Cover: ${isCover}`);
+    console.log(`  Edit Instructions: ${editInstructions || "(none)"}`);
+    console.log(`  Is Regeneration: ${!!editInstructions}`);
 
     console.log(`\n[SCRIPT PAGE]`);
     console.log(`  Page Number: ${scriptPage.pageNumber}`);
@@ -723,11 +746,12 @@ NO TEXT in the image - illustration only.`;
     let imageUrl: string | null = null;
 
     if (imageData?.b64_json) {
-      // Upload to Supabase storage
+      // Upload to Supabase storage - use service client to bypass RLS
+      const serviceClient = createServiceClient();
       const filename = `custom-${bookId}/${pageId}-${Date.now()}.png`;
       const buffer = Buffer.from(imageData.b64_json, "base64");
 
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await serviceClient.storage
         .from("previews")
         .upload(filename, buffer, {
           contentType: "image/png",
@@ -738,7 +762,7 @@ NO TEXT in the image - illustration only.`;
         throw new Error(`Storage upload failed: ${uploadError.message}`);
       }
 
-      const { data: urlData } = supabase.storage.from("previews").getPublicUrl(filename);
+      const { data: urlData } = serviceClient.storage.from("previews").getPublicUrl(filename);
       imageUrl = urlData.publicUrl;
     } else if (imageData?.url) {
       imageUrl = imageData.url;

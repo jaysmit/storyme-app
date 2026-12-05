@@ -124,17 +124,17 @@ export default function Header({ theme = "dark" }: HeaderProps) {
 
   return (
     <header
-      className="w-full h-[60px] md:h-[92px] flex items-center justify-between px-4 md:px-20 relative"
+      className="w-full h-[60px] lg:h-[92px] flex items-center justify-between px-4 lg:px-16 xl:px-20 relative"
       style={{ background: bgColor }}
     >
       {/* Logo - smaller on mobile */}
       <Link
         href="/"
-        className="flex items-center gap-1.5 md:gap-3 no-underline shrink-0"
+        className="flex items-center gap-1.5 lg:gap-2 no-underline shrink-0"
         style={{ color: textColor }}
       >
         <svg
-          className="w-7 h-7 md:w-10 md:h-10"
+          className="w-7 h-7 lg:w-9 lg:h-9"
           viewBox="0 0 40 40"
           fill="none"
           stroke={textColor}
@@ -150,13 +150,13 @@ export default function Header({ theme = "dark" }: HeaderProps) {
             stroke="#E0AE2C"
           />
         </svg>
-        <span className="font-display text-lg md:text-[28px] font-black tracking-tight">
+        <span className="font-display text-lg lg:text-[24px] xl:text-[28px] font-black tracking-tight">
           Fable & Me
         </span>
       </Link>
 
-      {/* Navigation - hidden on mobile */}
-      <nav className="hidden md:flex items-center gap-8 font-bold text-base">
+      {/* Navigation - hidden below lg breakpoint (1024px) */}
+      <nav className="hidden lg:flex items-center gap-6 xl:gap-8 font-bold text-sm xl:text-base">
         {navLinks.map((link) => {
           const isActive = pathname === link.href;
           return (
@@ -176,9 +176,9 @@ export default function Header({ theme = "dark" }: HeaderProps) {
       </nav>
 
       {/* Right side */}
-      <div className="flex items-center gap-2 md:gap-4">
+      <div className="flex items-center gap-2 lg:gap-3 xl:gap-4">
         {loading ? (
-          <div className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-brand-purple-muted animate-pulse" />
+          <div className="w-8 h-8 lg:w-9 lg:h-9 rounded-full bg-brand-purple-muted animate-pulse" />
         ) : user ? (
           <>
             {/* Token Badge - Always visible */}
@@ -204,8 +204,8 @@ export default function Header({ theme = "dark" }: HeaderProps) {
               </Link>
             )}
 
-            {/* User dropdown - hidden on mobile, use hamburger menu instead */}
-            <div className="relative hidden md:block">
+            {/* User dropdown - hidden below lg, use hamburger menu instead */}
+            <div className="relative hidden lg:block">
               <button
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 className="flex items-center gap-2 font-bold py-2"
@@ -342,10 +342,10 @@ export default function Header({ theme = "dark" }: HeaderProps) {
             </div>
           </>
         ) : (
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden lg:flex items-center gap-3 xl:gap-4">
             <Link
               href="/login"
-              className="font-bold py-2 no-underline"
+              className="font-bold py-2 no-underline text-sm xl:text-base"
               style={{
                 color: textColor,
                 borderBottom: `3px solid ${pathname === "/login" ? accentLine : "transparent"}`,
@@ -355,7 +355,7 @@ export default function Header({ theme = "dark" }: HeaderProps) {
             </Link>
             <Link
               href="/register"
-              className="font-bold py-2 no-underline"
+              className="font-bold py-2 no-underline text-sm xl:text-base"
               style={{
                 color: textColor,
                 borderBottom: `3px solid ${pathname === "/register" ? accentLine : "transparent"}`,
@@ -374,26 +374,26 @@ export default function Header({ theme = "dark" }: HeaderProps) {
               // Navigate with timestamp to force reset to choose step
               router.push(`/create?reset=${Date.now()}`);
             }}
-            className="font-extrabold px-3 py-2 md:px-5 md:py-3 rounded-full text-xs md:text-base whitespace-nowrap cursor-pointer"
+            className="font-extrabold px-3 py-2 lg:px-4 lg:py-2.5 xl:px-5 xl:py-3 rounded-full text-xs lg:text-sm xl:text-base whitespace-nowrap cursor-pointer"
             style={{ background: ctaBg, color: ctaText }}
           >
             {user ? "Create" : "Start"}
-            <span className="hidden md:inline">{user ? " book" : " free"}</span>
+            <span className="hidden lg:inline">{user ? " book" : " free"}</span>
           </button>
         ) : (
           <Link
             href="/create"
-            className="font-extrabold px-3 py-2 md:px-5 md:py-3 rounded-full no-underline text-xs md:text-base whitespace-nowrap"
+            className="font-extrabold px-3 py-2 lg:px-4 lg:py-2.5 xl:px-5 xl:py-3 rounded-full no-underline text-xs lg:text-sm xl:text-base whitespace-nowrap"
             style={{ background: ctaBg, color: ctaText }}
           >
             {user ? "Create" : "Start"}
-            <span className="hidden md:inline">{user ? " book" : " free"}</span>
+            <span className="hidden lg:inline">{user ? " book" : " free"}</span>
           </Link>
         )}
 
-        {/* Mobile menu button */}
+        {/* Mobile menu button - visible below lg breakpoint */}
         <button
-          className="md:hidden w-9 h-9 flex items-center justify-center"
+          className="lg:hidden w-9 h-9 flex items-center justify-center"
           onClick={() => setShowMobileMenu(!showMobileMenu)}
           style={{ color: textColor }}
           aria-expanded={showMobileMenu}
@@ -414,12 +414,12 @@ export default function Header({ theme = "dark" }: HeaderProps) {
         <>
           {/* Backdrop overlay */}
           <div
-            className="fixed inset-0 bg-black/50 z-[998] md:hidden"
+            className="fixed inset-0 bg-black/50 z-[998] lg:hidden"
             onClick={() => setShowMobileMenu(false)}
           />
           {/* Menu panel */}
           <div
-            className="fixed top-[60px] left-0 right-0 border-t z-[999] md:hidden shadow-2xl"
+            className="fixed top-[60px] left-0 right-0 border-t z-[999] lg:hidden shadow-2xl"
             style={{
               backgroundColor: isLight ? "#FFFFFF" : "#14163A",
               borderColor: "#3D3A6E"

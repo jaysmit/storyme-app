@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
+import LiveUserCounter from "@/components/LiveUserCounter";
 
 const artStyles = [
   {
@@ -211,6 +212,9 @@ export default function HomePage() {
                 Printed and at your door in 7 days
               </span>
             </div>
+
+            {/* Live user counter */}
+            <LiveUserCounter className="mt-2" />
           </div>
 
           {/* Hero Image - Desktop only */}
