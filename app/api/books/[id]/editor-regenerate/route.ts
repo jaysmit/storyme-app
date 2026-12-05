@@ -233,8 +233,29 @@ export async function GET(
 
   // Extract title from generation_config or metadata
   const generationConfig = book.generation_config as { bookId?: string } | null;
-  const metadata = book.metadata as { title?: string; script?: { title?: string }[] } | null;
+  const metadata = book.metadata as {
+    title?: string;
+    script?: { title?: string; pageNumber?: number; imageDescription?: string }[];
+    isCustomStory?: boolean;
+    referenceImages?: { id: string; displayName: string; url: string }[];
+    pageReferenceImages?: Record<string, string[]>; // pageId -> array of ref IDs
+  } | null;
   const title = metadata?.title || metadata?.script?.[0]?.title || generationConfig?.bookId || "Your Book";
+
+  // For custom stories, extract reference images per page from script imageDescriptions
+  let pageReferenceImages: Record<string, string[]> = metadata?.pageReferenceImages || {};
+  const allReferenceImages = metadata?.referenceImages || [];
+
+  // If not already computed, extract from script imageDescriptions
+  if (metadata?.isCustomStory && metadata?.script && Object.keys(pageReferenceImages).length === 0) {
+    metadata.script.forEach(page => {
+      const pageId = page.pageNumber === 0 ? "cover" : `page-${page.pageNumber}`;
+      const matches = page.imageDescription?.match(/#\d+/g) || [];
+      if (matches.length > 0) {
+        pageReferenceImages[pageId] = matches;
+      }
+    });
+  }
 
   return NextResponse.json({
     bookId: book.id,
@@ -244,5 +265,8 @@ export async function GET(
     title,
     pageStatuses: book.page_statuses || [],
     previewPages: book.preview_pages || [],
+    isCustomStory: metadata?.isCustomStory || false,
+    referenceImages: allReferenceImages,
+    pageReferenceImages,
   });
 }

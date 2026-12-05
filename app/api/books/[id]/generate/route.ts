@@ -791,7 +791,9 @@ export async function POST(
       console.log(`Edit instructions: ${editInstructions}`);
     }
 
-    const rawBookId = body.bookId || book.metadata?.bookId || book.metadata?.storySlug;
+    // Get blueprint ID from various sources (body, metadata, or generation_config)
+    const generationConfig = book.generation_config as { bookId?: string } | null;
+    const rawBookId = body.bookId || book.metadata?.bookId || book.metadata?.storySlug || generationConfig?.bookId;
 
     // For regeneration, use snapshot; otherwise use provided or stored character IDs
     let characterIds: string[] = body.characterIds || book.metadata?.characterIds || [];

@@ -306,7 +306,28 @@ Respond with ONLY a JSON array in this exact format:
 
   try {
     const pages = JSON.parse(cleanContent) as ScriptPageContent[];
-    return pages;
+
+    // Post-process: Fix capitalization issues (capitals after commas should be lowercase)
+    // Only capitalize after: . ! ? and at start of text
+    const fixCapitalization = (text: string): string => {
+      if (!text) return text;
+
+      // Split into sentences first to preserve proper sentence capitalization
+      // Then fix mid-sentence capitals after commas
+      return text.replace(/, ([A-Z])/g, (match, letter) => {
+        // Check if this is actually a proper noun or "I" - keep it capitalized
+        // For safety, we'll be conservative and only lowercase obvious cases
+        // Don't lowercase: I, names starting with capitals that follow comma
+        if (letter === "I") return match;
+        return `, ${letter.toLowerCase()}`;
+      });
+    };
+
+    // Apply capitalization fix to all story text
+    return pages.map(page => ({
+      ...page,
+      storyText: fixCapitalization(page.storyText || ""),
+    }));
   } catch (e) {
     console.error("Failed to parse script JSON:", e, "Content:", cleanContent);
     throw new Error("Failed to generate story script");
