@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import LiveUserCounter from "@/components/LiveUserCounter";
+import MessageSentToast from "@/components/MessageSentToast";
 
 const artStyles = [
   {
@@ -131,6 +133,11 @@ const stories = [
 export default function HomePage() {
   return (
     <div className="flex flex-col min-h-screen">
+      {/* Toast for contact form success */}
+      <Suspense fallback={null}>
+        <MessageSentToast />
+      </Suspense>
+
       {/* Hero Section */}
       <div className="relative bg-cream-light overflow-hidden">
         <Header theme="light" />

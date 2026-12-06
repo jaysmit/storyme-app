@@ -12,24 +12,8 @@ export default function SupportButton() {
   if (pathname?.startsWith("/admin")) return null;
 
   const handleReportBug = () => {
-    // Gather device/browser info
-    const deviceInfo = `
----
-Device Info (auto-generated):
-- URL: ${window.location.href}
-- Browser: ${navigator.userAgent}
-- Screen: ${window.innerWidth}x${window.innerHeight}
-- Time: ${new Date().toISOString()}
----
-
-Please describe the bug:
-`;
-    // Navigate to contact with pre-filled message
-    const params = new URLSearchParams({
-      subject: "bug",
-      message: deviceInfo,
-    });
-    router.push(`/contact?${params.toString()}`);
+    // Navigate to contact with bug subject - debug info is collected on that page
+    router.push("/contact?subject=bug");
     setIsOpen(false);
   };
 

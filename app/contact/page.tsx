@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import { showSuccess, showError } from "@/components/ui/Toast";
@@ -39,6 +39,7 @@ const categoryConfig = {
 
 function ContactForm() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const subject = searchParams.get("subject");
   const prefillMessage = searchParams.get("message");
 
@@ -69,15 +70,25 @@ function ContactForm() {
         setIsLoggedIn(true);
         setEmail(user.email || "");
 
-        // Try to get profile name
+        // Try to get profile name from various possible columns
         const { data: profile } = await supabase
           .from("profiles")
-          .select("full_name")
+          .select("full_name, name, display_name")
           .eq("id", user.id)
           .single();
 
-        if (profile?.full_name) {
-          setName(profile.full_name);
+        // Try different name fields
+        const profileName = profile?.full_name || profile?.name || profile?.display_name;
+        if (profileName) {
+          setName(profileName);
+        } else if (user.user_metadata?.full_name) {
+          // Fall back to user metadata
+          setName(user.user_metadata.full_name);
+        } else if (user.user_metadata?.name) {
+          setName(user.user_metadata.name);
+        } else if (user.email) {
+          // Last resort: use email prefix
+          setName(user.email.split("@")[0]);
         }
       }
       setUserLoaded(true);
@@ -93,18 +104,20 @@ function ContactForm() {
     }
   }, [prefillMessage]);
 
-  // Start/stop log capture based on consent
+  // Start log capture immediately for bug reports (capture happens before consent)
+  // Logs are only INCLUDED in report if user consents
   useEffect(() => {
-    if (consentConsoleLogs && isBugReport) {
+    if (isBugReport) {
       startLogCapture();
     } else {
       stopLogCapture();
+      clearCapturedLogs();
     }
 
     return () => {
       stopLogCapture();
     };
-  }, [consentConsoleLogs, isBugReport]);
+  }, [isBugReport]);
 
   // Reset consents when changing away from bug report
   useEffect(() => {
@@ -159,19 +172,11 @@ function ContactForm() {
         throw new Error(data.error || "Failed to send message");
       }
 
-      showSuccess("Message sent!", "We'll get back to you soon.");
-
-      // Clear form (but keep user info if logged in)
-      setMessage("");
-      if (!isLoggedIn) {
-        setName("");
-        setEmail("");
-      }
-
       // Clear captured logs
       clearCapturedLogs();
-      setConsentDebugInfo(false);
-      setConsentConsoleLogs(false);
+
+      // Redirect to home with success message
+      router.push("/?message=sent");
     } catch (error) {
       showError("Failed to send", error instanceof Error ? error.message : "Please try again");
     } finally {
