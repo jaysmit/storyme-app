@@ -170,7 +170,7 @@ export default function HomePage() {
 
             <div className="flex gap-3 items-center flex-wrap">
               <Link
-                href="/create"
+                href="/create/custom"
                 className="bg-accent-gold text-brand-dark no-underline font-extrabold text-base lg:text-lg px-5 lg:px-7 py-3 lg:py-4 rounded-full flex items-center gap-2 shadow-lg hover:bg-accent-gold-light transition-colors"
               >
                 <svg
@@ -188,12 +188,6 @@ export default function HomePage() {
                   <path d="M18 2v2M22 6h-2M20 2l-1 1" />
                 </svg>
                 Get started
-              </Link>
-              <Link
-                href="/worlds"
-                className="text-text-dark no-underline font-extrabold text-base lg:text-lg px-4 lg:px-5 py-3 lg:py-4 rounded-full border-2 border-text-dark hover:bg-text-dark hover:text-white transition-colors"
-              >
-                Explore worlds
               </Link>
             </div>
 
@@ -334,7 +328,7 @@ export default function HomePage() {
 
         <div className="mt-12 flex flex-col items-center gap-3">
           <Link
-            href="/create"
+            href="/create/custom"
             className="bg-accent-gold text-brand-dark no-underline font-extrabold text-lg px-9 py-5 rounded-full shadow-xl hover:bg-accent-gold-light transition-colors"
           >
             Get started
@@ -350,23 +344,22 @@ export default function HomePage() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
           <div className="max-w-[760px]">
             <span className="font-handwritten text-3xl font-bold text-accent-gold">
-              Step 2 · Choose your story
+              Step 2 · Create your story
             </span>
             <h2 className="mt-4 text-4xl md:text-[56px] font-black tracking-tight leading-tight text-white">
-              Create your own or pick an adventure
+              Write your own unique adventure
             </h2>
             <p className="mt-4 text-lg leading-relaxed text-text-muted">
-              Write your own unique tale or choose from our collection of professionally crafted adventures.
+              Describe your story and watch AI bring your vision to life, page by page.
             </p>
           </div>
         </div>
 
-        {/* Create Your Own / Use Existing Choice */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
-          {/* Create Your Own Story */}
+        {/* Create Your Own Story - Full width CTA */}
+        <div className="mb-12">
           <Link
             href="/create/custom"
-            className="group relative rounded-3xl overflow-hidden h-[280px] border-2 border-accent-gold/50 hover:border-accent-gold transition-all hover:scale-[1.02]"
+            className="group relative rounded-3xl overflow-hidden h-[280px] border-2 border-accent-gold/50 hover:border-accent-gold transition-all hover:scale-[1.01] block max-w-2xl"
           >
             {/* Background image */}
             <div className="absolute inset-0">
@@ -379,9 +372,6 @@ export default function HomePage() {
             </div>
             {/* Content */}
             <div className="relative h-full p-8 flex flex-col justify-end">
-              <span className="inline-block bg-accent-gold text-brand-dark font-extrabold text-xs px-3 py-1 rounded-full mb-3 w-fit">
-                NEW
-              </span>
               <h3 className="text-2xl md:text-3xl font-black text-white mb-2 group-hover:text-accent-gold transition-colors">
                 Create Your Own Story
               </h3>
@@ -396,58 +386,19 @@ export default function HomePage() {
               </span>
             </div>
           </Link>
-
-          {/* Choose an Adventure */}
-          <Link
-            href="/create"
-            className="group relative rounded-3xl overflow-hidden h-[280px] border-2 border-accent-teal/50 hover:border-accent-teal transition-all hover:scale-[1.02]"
-          >
-            {/* Background image */}
-            <div className="absolute inset-0">
-              <img
-                src="/images/the-dragon-of-castle-valley.jpg"
-                alt=""
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-brand-dark via-brand-dark/80 to-brand-dark/40" />
-            </div>
-            {/* Content */}
-            <div className="relative h-full p-8 flex flex-col justify-end">
-              <span className="inline-block bg-accent-teal text-white font-extrabold text-xs px-3 py-1 rounded-full mb-3 w-fit">
-                TEMPLATES
-              </span>
-              <h3 className="text-2xl md:text-3xl font-black text-white mb-2 group-hover:text-accent-teal transition-colors">
-                Choose an Adventure
-              </h3>
-              <p className="text-text-muted mb-4 max-w-md">
-                Pick from our professionally written stories and customize with your characters.
-              </p>
-              <span className="flex items-center gap-2 text-accent-teal font-bold">
-                Browse adventures
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M5 12h14M12 5l7 7-7 7" />
-                </svg>
-              </span>
-            </div>
-          </Link>
         </div>
 
-        {/* Story cards */}
-        <div className="flex justify-between items-center mb-6">
-          <h3 className="text-xl font-bold text-white">Popular Adventures</h3>
-          <Link
-            href="/worlds"
-            className="shrink-0 no-underline font-extrabold text-sm px-5 py-2.5 rounded-full border-2 border-accent-gold text-white hover:bg-accent-gold hover:text-brand-dark transition-colors"
-          >
-            View all
-          </Link>
+        {/* Story cards for inspiration - no links */}
+        <div className="mb-6">
+          <h3 className="text-xl font-bold text-white">Get inspired by our adventures</h3>
+          <p className="text-text-muted text-sm mt-1">Coming soon — professionally crafted story templates</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
           {stories.map((story) => (
             <div
               key={story.slug}
-              className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl overflow-hidden flex flex-col"
+              className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl overflow-hidden flex flex-col opacity-75"
             >
               <div className="h-[272px] bg-gradient-to-br from-[#2C4F3E] to-[#1B1446] relative overflow-hidden">
                 <img
@@ -458,7 +409,7 @@ export default function HomePage() {
                   className="w-full h-full object-cover"
                 />
                 <span className="absolute left-4 top-4 bg-[rgba(20,22,58,0.85)] text-white text-sm font-extrabold px-3 py-1.5 rounded-full">
-                  {story.cast}
+                  Coming Soon
                 </span>
               </div>
               <div className="flex-1 p-6 flex flex-col gap-3">
@@ -468,29 +419,9 @@ export default function HomePage() {
                 <p className="text-base text-text-muted leading-relaxed">
                   {story.tagline}
                 </p>
-                <div className="mt-auto pt-2 flex justify-between items-center">
-                  <span className="text-sm font-bold text-[#A9A4D8]">
-                    24 pages
-                  </span>
-                  <Link
-                    href={`/worlds/${story.slug}`}
-                    className="text-accent-gold font-extrabold text-sm hover:text-accent-gold-light"
-                  >
-                    Preview the book
-                  </Link>
-                </div>
               </div>
             </div>
           ))}
-        </div>
-
-        <div className="mt-12 text-center">
-          <Link
-            href="/worlds"
-            className="inline-block bg-accent-gold text-brand-dark no-underline font-extrabold text-lg px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors"
-          >
-            Discover all adventures
-          </Link>
         </div>
       </section>
 
@@ -680,7 +611,7 @@ export default function HomePage() {
                   </span>
                 ))}
                 <Link
-                  href="/create"
+                  href="/create/custom"
                   className={`mt-auto text-center no-underline font-extrabold text-base py-4 rounded-full ${
                     plan.featured
                       ? "bg-accent-gold text-brand-dark"
@@ -712,7 +643,7 @@ export default function HomePage() {
             Upload one photo. The first glimpse of magic is on us.
           </p>
           <Link
-            href="/create"
+            href="/create/custom"
             className="bg-accent-gold text-brand-dark no-underline font-extrabold text-xl px-10 py-5 rounded-full shadow-[0_0_50px_rgba(244,201,93,0.4)] hover:bg-accent-gold-light transition-colors"
           >
             Turn the first page

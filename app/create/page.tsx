@@ -311,6 +311,14 @@ function Step5GenerateBook({
 function CreatePageInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
+
+  // TEMPORARY: Redirect to custom story creator while existing stories are hidden
+  // Keep this code for when we re-enable existing story templates
+  useEffect(() => {
+    const params = searchParams.toString();
+    router.replace(`/create/custom${params ? `?${params}` : ""}`);
+  }, [router, searchParams]);
+
   const resumeBookId = searchParams.get("book");
   const crewFromUrl = searchParams.get("crew"); // Crew IDs passed from custom page
   const storyFromUrl = searchParams.get("story"); // Story slug passed from stories page

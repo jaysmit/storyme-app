@@ -367,12 +367,12 @@ export default function Header({ theme = "dark" }: HeaderProps) {
         )}
 
         {/* CTA Button - compact on mobile */}
-        {/* When already on /create, use a button that forces reset via URL param */}
-        {pathname === "/create" || pathname === "/create/custom" ? (
+        {/* When already on /create/custom, use a button that forces reset */}
+        {pathname === "/create/custom" ? (
           <button
             onClick={() => {
-              // Navigate with timestamp to force reset to choose step
-              router.push(`/create?reset=${Date.now()}`);
+              // Navigate with timestamp to force reset
+              router.push(`/create/custom?reset=${Date.now()}`);
             }}
             className="font-extrabold px-3 py-2 lg:px-4 lg:py-2.5 xl:px-5 xl:py-3 rounded-full text-xs lg:text-sm xl:text-base whitespace-nowrap cursor-pointer"
             style={{ background: ctaBg, color: ctaText }}
@@ -382,7 +382,7 @@ export default function Header({ theme = "dark" }: HeaderProps) {
           </button>
         ) : (
           <Link
-            href="/create"
+            href="/create/custom"
             className="font-extrabold px-3 py-2 lg:px-4 lg:py-2.5 xl:px-5 xl:py-3 rounded-full no-underline text-xs lg:text-sm xl:text-base whitespace-nowrap"
             style={{ background: ctaBg, color: ctaText }}
           >

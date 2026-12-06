@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import StoryDetailContent from "./StoryDetailContent";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
@@ -36,6 +37,9 @@ export default async function StoryDetailPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  // TEMPORARY: Redirect to home while existing stories are hidden
+  redirect("/");
+
   const { slug } = await params;
 
   return (

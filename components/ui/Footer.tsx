@@ -24,10 +24,7 @@ export default function Footer() {
             <strong className="text-white text-sm tracking-wider uppercase">
               Explore
             </strong>
-            <Link href="/stories" className="text-[#D9D5F5] no-underline hover:text-white">
-              Stories
-            </Link>
-            <Link href="/create" className="text-[#D9D5F5] no-underline hover:text-white">
+            <Link href="/create/custom" className="text-[#D9D5F5] no-underline hover:text-white">
               Create
             </Link>
           </div>

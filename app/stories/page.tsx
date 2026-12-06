@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
@@ -62,7 +62,13 @@ const prioritySlugs = ["essendon-five"];
 
 function StoriesPageContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const initialFilter = searchParams.get("filter");
+
+  // TEMPORARY: Redirect to home while existing stories are hidden
+  useEffect(() => {
+    router.replace("/");
+  }, [router]);
 
   const supabase = createClient();
   const [stories, setStories] = useState<Story[]>([]);

@@ -7,6 +7,7 @@ import { ToastContainer } from "@/components/ui/Toast";
 import { CookieConsent } from "@/components/CookieConsent";
 import { ConsentAnalytics } from "@/components/ConsentAnalytics";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import SupportButtonWrapper from "@/components/SupportButtonWrapper";
 
 export const metadata: Metadata = {
   title: {
@@ -66,6 +67,8 @@ export default function RootLayout({
         <CookieConsent />
         {/* PWA install prompt */}
         <InstallPrompt />
+        {/* Floating support button */}
+        <SupportButtonWrapper />
         {/* Vercel Analytics & Speed Insights - only loaded with consent */}
         <ConsentAnalytics />
       </body>
