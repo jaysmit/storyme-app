@@ -5,6 +5,14 @@ import { useSearchParams } from "next/navigation";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import { showSuccess, showError } from "@/components/ui/Toast";
+import { createClient } from "@/lib/supabase/client";
+import {
+  startLogCapture,
+  stopLogCapture,
+  collectDebugInfo,
+  formatDebugInfo,
+  clearCapturedLogs,
+} from "@/lib/debug-capture";
 
 type Category = "general" | "bug" | "feedback";
 
@@ -18,7 +26,7 @@ const categoryConfig = {
   bug: {
     title: "Report a Bug",
     subtitle: "Found something not working? Let us know and we'll fix it.",
-    placeholder: "Describe what happened, what you expected, and any error messages...",
+    placeholder: "Describe what happened, what you expected, and any steps to reproduce...",
     buttonText: "Submit bug report",
   },
   feedback: {
@@ -41,8 +49,42 @@ function ContactForm() {
   const [category, setCategory] = useState<Category>(
     subject === "bug" ? "bug" : subject === "feedback" ? "feedback" : "general"
   );
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userLoaded, setUserLoaded] = useState(false);
+
+  // Privacy consent states
+  const [consentDebugInfo, setConsentDebugInfo] = useState(false);
+  const [consentConsoleLogs, setConsentConsoleLogs] = useState(false);
 
   const config = categoryConfig[category];
+  const isBugReport = category === "bug";
+
+  // Load user info if logged in
+  useEffect(() => {
+    async function loadUser() {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+
+      if (user) {
+        setIsLoggedIn(true);
+        setEmail(user.email || "");
+
+        // Try to get profile name
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", user.id)
+          .single();
+
+        if (profile?.full_name) {
+          setName(profile.full_name);
+        }
+      }
+      setUserLoaded(true);
+    }
+
+    loadUser();
+  }, []);
 
   // Pre-fill message from URL params
   useEffect(() => {
@@ -50,6 +92,29 @@ function ContactForm() {
       setMessage(decodeURIComponent(prefillMessage));
     }
   }, [prefillMessage]);
+
+  // Start/stop log capture based on consent
+  useEffect(() => {
+    if (consentConsoleLogs && isBugReport) {
+      startLogCapture();
+    } else {
+      stopLogCapture();
+    }
+
+    return () => {
+      stopLogCapture();
+    };
+  }, [consentConsoleLogs, isBugReport]);
+
+  // Reset consents when changing away from bug report
+  useEffect(() => {
+    if (!isBugReport) {
+      setConsentDebugInfo(false);
+      setConsentConsoleLogs(false);
+      stopLogCapture();
+      clearCapturedLogs();
+    }
+  }, [isBugReport]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,8 +127,22 @@ function ContactForm() {
     setSending(true);
 
     try {
-      // Add category prefix to message for support team
-      const categoryPrefix = category !== "general" ? `[${category.toUpperCase()}] ` : "";
+      // Build the message with optional debug info
+      let fullMessage = message.trim();
+
+      // Add category prefix
+      if (category !== "general") {
+        fullMessage = `[${category.toUpperCase()}]\n\n${fullMessage}`;
+      }
+
+      // Add debug info if consented (for bug reports)
+      if (isBugReport && consentDebugInfo) {
+        const debugInfo = collectDebugInfo({
+          includeConsoleLogs: consentConsoleLogs,
+          includeStorageKeys: consentDebugInfo,
+        });
+        fullMessage += "\n\n" + formatDebugInfo(debugInfo);
+      }
 
       const res = await fetch("/api/contact", {
         method: "POST",
@@ -71,7 +150,7 @@ function ContactForm() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
-          message: categoryPrefix + message.trim(),
+          message: fullMessage,
         }),
       });
 
@@ -81,9 +160,18 @@ function ContactForm() {
       }
 
       showSuccess("Message sent!", "We'll get back to you soon.");
-      setName("");
-      setEmail("");
+
+      // Clear form (but keep user info if logged in)
       setMessage("");
+      if (!isLoggedIn) {
+        setName("");
+        setEmail("");
+      }
+
+      // Clear captured logs
+      clearCapturedLogs();
+      setConsentDebugInfo(false);
+      setConsentConsoleLogs(false);
     } catch (error) {
       showError("Failed to send", error instanceof Error ? error.message : "Please try again");
     } finally {
@@ -125,6 +213,17 @@ function ContactForm() {
 
           <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 md:p-8">
             <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Show logged in indicator */}
+              {isLoggedIn && userLoaded && (
+                <div className="flex items-center gap-2 text-sm text-accent-teal">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                    <polyline points="22 4 12 14.01 9 11.01" />
+                  </svg>
+                  Logged in - your details have been pre-filled
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-bold text-white mb-2">
                   Your name
@@ -155,17 +254,76 @@ function ContactForm() {
 
               <div>
                 <label className="block text-sm font-bold text-white mb-2">
-                  {category === "bug" ? "What went wrong?" : "Message"}
+                  {isBugReport ? "What went wrong?" : "Message"}
                 </label>
                 <textarea
-                  rows={category === "bug" ? 8 : 5}
+                  rows={isBugReport ? 8 : 5}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-brand-dark border border-brand-purple-muted text-white placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-gold resize-none font-mono text-sm"
+                  className={`w-full px-4 py-3 rounded-xl bg-brand-dark border border-brand-purple-muted text-white placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-gold resize-none ${
+                    isBugReport ? "font-mono text-sm" : ""
+                  }`}
                   placeholder={config.placeholder}
                   disabled={sending}
                 />
               </div>
+
+              {/* Privacy consent checkboxes for bug reports */}
+              {isBugReport && (
+                <div className="space-y-4 p-4 bg-brand-dark/50 rounded-xl border border-brand-purple-muted">
+                  <p className="text-sm font-bold text-white">
+                    Help us debug faster (optional)
+                  </p>
+                  <p className="text-xs text-text-muted">
+                    You can optionally share technical information to help us identify and fix the issue.
+                    This data is only used for debugging and is not shared with third parties.
+                  </p>
+
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={consentDebugInfo}
+                      onChange={(e) => setConsentDebugInfo(e.target.checked)}
+                      className="mt-1 w-4 h-4 rounded border-brand-purple-muted bg-brand-dark text-accent-gold focus:ring-accent-gold focus:ring-offset-0"
+                    />
+                    <div>
+                      <span className="text-sm text-white font-medium">
+                        Include device & browser info
+                      </span>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        Browser type, screen size, page URL, timezone
+                      </p>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={consentConsoleLogs}
+                      onChange={(e) => setConsentConsoleLogs(e.target.checked)}
+                      className="mt-1 w-4 h-4 rounded border-brand-purple-muted bg-brand-dark text-accent-gold focus:ring-accent-gold focus:ring-offset-0"
+                    />
+                    <div>
+                      <span className="text-sm text-white font-medium">
+                        Include recent error logs
+                      </span>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        Console errors and warnings from this session (no personal data)
+                      </p>
+                    </div>
+                  </label>
+
+                  {(consentDebugInfo || consentConsoleLogs) && (
+                    <p className="text-xs text-accent-teal flex items-center gap-1.5">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </svg>
+                      Debug info will be securely attached to your report
+                    </p>
+                  )}
+                </div>
+              )}
 
               <button
                 type="submit"
@@ -184,6 +342,13 @@ function ContactForm() {
                 hello@fableandme.com
               </a>
             </p>
+          </div>
+
+          {/* Privacy note */}
+          <div className="mt-6 text-center">
+            <a href="/privacy" className="text-xs text-text-muted hover:text-white underline">
+              Privacy Policy
+            </a>
           </div>
         </div>
       </main>
