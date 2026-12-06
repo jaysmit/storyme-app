@@ -240,6 +240,47 @@ vercel logs storyme-app-roan.vercel.app --follow
 - [x] Header navigation updated with "My Books" link
 - [x] Error states and loading indicators throughout
 
+### Recent Changes (2026-12-06) - SEO & Viral Marketing
+
+- [x] **Referral System (B7 - COMPLETE)**
+  - Migration `030_referral_system.sql` - auto-generating referral codes
+  - `/api/referral` endpoint (GET user info, POST apply code)
+  - `/referrals` page - share dashboard with stats, social sharing buttons
+  - `ReferralApplicator` component - applies codes after signup verification
+  - Header nav "Invite Friends" links (desktop + mobile)
+  - Rewards: 5 tokens to referrer, 2 bonus tokens to referred user
+
+- [x] **Shareable Book Pages**
+  - `/share/[id]` page with dynamic OG metadata for social sharing
+  - `/api/share/[id]` returns public book info
+  - Updated BookViewer share URLs to use `/share/`
+
+- [x] **Social Proof & Conversion**
+  - `SocialProofNotification` component - shows recent user activity
+  - `ExitIntentPopup` component - email capture with 20% discount
+  - Testimonials section on landing page (3 customer reviews)
+
+- [x] **SEO Improvements (earlier today)**
+  - FAQ structured data (FAQPage schema) for rich search snippets
+  - Page-specific metadata layouts for 12+ pages
+  - Trust badges section on landing page
+  - Accessibility improvements (ARIA labels, toast alerts)
+  - Newsletter system with confirmation emails
+  - Password strength indicator on registration
+
+**Files Created:**
+- `supabase/migrations/030_referral_system.sql`
+- `app/api/referral/route.ts`
+- `app/referrals/page.tsx`, `layout.tsx`
+- `app/share/[id]/page.tsx`, `layout.tsx`
+- `app/api/share/[id]/route.ts`
+- `components/ReferralApplicator.tsx`
+- `components/SocialProofNotification.tsx`
+- `components/ExitIntentPopup.tsx`
+- `components/ShareBookButton.tsx`
+
+**Pending:** Run migrations 029, 030 in Supabase SQL Editor
+
 ### Recent Changes (2026-12-03 Evening) - Email System & Countdown Timers
 
 - [x] **GenerationCountdown Component** (`components/GenerationCountdown.tsx`)

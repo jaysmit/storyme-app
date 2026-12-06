@@ -455,6 +455,109 @@ View spending controls: ${appUrl}/admin/spending
   }
 }
 
+interface NewsletterConfirmationEmailData {
+  to: string;
+}
+
+/**
+ * Send newsletter subscription confirmation email
+ */
+export async function sendNewsletterConfirmationEmail(data: NewsletterConfirmationEmailData): Promise<{ success: boolean; error?: string }> {
+  try {
+    const resend = getResend();
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
+
+    const { error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: data.to,
+      subject: "Welcome to the Fable & Me newsletter!",
+      html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome to the Newsletter</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #14163A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+    <!-- Header -->
+    <div style="text-align: center; margin-bottom: 32px;">
+      <h1 style="color: #F4C95D; font-size: 28px; margin: 0;">Fable & Me</h1>
+    </div>
+
+    <!-- Main Card -->
+    <div style="background-color: #1E2050; border-radius: 16px; padding: 32px; border: 1px solid #3D3A6E;">
+      <h2 style="color: #FFFFFF; font-size: 24px; margin: 0 0 16px 0; text-align: center;">
+        You are on the list! 📬
+      </h2>
+
+      <p style="color: #B8B5D1; font-size: 16px; line-height: 1.6; margin: 0 0 24px 0; text-align: center;">
+        Thank you for subscribing to our newsletter! You will be the first to know about:
+      </p>
+
+      <div style="background-color: #14163A; border-radius: 12px; padding: 20px; margin-bottom: 24px;">
+        <ul style="color: #B8B5D1; font-size: 14px; line-height: 1.8; margin: 0; padding-left: 20px;">
+          <li>New story templates and adventures</li>
+          <li>Feature updates and improvements</li>
+          <li>Exclusive offers and early access</li>
+          <li>When printed books become available!</li>
+        </ul>
+      </div>
+
+      <!-- CTA Button -->
+      <div style="text-align: center;">
+        <a href="${appUrl}/create" style="display: inline-block; background-color: #F4C95D; color: #14163A; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: bold; font-size: 16px;">
+          Create a Book Now
+        </a>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div style="text-align: center; margin-top: 32px;">
+      <p style="color: #6B6999; font-size: 12px; margin: 0;">
+        You can unsubscribe at any time by clicking the link in future emails.<br><br>
+        <a href="${appUrl}" style="color: #F4C95D;">fableandme.com</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>
+      `,
+      text: `
+You're on the list! 📬
+
+Thank you for subscribing to the Fable & Me newsletter!
+
+You'll be the first to know about:
+- New story templates and adventures
+- Feature updates and improvements
+- Exclusive offers and early access
+- When printed books become available!
+
+Create a book now: ${appUrl}/create
+
+You can unsubscribe at any time by clicking the link in future emails.
+
+---
+Fable & Me - Picture books starring your family
+      `.trim(),
+    });
+
+    if (error) {
+      console.error("[EMAIL] Failed to send newsletter confirmation email:", error);
+      return { success: false, error: error.message };
+    }
+
+    console.log(`[EMAIL] Newsletter confirmation email sent to ${data.to}`);
+    return { success: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[EMAIL] Error sending newsletter confirmation email:", message);
+    return { success: false, error: message };
+  }
+}
+
 interface ContactFormEmailData {
   name: string;
   email: string;

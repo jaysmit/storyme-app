@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { addTokens } from "@/lib/tokens";
+import { checkRateLimit, getClientIP, rateLimits } from "@/lib/rate-limit";
 
 // Valid coupon codes (in production, these would be in a database)
 const VALID_COUPONS: Record<string, { tokens: number; description: string; maxUses?: number }> = {
@@ -17,6 +18,17 @@ const VALID_COUPONS: Record<string, { tokens: number; description: string; maxUs
 // For now, we'll store in a simple table
 
 export async function POST(request: NextRequest) {
+  // Rate limiting
+  const clientIP = getClientIP(request);
+  const rateLimit = checkRateLimit(`coupon:${clientIP}`, rateLimits.coupon);
+
+  if (!rateLimit.success) {
+    return NextResponse.json(
+      { error: `Too many attempts. Please try again in ${Math.ceil(rateLimit.resetIn / 60)} minutes.` },
+      { status: 429 }
+    );
+  }
+
   try {
     const supabase = await createClient();
 

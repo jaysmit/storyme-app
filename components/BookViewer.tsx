@@ -415,7 +415,7 @@ export default function BookViewer({
               <div className="relative">
                 <button
                   onClick={async () => {
-                    const shareUrl = `https://fableandme.com/book/${bookId}`;
+                    const shareUrl = `https://fableandme.com/share/${bookId}`;
                     const shareData = {
                       title: `Check out "${title}" on Fable & Me`,
                       text: `I made this personalized storybook! Take a look:`,
@@ -462,7 +462,7 @@ export default function BookViewer({
                       <div className="p-1">
                         {/* WhatsApp */}
                         <a
-                          href={`https://wa.me/?text=${encodeURIComponent(`Check out "${title}" - a personalized storybook I made! https://fableandme.com/book/${bookId}`)}`}
+                          href={`https://wa.me/?text=${encodeURIComponent(`Check out "${title}" - a personalized storybook I made! https://fableandme.com/share/${bookId}`)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-brand-purple-muted transition-colors"
@@ -478,7 +478,7 @@ export default function BookViewer({
 
                         {/* Facebook Messenger */}
                         <a
-                          href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`https://fableandme.com/book/${bookId}`)}&quote=${encodeURIComponent(`Check out "${title}" - a personalized storybook I made!`)}`}
+                          href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`https://fableandme.com/share/${bookId}`)}&quote=${encodeURIComponent(`Check out "${title}" - a personalized storybook I made!`)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-brand-purple-muted transition-colors"
@@ -494,7 +494,7 @@ export default function BookViewer({
 
                         {/* Twitter/X */}
                         <a
-                          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out "${title}" - a personalized storybook I made on @fableandme!`)}&url=${encodeURIComponent(`https://fableandme.com/book/${bookId}`)}`}
+                          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out "${title}" - a personalized storybook I made on @fableandme!`)}&url=${encodeURIComponent(`https://fableandme.com/share/${bookId}`)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-brand-purple-muted transition-colors"
@@ -510,7 +510,7 @@ export default function BookViewer({
 
                         {/* Email */}
                         <a
-                          href={`mailto:?subject=${encodeURIComponent(`Check out "${title}" on Fable & Me`)}&body=${encodeURIComponent(`I made this personalized storybook and wanted to share it with you!\n\nhttps://fableandme.com/book/${bookId}`)}`}
+                          href={`mailto:?subject=${encodeURIComponent(`Check out "${title}" on Fable & Me`)}&body=${encodeURIComponent(`I made this personalized storybook and wanted to share it with you!\n\nhttps://fableandme.com/share/${bookId}`)}`}
                           className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-brand-purple-muted transition-colors"
                           onClick={() => setShowShareMenu(false)}
                         >
@@ -529,7 +529,7 @@ export default function BookViewer({
                         {/* Copy Link */}
                         <button
                           onClick={async () => {
-                            const shareUrl = `https://fableandme.com/book/${bookId}`;
+                            const shareUrl = `https://fableandme.com/share/${bookId}`;
                             try {
                               await navigator.clipboard.writeText(shareUrl);
                               setShareTooltip("Link copied!");
@@ -594,6 +594,13 @@ export default function BookViewer({
                 </svg>
               )}
             </button>
+
+            {/* Keyboard shortcuts hint - hidden on mobile */}
+            <div className="hidden md:flex items-center gap-1 ml-2 text-xs text-text-muted">
+              <kbd className="px-1.5 py-0.5 bg-brand-purple-muted rounded text-[10px]">←</kbd>
+              <kbd className="px-1.5 py-0.5 bg-brand-purple-muted rounded text-[10px]">→</kbd>
+              <span className="ml-1">navigate</span>
+            </div>
 
             {/* Close button */}
             {onClose && (

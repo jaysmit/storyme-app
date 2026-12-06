@@ -6,6 +6,7 @@ import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import BookViewer from "@/components/BookViewer";
+import BookFeedback from "@/components/BookFeedback";
 
 interface TextOverlay {
   pageNumber: number;
@@ -416,6 +417,13 @@ export default function BookDetailContent({ bookId }: Props) {
               <p className="text-xs text-text-muted mt-4 text-center">
                 Edit images and text • Order printed hardcover book
               </p>
+
+              {/* Feedback prompt for completed books */}
+              {book.status === "completed" && (
+                <div className="mt-8 max-w-sm mx-auto">
+                  <BookFeedback bookId={bookId} />
+                </div>
+              )}
             </>
           ) : (
             <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-8 text-center">

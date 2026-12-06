@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
-import LiveUserCounter from "@/components/LiveUserCounter";
+import TotalUsersCounter from "@/components/TotalUsersCounter";
 import MessageSentToast from "@/components/MessageSentToast";
 
 const artStyles = [
@@ -214,8 +214,8 @@ export default function HomePage() {
               </span>
             </div>
 
-            {/* Live user counter */}
-            <LiveUserCounter className="mt-2" />
+            {/* Total users counter */}
+            <TotalUsersCounter className="mt-2" />
           </div>
 
           {/* Hero Image - Desktop only */}
@@ -630,6 +630,199 @@ export default function HomePage() {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Sample Gallery */}
+      <section className="bg-brand-dark px-6 md:px-20 py-24 border-t border-brand-purple-muted">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-12">
+            <span className="font-handwritten text-3xl font-bold text-accent-gold">
+              See the magic
+            </span>
+            <h2 className="mt-4 text-4xl md:text-[56px] font-black tracking-tight text-white">
+              Real books, real families
+            </h2>
+            <p className="mt-4 text-lg text-text-muted max-w-2xl mx-auto">
+              Every book is unique, created with AI to match your family perfectly.
+            </p>
+          </div>
+
+          {/* Gallery grid */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[
+              { src: "/images/the-dragon-of-castle-valley.jpg", alt: "Dragon adventure book cover" },
+              { src: "/images/the-fairy-glade.jpg", alt: "Fairy glade book cover" },
+              { src: "/images/grand-final-day.jpg", alt: "Sports day book cover" },
+              { src: "/images/captain-of-the-cloud-ship.jpg", alt: "Cloud ship adventure cover" },
+              { src: "/images/the-super-squad-and-the-sorceress.jpg", alt: "Superhero book cover" },
+              { src: "/images/the-great-galaxy-road-trip.jpg", alt: "Space adventure cover" },
+              { src: "/images/styles/enchanted-glow.jpg", alt: "Enchanted glow style" },
+              { src: "/images/styles/watercolour-dream.jpg", alt: "Watercolour style" },
+            ].map((img, i) => (
+              <div
+                key={i}
+                className="aspect-[3/4] rounded-2xl overflow-hidden bg-brand-purple-light border border-brand-purple-muted hover:scale-105 transition-transform cursor-pointer"
+              >
+                <img
+                  src={img.src}
+                  alt={img.alt}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="text-center mt-10">
+            <Link
+              href="/create/custom"
+              className="inline-block bg-accent-gold text-brand-dark no-underline font-extrabold text-lg px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors"
+            >
+              Create your own
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section className="bg-brand-purple px-6 md:px-20 py-24">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-12">
+            <span className="font-handwritten text-3xl font-bold text-accent-gold">
+              Happy families
+            </span>
+            <h2 className="mt-4 text-4xl md:text-[56px] font-black tracking-tight text-white">
+              What parents are saying
+            </h2>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              {
+                quote: "My daughter asks to read 'her book' every single night. Seeing herself as the hero has boosted her confidence so much!",
+                name: "Sarah M.",
+                role: "Mum of 2",
+                stars: 5,
+              },
+              {
+                quote: "We made a book with Grandpa as a character for his 70th birthday. He cried happy tears. Best gift we've ever given.",
+                name: "James T.",
+                role: "Dad of 3",
+                stars: 5,
+              },
+              {
+                quote: "The quality is incredible - it looks like a real children's book from a bookstore. My kids can't believe they're the stars!",
+                name: "Michelle K.",
+                role: "Mum of twins",
+                stars: 5,
+              },
+            ].map((testimonial, i) => (
+              <div
+                key={i}
+                className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-6 flex flex-col"
+              >
+                <div className="flex gap-1 mb-4">
+                  {Array.from({ length: testimonial.stars }).map((_, j) => (
+                    <svg key={j} width="20" height="20" viewBox="0 0 24 24" fill="#F4C95D">
+                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                    </svg>
+                  ))}
+                </div>
+                <p className="text-white text-lg leading-relaxed mb-6 flex-1">
+                  &ldquo;{testimonial.quote}&rdquo;
+                </p>
+                <div>
+                  <p className="font-bold text-white">{testimonial.name}</p>
+                  <p className="text-text-muted text-sm">{testimonial.role}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Trust badges */}
+      <section className="bg-brand-dark border-t border-brand-purple-muted px-6 md:px-20 py-12">
+        <div className="max-w-4xl mx-auto">
+          <div className="flex flex-wrap justify-center items-center gap-8 md:gap-12">
+            <div className="flex items-center gap-3 text-text-muted">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-teal">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <path d="M9 12l2 2 4-4" />
+              </svg>
+              <span className="text-sm font-medium">Secure & Private</span>
+            </div>
+            <div className="flex items-center gap-3 text-text-muted">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 6v6l4 2" />
+              </svg>
+              <span className="text-sm font-medium">Books in Minutes</span>
+            </div>
+            <div className="flex items-center gap-3 text-text-muted">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-pink">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+              </svg>
+              <span className="text-sm font-medium">Made with Love</span>
+            </div>
+            <div className="flex items-center gap-3 text-text-muted">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-green-400">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+              <span className="text-sm font-medium">Satisfaction Guaranteed</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section className="bg-brand-dark border-t border-brand-purple-muted px-6 md:px-20 py-16">
+        <div className="max-w-6xl mx-auto">
+          <h2 className="text-3xl md:text-4xl font-black text-white text-center mb-12">
+            Families <span className="text-accent-gold">love</span> their storybooks
+          </h2>
+          <div className="grid md:grid-cols-3 gap-6">
+            <div className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-6">
+              <div className="flex items-center gap-1 text-accent-gold mb-4">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <svg key={star} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                  </svg>
+                ))}
+              </div>
+              <p className="text-white mb-4">
+                &quot;My daughter&apos;s face when she saw herself as a dragon-taming princess was priceless. We read it every night now!&quot;
+              </p>
+              <p className="text-text-muted text-sm font-bold">— Sarah M., Melbourne</p>
+            </div>
+            <div className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-6">
+              <div className="flex items-center gap-1 text-accent-gold mb-4">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <svg key={star} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                  </svg>
+                ))}
+              </div>
+              <p className="text-white mb-4">
+                &quot;Made a book with all three grandkids for my parents&apos; anniversary. They cried happy tears. Best gift ever.&quot;
+              </p>
+              <p className="text-text-muted text-sm font-bold">— David K., Sydney</p>
+            </div>
+            <div className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-6">
+              <div className="flex items-center gap-1 text-accent-gold mb-4">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <svg key={star} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                  </svg>
+                ))}
+              </div>
+              <p className="text-white mb-4">
+                &quot;The character transformation is incredible. It actually looks like my son! And the dog too!&quot;
+              </p>
+              <p className="text-text-muted text-sm font-bold">— Emma L., Brisbane</p>
+            </div>
+          </div>
         </div>
       </section>
 

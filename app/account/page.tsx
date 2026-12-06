@@ -548,6 +548,20 @@ export default function AccountPage() {
             </div>
           </section>
 
+          {/* Tokens & Transactions Section */}
+          <section className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-6">
+            <h2 className="text-xl font-bold text-white mb-4">Tokens & Transactions</h2>
+            <p className="text-text-muted mb-4">
+              View your token balance, purchase history, and usage details.
+            </p>
+            <a
+              href="/account/transactions"
+              className="inline-block px-6 py-2 bg-accent-gold text-brand-dark font-bold rounded-full hover:bg-accent-gold-light transition-colors"
+            >
+              View Transaction History
+            </a>
+          </section>
+
           {/* Your Data Section */}
           <section className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-6">
             <h2 className="text-xl font-bold text-white mb-4">Your Data</h2>

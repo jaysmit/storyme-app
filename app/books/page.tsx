@@ -1036,17 +1036,37 @@ function BooksPageContent() {
               <p className="text-text-muted">Loading your books...</p>
             </div>
           ) : books.length === 0 ? (
-            <div className="text-center py-20 bg-brand-purple-light border border-brand-purple-muted rounded-3xl">
+            <div className="text-center py-16 bg-brand-purple-light border border-brand-purple-muted rounded-3xl">
               <div className="text-6xl mb-4">📚</div>
               <h2 className="text-2xl font-black text-white mb-2">No books yet</h2>
-              <p className="text-text-muted mb-6">
-                Create your first personalized storybook!
+              <p className="text-text-muted mb-8 max-w-md mx-auto">
+                Create your first personalized storybook featuring your family as the heroes!
               </p>
+
+              {/* How it works steps */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-2xl mx-auto mb-8 px-4">
+                <div className="p-4 bg-brand-dark/50 rounded-xl">
+                  <div className="text-2xl mb-2">📸</div>
+                  <p className="text-sm text-white font-medium">1. Upload photos</p>
+                  <p className="text-xs text-text-muted">of your family members</p>
+                </div>
+                <div className="p-4 bg-brand-dark/50 rounded-xl">
+                  <div className="text-2xl mb-2">📖</div>
+                  <p className="text-sm text-white font-medium">2. Pick a story</p>
+                  <p className="text-xs text-text-muted">or write your own</p>
+                </div>
+                <div className="p-4 bg-brand-dark/50 rounded-xl">
+                  <div className="text-2xl mb-2">✨</div>
+                  <p className="text-sm text-white font-medium">3. Generate</p>
+                  <p className="text-xs text-text-muted">AI creates your book</p>
+                </div>
+              </div>
+
               <Link
                 href="/create"
                 className="inline-block bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full hover:bg-accent-gold-light transition-colors"
               >
-                Create a Book
+                Create Your First Book
               </Link>
             </div>
           ) : (

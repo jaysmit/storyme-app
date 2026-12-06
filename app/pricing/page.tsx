@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
@@ -9,6 +10,7 @@ export default function PricingPage() {
       name: "Digital book",
       price: "$14.20",
       ship: "no shipping",
+      image: "/images/digital-book.jpg",
       items: [
         "Illustrated PDF and e-reader version",
         "Read on any screen in minutes",
@@ -21,6 +23,7 @@ export default function PricingPage() {
       name: "Softcover",
       price: "$23",
       ship: "+ shipping",
+      image: "/images/softcover.jpg",
       items: [
         "Matte paperback for everyday reading",
         "Includes the digital copy",
@@ -33,6 +36,7 @@ export default function PricingPage() {
       name: "Deluxe hardcover",
       price: "$34",
       ship: "+ shipping",
+      image: "/images/deluxe-hardcover.jpg",
       items: [
         "Gold-foil hardcover, premium paper",
         "Personalised dedication page",
@@ -46,6 +50,7 @@ export default function PricingPage() {
       name: "Treasure chest",
       price: "$119",
       ship: "+ shipping",
+      image: "/images/treasure-chest.jpg",
       items: [
         "Deluxe hardcover in a keepsake box",
         "Character poster print",
@@ -53,6 +58,25 @@ export default function PricingPage() {
         "3 free amendments",
       ],
       featured: false,
+    },
+  ];
+
+  const printFaqs = [
+    {
+      q: "When will printed books be available?",
+      a: "We are working hard to bring printed books to you soon. Join our newsletter to be notified when they launch!",
+    },
+    {
+      q: "What paper quality do you use?",
+      a: "Our softcover uses 170gsm matte art paper. Hardcover editions use premium 200gsm silk paper with a lay-flat binding.",
+    },
+    {
+      q: "Do you ship internationally?",
+      a: "Yes! We will ship worldwide. Shipping costs and delivery times vary by location.",
+    },
+    {
+      q: "Can I order multiple copies?",
+      a: "Absolutely! Perfect for grandparents, godparents, or keeping extras for yourself. Bulk discounts will be available.",
     },
   ];
 
@@ -94,14 +118,16 @@ export default function PricingPage() {
                 }`}
               >
                 <div
-                  className={`h-[140px] overflow-hidden ${
+                  className={`h-[160px] overflow-hidden relative ${
                     plan.featured ? "bg-[#2A2470]" : "bg-brand-purple-muted"
                   }`}
                 >
-                  <img
-                    src={`/api/placeholder/300/140?text=${encodeURIComponent(plan.name)}`}
+                  <Image
+                    src={plan.image}
                     alt={plan.name}
-                    className="w-full h-full object-cover"
+                    fill
+                    className="object-cover"
+                    sizes="(max-width: 768px) 100vw, 25vw"
                   />
                 </div>
                 <div className="p-6 flex flex-col gap-4 flex-1">
@@ -131,19 +157,51 @@ export default function PricingPage() {
                       {item}
                     </span>
                   ))}
-                  <Link
-                    href="/create"
-                    className={`mt-auto text-center no-underline font-extrabold text-base py-4 rounded-full ${
-                      plan.featured
-                        ? "bg-accent-gold text-brand-dark"
-                        : "bg-accent-gold text-brand-dark"
-                    }`}
+                  <button
+                    disabled
+                    className="mt-auto text-center font-extrabold text-base py-4 rounded-full bg-brand-purple-muted text-text-muted cursor-not-allowed"
                   >
-                    Start creating
-                  </Link>
+                    Coming soon
+                  </button>
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Print FAQ Section */}
+          <div className="mt-16">
+            <h2 className="text-3xl font-black text-white text-center mb-8">
+              Frequently Asked Questions
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+              {printFaqs.map((faq, i) => (
+                <div
+                  key={i}
+                  className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-6"
+                >
+                  <h3 className="text-lg font-bold text-white mb-2">{faq.q}</h3>
+                  <p className="text-text-muted">{faq.a}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Notify Me CTA */}
+          <div className="mt-16 text-center">
+            <div className="bg-gradient-to-r from-accent-teal/20 to-accent-gold/20 border border-accent-teal/30 rounded-2xl p-8 max-w-2xl mx-auto">
+              <h2 className="text-2xl font-bold text-white mb-3">
+                Be the first to know
+              </h2>
+              <p className="text-text-muted mb-6">
+                Sign up to our newsletter and we will notify you when printed books launch.
+              </p>
+              <Link
+                href="/#newsletter"
+                className="inline-block bg-accent-teal text-white font-bold px-8 py-3 rounded-full hover:bg-accent-teal/90 transition-colors no-underline"
+              >
+                Join the waitlist
+              </Link>
+            </div>
           </div>
         </div>
       </main>

@@ -62,10 +62,17 @@ export function ToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-3 max-w-md">
+    <div
+      className="fixed top-4 right-4 z-[9999] flex flex-col gap-3 max-w-md"
+      role="region"
+      aria-label="Notifications"
+      aria-live="polite"
+    >
       {toasts.map((toast) => (
         <div
           key={toast.id}
+          role="alert"
+          aria-atomic="true"
           className={`
             rounded-lg p-4 shadow-lg border backdrop-blur-sm animate-slide-in
             ${toast.type === "error" ? "bg-red-900/90 border-red-500 text-red-100" : ""}

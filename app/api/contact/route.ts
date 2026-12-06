@@ -1,11 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendContactFormEmail, isEmailConfigured } from "@/lib/email";
+import { checkRateLimit, getClientIP, rateLimits } from "@/lib/rate-limit";
 
 /**
  * POST /api/contact
  * Handle contact form submissions
  */
 export async function POST(request: NextRequest) {
+  // Rate limiting
+  const clientIP = getClientIP(request);
+  const rateLimit = checkRateLimit(`contact:${clientIP}`, rateLimits.contact);
+
+  if (!rateLimit.success) {
+    return NextResponse.json(
+      { error: `Too many requests. Please try again in ${rateLimit.resetIn} seconds.` },
+      { status: 429 }
+    );
+  }
+
   if (!isEmailConfigured()) {
     // Log the message even if email isn't configured
     const body = await request.json();

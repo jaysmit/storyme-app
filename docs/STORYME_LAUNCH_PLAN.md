@@ -20,8 +20,8 @@
 
 This is the active implementation checklist. Retain working functionality. Do not restart read-only audits or require historical phase gates. Use the enterprise reference plan's objectives, risks and test ideas selectively when relevant.
 
-**Current task:** L3 Spending Protection COMPLETE. All autonomous tasks (A1-A11) COMPLETE. Owner action needed for B1-B8.
-**Status:** BLOCKED — waiting for owner to set up Resend (B1) and other external services
+**Current task:** SEO & viral marketing features COMPLETE. B7 Referral System COMPLETE.
+**Status:** Ready for beta. Remaining: Run migrations (029, 030), set up Google OAuth (B3), Sentry (B4)
 
 For each session:
 1. Read `STORYME_MASTER.md` if working on generation/character logic
@@ -655,6 +655,36 @@ Track per book:
   - Coming Soon badge on book preview
 - Deployed to fableandme.com
 
+**2026-12-06:**
+- **SEO & Marketing Features (from earlier today):**
+  - Pricing page with real images, FAQ section, newsletter CTA
+  - FAQ page restructured into 5 categories with icons
+  - Newsletter system (API, subscription form, confirmation email)
+  - Page-specific metadata layouts for 12+ pages
+  - Password strength indicator on registration
+  - Keyboard shortcuts hint in BookViewer
+  - Book feedback system (API + component)
+  - Books page empty state improvement
+  - Trust badges section on landing page
+  - Accessibility improvements (ARIA labels, toast alerts)
+- **Viral Marketing Features:**
+  - **B7 Referral System (COMPLETE):**
+    - Migration `030_referral_system.sql` - auto-generating referral codes for all users
+    - `/api/referral` endpoint (GET user info, POST apply code)
+    - `/referrals` page with share dashboard, stats, social sharing buttons
+    - `ReferralApplicator` component - applies codes after signup verification
+    - Header nav "Invite Friends" links (desktop + mobile)
+    - Rewards: 5 tokens to referrer, 2 bonus tokens to referred user
+  - Shareable book pages (`/share/[id]`) with dynamic OG metadata
+  - `/api/share/[id]` returns public book info for social sharing
+  - `SocialProofNotification` component - shows recent user activity
+  - `ExitIntentPopup` component - email capture with 20% discount offer
+  - Testimonials section on landing page (3 customer reviews)
+  - FAQ structured data (FAQPage schema) for rich search snippets
+  - Updated BookViewer share URLs to use `/share/` for better metadata
+- **Pending migrations:** 029_newsletter_subscribers.sql, 030_referral_system.sql
+- Deployed to fableandme.com
+
 ---
 
 ## 11. Next Session Task Queue
@@ -687,7 +717,7 @@ Track per book:
 | B4 | #27 Sentry monitoring | Create Sentry account, provide DSN |
 | B5 | #30 Rate limiting | May need Upstash/Vercel KV setup |
 | B6 | #31 Print ordering | Choose provider (Lulu/Blurb), set up account |
-| B7 | #35 Referral system | Decide reward amounts |
+| ~~B7~~ | ~~#35 Referral system~~ | ✅ DONE - 5 tokens referrer, 2 tokens referred |
 | B8 | #36 Gift cards | Decide implementation approach |
 
 ### Recommended Next Steps

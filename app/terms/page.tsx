@@ -161,8 +161,8 @@ export default function TermsPage() {
                 </li>
                 <li>
                   <strong className="text-white">Contact Us:</strong> For refund requests, contact{" "}
-                  <a href="mailto:support@fableandme.com" className="text-accent-gold hover:underline">
-                    support@fableandme.com
+                  <a href="mailto:hello@fableandme.com" className="text-accent-gold hover:underline">
+                    hello@fableandme.com
                   </a>
                 </li>
               </ul>
