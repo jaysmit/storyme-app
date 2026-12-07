@@ -11,7 +11,7 @@ import CaricatureResultModal from "@/components/ui/CaricatureResultModal";
 import CharacterFormModal, { type PendingCharacter } from "@/components/ui/CharacterFormModal";
 import { createClient } from "@/lib/supabase/client";
 import type { Character, IdentityProfile } from "@/lib/types";
-import { showError } from "@/components/ui/Toast";
+import { showError, showSuccess } from "@/components/ui/Toast";
 import type { User } from "@supabase/supabase-js";
 
 // Reference image with ID for insertion into description
@@ -328,6 +328,162 @@ function CustomStoryPageInner() {
       router.replace("/create/custom");
     }
   }, [searchParams, router, restoreStateFromTokenPurchase]);
+
+  // Auto-save draft to localStorage when script is generated or pages are edited
+  const DRAFT_KEY = "customStoryDraft";
+
+  const saveDraft = useCallback(() => {
+    if (!scriptGenerated || scriptPages.length === 0) return;
+
+    const draft = {
+      // Basic info
+      currentStep,
+      selectedCharacterIds: Array.from(selectedCharacterIds),
+      orderedCharacterIds,
+      bookTitle,
+      letAIDecideTitle,
+      bookDescription,
+      pageCount,
+      selectedStyle,
+      customStyleDescription,
+      // Enhanced options
+      textLinesPerPage,
+      readingAge,
+      writingStyle,
+      customWritingStyle,
+      toneMood,
+      lessonMoral,
+      includeDialogue,
+      avoidTopics,
+      // Script data (the important part!)
+      scriptGenerated: true,
+      scriptPages: scriptPages.map(p => ({
+        id: p.id,
+        pageNumber: p.pageNumber,
+        title: p.title,
+        imageDescription: p.imageDescription,
+        storyText: p.storyText,
+        isApproved: p.isApproved,
+      })),
+      // Reference images - URLs only (not base64, since they're now uploaded)
+      referenceImages: referenceImages.map(r => ({
+        id: r.id,
+        url: r.url,
+        name: r.name,
+        displayName: r.displayName,
+      })),
+      // Metadata
+      savedAt: Date.now(),
+      version: 2, // For future migration
+    };
+
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      console.log("[saveDraft] Saved draft with", scriptPages.length, "pages and", referenceImages.length, "references");
+    } catch (error) {
+      console.warn("[saveDraft] Failed to save (localStorage full?):", error);
+    }
+  }, [
+    currentStep, selectedCharacterIds, orderedCharacterIds, bookTitle, letAIDecideTitle,
+    bookDescription, pageCount, selectedStyle, customStyleDescription, textLinesPerPage,
+    readingAge, writingStyle, customWritingStyle, toneMood, lessonMoral, includeDialogue,
+    avoidTopics, scriptGenerated, scriptPages, referenceImages
+  ]);
+
+  // Auto-save when script is generated or pages change
+  useEffect(() => {
+    if (scriptGenerated && scriptPages.length > 0) {
+      saveDraft();
+    }
+  }, [scriptGenerated, scriptPages, referenceImages, saveDraft]);
+
+  // Restore draft on page load
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [hasDraft, setHasDraft] = useState(false);
+
+  useEffect(() => {
+    if (draftRestored) return;
+
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        // Check if draft is recent (within 24 hours)
+        if (Date.now() - draft.savedAt < 24 * 60 * 60 * 1000) {
+          setHasDraft(true);
+        } else {
+          localStorage.removeItem(DRAFT_KEY);
+        }
+      }
+    } catch {
+      localStorage.removeItem(DRAFT_KEY);
+    }
+    setDraftRestored(true);
+  }, [draftRestored]);
+
+  const restoreDraft = () => {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (!saved) return;
+
+      const draft = JSON.parse(saved);
+      console.log("[restoreDraft] Restoring draft from", new Date(draft.savedAt).toLocaleString());
+
+      // Restore basic settings
+      setCurrentStep(draft.currentStep || "script");
+      setSelectedCharacterIds(new Set(draft.selectedCharacterIds || []));
+      setOrderedCharacterIds(draft.orderedCharacterIds || []);
+      setBookTitle(draft.bookTitle || "");
+      setLetAIDecideTitle(draft.letAIDecideTitle || false);
+      setBookDescription(draft.bookDescription || "");
+      setPageCount(draft.pageCount || 10);
+      setSelectedStyle(draft.selectedStyle || null);
+      setCustomStyleDescription(draft.customStyleDescription || "");
+      setTextLinesPerPage(draft.textLinesPerPage || 2);
+      setReadingAge(draft.readingAge || "preschool");
+      setWritingStyle(draft.writingStyle || "narrative");
+      setCustomWritingStyle(draft.customWritingStyle || "");
+      setToneMood(draft.toneMood || "");
+      setLessonMoral(draft.lessonMoral || "");
+      setIncludeDialogue(draft.includeDialogue ?? true);
+      setAvoidTopics(draft.avoidTopics || "");
+
+      // Restore reference images
+      if (draft.referenceImages && draft.referenceImages.length > 0) {
+        setReferenceImages(draft.referenceImages.map((r: { id: string; url: string; name: string; displayName: string }) => ({
+          ...r,
+          uploadedAt: new Date(),
+        })));
+      }
+
+      // Restore script pages
+      if (draft.scriptPages && draft.scriptPages.length > 0) {
+        setScriptPages(draft.scriptPages.map((p: { id: string; pageNumber: number; title: string; imageDescription: string; storyText: string; isApproved: boolean }) => ({
+          ...p,
+          isEditing: false,
+          editMode: "direct" as const,
+          editFeedback: "",
+          editTitle: p.title,
+          editImageDescription: p.imageDescription,
+          editStoryText: p.storyText,
+          isRegenerating: false,
+        })));
+        setScriptGenerated(true);
+        setCurrentStep("script"); // Jump to script review
+      }
+
+      setHasDraft(false);
+      showSuccess("Draft Restored", `Restored your work from ${new Date(draft.savedAt).toLocaleTimeString()}`);
+    } catch (error) {
+      console.error("[restoreDraft] Error:", error);
+      localStorage.removeItem(DRAFT_KEY);
+    }
+  };
+
+  const discardDraft = () => {
+    localStorage.removeItem(DRAFT_KEY);
+    setHasDraft(false);
+  };
 
   // Auth check and character fetch
   useEffect(() => {
@@ -1557,7 +1713,7 @@ function CustomStoryPageInner() {
 
     const file = files[0]; // Handle one at a time
     if (!file || !file.type.startsWith("image/")) return;
-    if (referenceImages.length >= 10) return; // Max 10 references
+    if (referenceImages.length >= 15) return; // Max 15 references
 
     const reader = new FileReader();
     reader.onload = () => {
@@ -1570,28 +1726,45 @@ function CustomStoryPageInner() {
     reader.readAsDataURL(file);
   };
 
-  // Confirm the pending upload with a name
-  const confirmReferenceUpload = () => {
-    if (!pendingUpload || !pendingUploadName.trim()) return;
+  // Confirm the pending upload with a name - uploads to Supabase immediately
+  const [uploadingRef, setUploadingRef] = useState(false);
 
-    // Find the next available ID number
-    const existingNumbers = referenceImages.map(r => parseInt(r.id.replace("#", "")));
-    let nextNum = 1;
-    while (existingNumbers.includes(nextNum)) {
-      nextNum++;
+  const confirmReferenceUpload = async () => {
+    if (!pendingUpload || !pendingUploadName.trim() || !user) return;
+
+    setUploadingRef(true);
+
+    try {
+      // Find the next available ID number
+      const existingNumbers = referenceImages.map(r => parseInt(r.id.replace("#", "")));
+      let nextNum = 1;
+      while (existingNumbers.includes(nextNum)) {
+        nextNum++;
+      }
+      const paddedId = `#${String(nextNum).padStart(2, "0")}`;
+
+      // Create the ref object with base64 initially
+      const newRef: ReferenceImage = {
+        id: paddedId,
+        url: pendingUpload.url,
+        name: pendingUpload.name,
+        displayName: pendingUploadName.trim(),
+        uploadedAt: new Date()
+      };
+
+      // Upload to Supabase immediately and get the URL
+      const uploadedRef = await uploadReferenceImage(newRef);
+      console.log(`[confirmReferenceUpload] Uploaded ${paddedId} to Supabase:`, uploadedRef.url.substring(0, 60) + "...");
+
+      setReferenceImages(prev => [...prev, uploadedRef]);
+      setPendingUpload(null);
+      setPendingUploadName("");
+    } catch (error) {
+      console.error("[confirmReferenceUpload] Upload failed:", error);
+      alert("Failed to upload image. Please try again.");
+    } finally {
+      setUploadingRef(false);
     }
-    const paddedId = `#${String(nextNum).padStart(2, "0")}`;
-
-    setReferenceImages(prev => [...prev, {
-      id: paddedId,
-      url: pendingUpload.url,
-      name: pendingUpload.name,
-      displayName: pendingUploadName.trim(),
-      uploadedAt: new Date()
-    }]);
-
-    setPendingUpload(null);
-    setPendingUploadName("");
   };
 
   // Cancel the pending upload
@@ -1676,6 +1849,35 @@ function CustomStoryPageInner() {
   return (
     <div className="min-h-screen bg-brand-dark flex flex-col">
       <Header theme="dark" />
+
+      {/* Draft restore banner */}
+      {hasDraft && (
+        <div className="bg-accent-gold/20 border-b border-accent-gold/30 px-6 py-4">
+          <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="text-2xl">📝</span>
+              <div>
+                <p className="text-white font-bold">You have an unsaved draft</p>
+                <p className="text-text-muted text-sm">Your previous script and reference images can be restored</p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={discardDraft}
+                className="px-4 py-2 text-text-muted hover:text-white transition-colors"
+              >
+                Discard
+              </button>
+              <button
+                onClick={restoreDraft}
+                className="px-6 py-2 bg-accent-gold text-brand-dark font-bold rounded-full hover:bg-accent-gold-light transition-colors"
+              >
+                Restore Draft
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="flex-1 py-8 px-6">
         <div className="max-w-4xl mx-auto">
@@ -2917,14 +3119,21 @@ Use #01, #02 etc. to reference your uploaded images.`}
                       </button>
                       <button
                         onClick={confirmReferenceUpload}
-                        disabled={!pendingUploadName.trim()}
+                        disabled={!pendingUploadName.trim() || uploadingRef}
                         className={`flex-1 py-3 rounded-xl font-bold transition-colors ${
-                          pendingUploadName.trim()
+                          pendingUploadName.trim() && !uploadingRef
                             ? "bg-accent-gold text-brand-dark hover:bg-accent-gold/90"
                             : "bg-brand-purple-muted text-text-muted cursor-not-allowed"
                         }`}
                       >
-                        Add Reference
+                        {uploadingRef ? (
+                          <span className="flex items-center justify-center gap-2">
+                            <span className="w-4 h-4 border-2 border-brand-dark border-t-transparent rounded-full animate-spin" />
+                            Uploading...
+                          </span>
+                        ) : (
+                          "Add Reference"
+                        )}
                       </button>
                     </div>
                   </div>
