@@ -578,7 +578,7 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
 
     // Constants for image limits (OpenAI images.edit accepts max 10 images total)
     const MAX_CREW_IMAGES = 5;
-    const MAX_SCENE_REFS = 4; // Increased from 3 - with 2 chars + 4 refs + 1 style = 7 images
+    const MAX_SCENE_REFS = 3; // Max 3 scene refs per page, with 5 chars + 3 refs + 1 style = 9 images
 
     // Download character caricature images as references (max 5)
     console.log(`[custom-story/generate-page] Downloading character caricatures (max ${MAX_CREW_IMAGES})...`);

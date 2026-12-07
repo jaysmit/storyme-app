@@ -1713,7 +1713,7 @@ function CustomStoryPageInner() {
 
     const file = files[0]; // Handle one at a time
     if (!file || !file.type.startsWith("image/")) return;
-    if (referenceImages.length >= 15) return; // Max 15 references
+    if (referenceImages.length >= 20) return; // Max 20 references
 
     const reader = new FileReader();
     reader.onload = () => {
@@ -2776,7 +2776,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
 
                 {/* Additional reference images - ALWAYS show upload option */}
                 <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">
-                  Scene References (max 4 per page during generation)
+                  Scene References (up to 20 total, max 3 per page)
                 </label>
                 <p className="text-xs text-text-muted mb-3">
                   Upload images of locations, objects, or styles you want in your book. Use their ID in your description above.
@@ -3619,7 +3619,12 @@ Use #01, #02 etc. to reference your uploaded images.`}
                           {/* Reference Images for this page */}
                           <div>
                             <div className="flex items-center justify-between mb-2">
-                              <label className="text-xs text-text-muted uppercase tracking-wide">Image References</label>
+                              <div className="flex items-center gap-2">
+                                <label className="text-xs text-text-muted uppercase tracking-wide">Image References</label>
+                                <span className="text-xs text-text-muted">
+                                  ({getPageImageReferences(page.id).length}/3 max)
+                                </span>
+                              </div>
                               <button
                                 onClick={() => setImagePickerPageId(page.id)}
                                 className="text-accent-gold text-xs font-bold hover:underline flex items-center gap-1"
@@ -3630,15 +3635,35 @@ Use #01, #02 etc. to reference your uploaded images.`}
                                 Add image
                               </button>
                             </div>
+                            {getPageImageReferences(page.id).length > 3 && (
+                              <p className="text-amber-400 text-xs mb-2 flex items-center gap-1">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                                  <line x1="12" y1="9" x2="12" y2="13" />
+                                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                                </svg>
+                                Only the first 3 will be sent to AI
+                              </p>
+                            )}
                             {getPageImageReferences(page.id).length > 0 ? (
                               <div className="flex flex-wrap gap-2">
-                                {getPageImageReferences(page.id).map(ref => (
+                                {getPageImageReferences(page.id).map((ref, refIdx) => (
                                   <div
                                     key={ref.id}
-                                    className="relative group w-14 h-14 rounded-lg overflow-hidden border-2 border-accent-gold/50"
+                                    className={`relative group w-14 h-14 rounded-lg overflow-hidden border-2 ${
+                                      refIdx >= 3 ? "border-amber-500/50 opacity-60" : "border-accent-gold/50"
+                                    }`}
                                   >
                                     <img src={ref.url} alt={ref.displayName} className="w-full h-full object-cover" />
-                                    <div className="absolute top-0.5 left-0.5 bg-accent-gold text-brand-dark text-[8px] font-bold px-1 py-0.5 rounded">
+                                    {/* Over limit indicator */}
+                                    {refIdx >= 3 && (
+                                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                                        <span className="text-amber-400 text-[8px] font-bold">Not sent</span>
+                                      </div>
+                                    )}
+                                    <div className={`absolute top-0.5 left-0.5 text-[8px] font-bold px-1 py-0.5 rounded ${
+                                      refIdx >= 3 ? "bg-amber-500 text-black" : "bg-accent-gold text-brand-dark"
+                                    }`}>
                                       {ref.id}
                                     </div>
                                     {/* Delete button */}
@@ -3652,9 +3677,11 @@ Use #01, #02 etc. to reference your uploaded images.`}
                                       </svg>
                                     </button>
                                     {/* Display name tooltip */}
-                                    <div className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5 text-[8px] text-white truncate">
-                                      {ref.displayName}
-                                    </div>
+                                    {refIdx < 3 && (
+                                      <div className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5 text-[8px] text-white truncate">
+                                        {ref.displayName}
+                                      </div>
+                                    )}
                                   </div>
                                 ))}
                               </div>
