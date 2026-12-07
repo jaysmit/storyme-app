@@ -2776,7 +2776,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
 
                 {/* Additional reference images - ALWAYS show upload option */}
                 <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">
-                  Scene References (max 3 sent per page)
+                  Scene References (max 4 per page during generation)
                 </label>
                 <p className="text-xs text-text-muted mb-3">
                   Upload images of locations, objects, or styles you want in your book. Use their ID in your description above.
@@ -2801,12 +2801,10 @@ Use #01, #02 etc. to reference your uploaded images.`}
                                 fill
                                 className="object-cover"
                               />
-                              {/* Limit indicator */}
-                              {idx >= 3 && (
-                                <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                                  <span className="text-amber-400 text-xs font-bold text-center px-1">Not sent to AI</span>
-                                </div>
-                              )}
+                              {/* ID badge */}
+                              <div className="absolute bottom-1 left-1 bg-black/70 text-white text-xs font-bold px-1.5 py-0.5 rounded">
+                                {ref.id}
+                              </div>
                               {/* Delete button */}
                               <button
                                 onClick={(e) => {
@@ -2819,8 +2817,8 @@ Use #01, #02 etc. to reference your uploaded images.`}
                                   <path d="M18 6L6 18M6 6l12 12" />
                                 </svg>
                               </button>
-                              {/* Linked indicator */}
-                              {isLinked && idx < 3 && (
+                              {/* Linked indicator - shows checkmark if this ref is mentioned in description */}
+                              {isLinked && (
                                 <div className="absolute top-1 left-1 w-5 h-5 bg-accent-gold rounded-full flex items-center justify-center">
                                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="text-brand-dark">
                                     <polyline points="20 6 9 17 4 12" />
