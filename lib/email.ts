@@ -138,6 +138,40 @@ export function isEmailConfigured(): boolean {
   return !!process.env.RESEND_API_KEY;
 }
 
+/**
+ * Generic email sending function
+ */
+interface GenericEmailData {
+  to: string;
+  subject: string;
+  html: string;
+  from?: string;
+}
+
+export async function sendEmail(data: GenericEmailData): Promise<{ success: boolean; error?: string }> {
+  try {
+    const resend = getResend();
+
+    const { error } = await resend.emails.send({
+      from: data.from || FROM_EMAIL,
+      to: data.to,
+      subject: data.subject,
+      html: data.html,
+    });
+
+    if (error) {
+      console.error("[EMAIL] Error sending email:", error);
+      return { success: false, error: error.message };
+    }
+
+    return { success: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    console.error("[EMAIL] Error:", message);
+    return { success: false, error: message };
+  }
+}
+
 interface WelcomeEmailData {
   to: string;
   userName?: string;

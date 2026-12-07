@@ -805,19 +805,46 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
       { page_number: pageStatus.pageNumber, url: imageUrl, title: scriptPage.title },
     ].sort((a, b) => a.page_number - b.page_number);
 
-    // Check if all pages are complete
-    const allComplete = finalPageStatuses.every((p) => p.status === "completed");
-    const newStatus = allComplete ? "completed" : "generating_full";
+    // Check if all pages are complete (based on our local calculation)
+    const localAllComplete = finalPageStatuses.every((p) => p.status === "completed");
 
     await supabase
       .from("books")
       .update({
-        status: newStatus,
+        status: localAllComplete ? "completed" : "generating_full",
         page_statuses: finalPageStatuses,
         preview_pages: updatedPreviews,
         updated_at: new Date().toISOString(),
       })
       .eq("id", bookId);
+
+    // IMPORTANT: Re-read database to verify completion status
+    // This handles race conditions where multiple pages complete simultaneously
+    // and may have been updating page_statuses concurrently
+    let allComplete = localAllComplete;
+    if (!localAllComplete) {
+      const { data: verifyBook } = await supabase
+        .from("books")
+        .select("page_statuses, status")
+        .eq("id", bookId)
+        .single();
+
+      const verifiedStatuses = (verifyBook?.page_statuses || []) as PageStatus[];
+      const verifiedAllComplete = verifiedStatuses.length > 0 &&
+        verifiedStatuses.every((p) => p.status === "completed");
+
+      if (verifiedAllComplete && verifyBook?.status !== "completed") {
+        console.log(`[custom-story/generate-page] Race condition detected - all ${verifiedStatuses.length} pages complete but status was "${verifyBook?.status}". Fixing...`);
+        await supabase
+          .from("books")
+          .update({
+            status: "completed",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", bookId);
+        allComplete = true;
+      }
+    }
 
     // Send completion email if book just finished
     if (allComplete && isEmailConfigured()) {

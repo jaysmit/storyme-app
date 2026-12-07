@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { type PageStatus } from "@/lib/types";
+import BugReportModal from "./BugReportModal";
 
 interface Page {
   page_number: number;
@@ -57,6 +58,7 @@ interface BookViewerProps {
   totalPages?: number; // Total number of pages (including locked)
   onLockedPageClick?: (pageNumber: number) => void; // Callback when guest clicks locked page
   initialPage?: number; // Initial page index to display (for returning from sign-in)
+  onPageChange?: (pageIndex: number, pageNumber: number) => void; // Callback when page changes
 }
 
 export default function BookViewer({
@@ -81,6 +83,7 @@ export default function BookViewer({
   totalPages,
   onLockedPageClick,
   initialPage = 0,
+  onPageChange,
 }: BookViewerProps) {
   // Get image URL - use preview API for unpurchased books (watermarked, low-res)
   const getImageUrl = useCallback((pageNum: number, originalUrl: string) => {
@@ -91,10 +94,55 @@ export default function BookViewer({
   }, [purchased, bookId]);
   const [currentPage, setCurrentPage] = useState(() => Math.max(0, Math.min(initialPage, pages.length - 1)));
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Notify parent of page changes
+  useEffect(() => {
+    if (onPageChange && pages[currentPage]) {
+      onPageChange(currentPage, pages[currentPage].page_number);
+    }
+  }, [currentPage, onPageChange, pages]);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [showTitles, setShowTitles] = useState(false); // Titles hidden by default
   const [shareTooltip, setShareTooltip] = useState<string | null>(null);
   const [showShareMenu, setShowShareMenu] = useState(false);
+  const [showBugReport, setShowBugReport] = useState(false);
+  const [bugReportContext, setBugReportContext] = useState<{
+    bookId?: string;
+    bookTitle?: string;
+    pageNumber?: number;
+    errorMessage?: string;
+    errorType?: "generation_failed" | "page_stuck" | "other";
+  }>({});
+
+  // Calculate failed pages for error banner
+  const failedPages = pageStatuses.filter(p => p.status === "failed");
+  const hasFailedPages = failedPages.length > 0;
+
+  // Get user-friendly error message
+  const getErrorSummary = () => {
+    if (failedPages.length === 0) return null;
+    const firstError = failedPages[0]?.error;
+    if (firstError?.includes("credits")) {
+      return "Some pages couldn't be generated due to a temporary service issue. We're working on it!";
+    }
+    if (firstError?.includes("timeout")) {
+      return "Some pages took too long to generate. Please try again.";
+    }
+    return "Some pages couldn't be generated. You can retry them or report the issue.";
+  };
+
+  // Open bug report with context
+  const openBugReport = (pageNum?: number, error?: string) => {
+    const pageStatus = pageNum !== undefined ? pageStatuses.find(p => p.pageNumber === pageNum) : failedPages[0];
+    setBugReportContext({
+      bookId,
+      bookTitle: title,
+      pageNumber: pageNum ?? pageStatus?.pageNumber,
+      errorMessage: error ?? pageStatus?.error,
+      errorType: "generation_failed",
+    });
+    setShowBugReport(true);
+  };
 
   // Track elapsed time during generation
   useEffect(() => {
@@ -336,6 +384,11 @@ export default function BookViewer({
           <div className="min-w-0 flex-1">
             <h3 className="text-base sm:text-lg font-bold text-white truncate">{title}</h3>
             <p className="text-xs sm:text-sm text-text-muted">{pages.length} pages</p>
+            {bookId && (
+              <p className="text-xs text-accent-gold font-mono mt-1 break-all">
+                Book ID: {bookId}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             {/* Action buttons - icons on mobile, text on desktop */}
@@ -550,6 +603,16 @@ export default function BookViewer({
                           </div>
                           <span className="text-white font-medium">Copy Link</span>
                         </button>
+
+                        {/* Debug: Show full book ID and share URL */}
+                        <div className="mt-2 px-3 py-2 bg-brand-dark/50 rounded-lg space-y-1">
+                          <p className="text-xs text-accent-gold font-mono break-all">
+                            {bookId}
+                          </p>
+                          <p className="text-[10px] text-text-muted break-all">
+                            fableandme.com/share/{bookId}
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </>
@@ -617,6 +680,71 @@ export default function BookViewer({
           </div>
         </div>
 
+        {/* Error banner for failed pages */}
+        {hasFailedPages && (
+          <div className="bg-red-500/10 border-b border-red-500/30 px-4 py-3">
+            <div className="flex items-start gap-3">
+              <div className="flex-shrink-0 mt-0.5">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 8v4M12 16h.01" />
+                </svg>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-white font-medium">
+                  {failedPages.length === 1
+                    ? `Page ${failedPages[0].pageNumber === 0 ? "Cover" : failedPages[0].pageNumber} failed to generate`
+                    : `${failedPages.length} pages failed to generate`}
+                </p>
+                <p className="text-xs text-red-200/70 mt-0.5">
+                  {getErrorSummary()}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                {onRetryPage && failedPages.length === 1 && (
+                  <button
+                    onClick={() => onRetryPage(failedPages[0].pageId, failedPages[0].pageNumber)}
+                    className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <path d="M23 4v6h-6M1 20v-6h6" />
+                      <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                    </svg>
+                    Retry
+                  </button>
+                )}
+                {onRegenerateAll && failedPages.length > 1 && (
+                  <button
+                    onClick={onRegenerateAll}
+                    disabled={isRegenerating}
+                    className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    {isRegenerating ? (
+                      <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <path d="M23 4v6h-6M1 20v-6h6" />
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                      </svg>
+                    )}
+                    Retry All
+                  </button>
+                )}
+                <button
+                  onClick={() => openBugReport()}
+                  className="px-3 py-1.5 border border-white/30 hover:border-white/50 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                    <polyline points="22,6 12,13 2,6"/>
+                  </svg>
+                  Report
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Main content */}
         <div className={`relative ${isFullscreen ? "flex-1 flex flex-col" : ""}`}>
           {/* Page image */}
@@ -681,81 +809,107 @@ export default function BookViewer({
         {/* Thumbnails with status indicators */}
         <div className="p-4 border-t border-brand-purple-muted">
           <div className="flex justify-center gap-2 flex-wrap">
-            {/* Viewable pages */}
-            {pages.map((p, i) => {
-              const status = pageStatuses.find((s) => s.pageNumber === p.page_number);
-              const isRegenerating = status && regeneratingPages.has(status.pageId);
-              const pageStatus = status?.status || "completed";
-              const canRetry = (pageStatus === "failed" || pageStatus === "pending" || pageStatus === "generating") && !isRegenerating;
+            {/* Build combined list: all pageStatuses, using page images where available */}
+            {(() => {
+              // Get all page numbers from pageStatuses
+              const allPageNumbers = pageStatuses.map(s => s.pageNumber).sort((a, b) => a - b);
 
-              // Border color based on status
-              const getBorderClass = () => {
-                if (i === currentPage) return "ring-2 ring-accent-gold scale-105";
-                switch (pageStatus) {
-                  case "completed": return "ring-2 ring-green-500";
-                  case "generating": return "ring-2 ring-amber-500";
-                  case "failed": return "ring-2 ring-red-500";
-                  case "pending": return "ring-2 ring-gray-500";
-                  default: return "";
-                }
-              };
+              // If no pageStatuses, fall back to pages array
+              const pageNumbersToShow = allPageNumbers.length > 0
+                ? allPageNumbers
+                : pages.map(p => p.page_number);
 
-              return (
-                <div key={p.page_number} className="relative group">
-                  <button
-                    onClick={() => goToPage(i)}
-                    className={`relative rounded-lg overflow-hidden transition-all ${getBorderClass()} ${
-                      i !== currentPage ? "opacity-80 hover:opacity-100" : ""
-                    }`}
-                  >
-                    <img
-                      src={getImageUrl(p.page_number, p.url)}
-                      alt={p.title}
-                      className="w-16 h-10 object-cover"
-                    />
+              return pageNumbersToShow.map((pageNum) => {
+                const pageData = pages.find(p => p.page_number === pageNum);
+                const status = pageStatuses.find((s) => s.pageNumber === pageNum);
+                const isRegenerating = status && regeneratingPages.has(status.pageId);
+                const pageStatus = status?.status || (pageData ? "completed" : "pending");
+                const canRetry = (pageStatus === "failed" || pageStatus === "pending" || pageStatus === "generating") && !isRegenerating;
+                const pageIndex = pages.findIndex(p => p.page_number === pageNum);
+                const isCurrentPage = pageIndex === currentPage && pageIndex !== -1;
 
-                    {/* Page number */}
-                    <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] font-bold text-center py-0.5">
-                      {p.page_number === 0 ? "Cover" : `P${p.page_number}`}
-                    </div>
+                // Border color based on status
+                const getBorderClass = () => {
+                  if (isCurrentPage) return "ring-2 ring-accent-gold scale-105";
+                  switch (pageStatus) {
+                    case "completed": return "ring-2 ring-green-500";
+                    case "generating": return "ring-2 ring-amber-500";
+                    case "failed": return "ring-2 ring-red-500";
+                    case "pending": return "ring-2 ring-gray-500";
+                    default: return "";
+                  }
+                };
 
-                    {/* Status overlay for non-completed pages */}
-                    {pageStatus !== "completed" && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        {(pageStatus === "generating" || isRegenerating) && (
-                          <div className="w-5 h-5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
-                        )}
-                        {pageStatus === "failed" && !isRegenerating && (
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="3">
-                            <path d="M18 6L6 18M6 6l12 12" />
-                          </svg>
-                        )}
-                        {pageStatus === "pending" && !isRegenerating && (
-                          <div className="w-3 h-3 rounded-full bg-gray-400" />
-                        )}
-                      </div>
-                    )}
-                  </button>
-
-                  {/* Retry button overlay on hover for failed/pending/stuck pages */}
-                  {canRetry && onRetryPage && (
+                return (
+                  <div key={pageNum} className="relative group">
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRetryPage(status!.pageId, p.page_number);
-                      }}
-                      className="absolute inset-0 bg-black/70 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
-                      title={pageStatus === "generating" ? "Page stuck - click to retry" : "Retry generation"}
+                      onClick={() => pageIndex !== -1 && goToPage(pageIndex)}
+                      disabled={pageIndex === -1}
+                      className={`relative rounded-lg overflow-hidden transition-all ${getBorderClass()} ${
+                        !isCurrentPage ? "opacity-80 hover:opacity-100" : ""
+                      } ${pageIndex === -1 ? "cursor-not-allowed" : ""}`}
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-                        <path d="M23 4v6h-6M1 20v-6h6" />
-                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-                      </svg>
+                      {/* Show image if available, otherwise placeholder */}
+                      {pageData ? (
+                        <img
+                          src={getImageUrl(pageNum, pageData.url)}
+                          alt={pageData.title}
+                          className="w-16 h-10 object-cover"
+                        />
+                      ) : (
+                        <div className="w-16 h-10 bg-brand-purple flex items-center justify-center">
+                          {pageStatus === "generating" || isRegenerating ? (
+                            <div className="w-5 h-5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                          ) : pageStatus === "failed" ? (
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="3">
+                              <path d="M18 6L6 18M6 6l12 12" />
+                            </svg>
+                          ) : (
+                            <div className="w-3 h-3 rounded-full bg-gray-400" />
+                          )}
+                        </div>
+                      )}
+
+                      {/* Page number */}
+                      <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] font-bold text-center py-0.5">
+                        {pageNum === 0 ? "Cover" : `P${pageNum}`}
+                      </div>
+
+                      {/* Status overlay for pages with images but non-completed status */}
+                      {pageData && pageStatus !== "completed" && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                          {(pageStatus === "generating" || isRegenerating) && (
+                            <div className="w-5 h-5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                          )}
+                          {pageStatus === "failed" && !isRegenerating && (
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="3">
+                              <path d="M18 6L6 18M6 6l12 12" />
+                            </svg>
+                          )}
+                        </div>
+                      )}
                     </button>
-                  )}
-                </div>
-              );
-            })}
+
+                    {/* Retry button overlay on hover for failed/pending/stuck pages */}
+                    {canRetry && onRetryPage && status && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRetryPage(status.pageId, pageNum);
+                        }}
+                        className="absolute inset-0 bg-black/70 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                        title={pageStatus === "generating" ? "Page stuck - click to retry" : "Retry generation"}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
+                          <path d="M23 4v6h-6M1 20v-6h6" />
+                          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                );
+              });
+            })()}
 
             {/* Locked pages (for guest preview) */}
             {lockedPages.map((p) => (
@@ -810,6 +964,13 @@ export default function BookViewer({
         </div>
 
       </div>
+
+      {/* Bug Report Modal */}
+      <BugReportModal
+        isOpen={showBugReport}
+        onClose={() => setShowBugReport(false)}
+        context={bugReportContext}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import BookViewer from "@/components/BookViewer";
+import { createClient } from "@/lib/supabase/client";
 import { GENERATION_CONFIG, type PageStatus } from "@/lib/types";
 
 interface PersonalizedPage {
@@ -195,17 +196,22 @@ function categorizeBook(book: Book): BookCategory {
       return "generating";
     }
 
-    // If pages failed but nothing is generating, show as incomplete
-    if (failedOrMissing.length > 0 && generating.length === 0 && !isGeneratingStatus) {
+    // Separate failed from pending - failed pages can be retried manually
+    const failedPages = book.page_statuses.filter((p) => p.status === "failed");
+    const pendingPages = book.page_statuses.filter((p) => p.status === "pending");
+
+    // If pages failed but nothing is pending or generating, show as incomplete
+    // so user can manually retry the failed pages
+    if (failedPages.length > 0 && pendingPages.length === 0 && generating.length === 0) {
       return "incomplete";
     }
 
-    // If has generating status with pending work
-    if (isGeneratingStatus && failedOrMissing.length > 0) return "generating";
+    // If has generating status with pending work (not just failed)
+    if (isGeneratingStatus && pendingPages.length > 0) return "generating";
 
     // If status is generating_full but all pages are either completed or failed
     // and no pending pages, this is incomplete or complete
-    if (isGeneratingStatus && failedOrMissing.length === 0 && generating.length === 0) {
+    if (isGeneratingStatus && pendingPages.length === 0 && generating.length === 0) {
       // All pages have resolved (completed or failed)
       const allComplete = book.page_statuses.every((p) => p.status === "completed");
       return allComplete ? "book" : "incomplete";
@@ -230,12 +236,17 @@ function BookCard({
   category,
   onDelete,
   onPreview,
+  isAdmin = false,
 }: {
   book: Book;
   category: BookCategory;
   onDelete: (id: string) => void;
   onPreview: (book: Book, category: BookCategory) => void;
+  isAdmin?: boolean;
 }) {
+  // Only admin can preview actively generating books
+  // But incomplete books (with failed pages) should be viewable by everyone so they can retry
+  const canPreview = category !== "generating" || isAdmin;
   const storyTitle = getStoryTitle(book);
   const coverUrl = book.preview_pages?.find((p) => p.page_number === 0)?.url;
   const characterCount = book.metadata?.characterCount || book.characters_snapshot?.length || 0;
@@ -279,11 +290,12 @@ function BookCard({
   const status = getStatusBadge();
 
   return (
-    <div className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl overflow-hidden group hover:border-accent-gold/50 transition-colors">
-      {/* Cover preview - clickable to open preview modal */}
+    <div className={`bg-brand-purple-light border border-brand-purple-muted rounded-2xl overflow-hidden group ${canPreview ? "hover:border-accent-gold/50" : ""} transition-colors`}>
+      {/* Cover preview - clickable to open preview modal (admin only for generating) */}
       <button
-        onClick={() => onPreview(book, category)}
-        className="aspect-[4/3] w-full bg-gradient-to-br from-[#6B5BB0] to-[#1E1B4B] relative overflow-hidden cursor-pointer"
+        onClick={() => canPreview && onPreview(book, category)}
+        disabled={!canPreview}
+        className={`aspect-[4/3] w-full bg-gradient-to-br from-[#6B5BB0] to-[#1E1B4B] relative overflow-hidden ${canPreview ? "cursor-pointer" : "cursor-not-allowed"}`}
       >
         {coverUrl ? (
           <img
@@ -296,17 +308,27 @@ function BookCard({
             <span className="text-6xl">📚</span>
           </div>
         )}
-        {/* Play/preview overlay on hover */}
-        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
-          <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-            <div className="w-16 h-16 rounded-full bg-white/90 flex items-center justify-center shadow-lg">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" strokeWidth="2">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
+        {/* Play/preview overlay on hover - only show if can preview */}
+        {canPreview ? (
+          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+            <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="w-16 h-16 rounded-full bg-white/90 flex items-center justify-center shadow-lg">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" strokeWidth="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+            <div className="text-center px-4">
+              <div className="w-12 h-12 mx-auto mb-2 border-4 border-accent-gold border-t-transparent rounded-full animate-spin" />
+              <p className="text-white/80 text-sm font-medium">Creating your book...</p>
+              <p className="text-white/60 text-xs mt-1">Check back soon!</p>
+            </div>
+          </div>
+        )}
 
         {/* Status badge */}
         <div className={`absolute top-3 right-3 px-3 py-1 rounded-full text-xs font-bold ${status.bgColor} ${status.color} flex items-center gap-1.5`}>
@@ -441,10 +463,37 @@ function BooksPageContent() {
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
   const [regenerationErrors, setRegenerationErrors] = useState<Record<string, string>>({});
 
+  // Admin status for viewing generating books
+  const [isAdmin, setIsAdmin] = useState(false);
+
   // Refs for polling intervals
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const triggerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const lastTriggerRef = useRef<number>(0);
+
+  // Check admin status
+  useEffect(() => {
+    const supabase = createClient();
+    async function checkAdmin() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("is_admin")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (!error && data?.is_admin === true) {
+          setIsAdmin(true);
+        }
+      } catch {
+        // Ignore errors, default to non-admin
+      }
+    }
+    checkAdmin();
+  }, []);
 
   // Load dismissed book IDs from localStorage after hydration
   useEffect(() => {
@@ -908,11 +957,19 @@ function BooksPageContent() {
       }
 
       // Step 2: Trigger page generation (this is the long-running call)
-      debugLog(`POST /api/books/${bookId}/generate-page`, { pageId, note: "This may take 1-3 minutes..." });
-      const genRes = await fetch(`/api/books/${bookId}/generate-page`, {
+      // Check if this is a custom story - use different endpoint
+      const targetBook = books.find(b => b.id === bookId) || previewBook;
+      const isCustom = targetBook ? isCustomStoryBook(targetBook) : false;
+
+      const generateEndpoint = isCustom
+        ? `/api/custom-story/generate-page`
+        : `/api/books/${bookId}/generate-page`;
+
+      debugLog(`POST ${generateEndpoint}`, { pageId, isCustom, note: "This may take 1-3 minutes..." });
+      const genRes = await fetch(generateEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pageId }),
+        body: JSON.stringify(isCustom ? { bookId, pageId, pageNumber } : { pageId }),
         signal: controller.signal,
       });
 
@@ -1091,6 +1148,7 @@ function BooksPageContent() {
                         category="incomplete"
                         onDelete={deleteBook}
                         onPreview={openPreview}
+                        isAdmin={isAdmin}
                       />
                     ))}
                   </div>
@@ -1117,6 +1175,7 @@ function BooksPageContent() {
                         category="cover"
                         onDelete={deleteBook}
                         onPreview={openPreview}
+                        isAdmin={isAdmin}
                       />
                     ))}
                   </div>
@@ -1143,6 +1202,7 @@ function BooksPageContent() {
                         category="book"
                         onDelete={deleteBook}
                         onPreview={openPreview}
+                        isAdmin={isAdmin}
                       />
                     ))}
                   </div>
@@ -1169,6 +1229,7 @@ function BooksPageContent() {
                         category="generating"
                         onDelete={deleteBook}
                         onPreview={openPreview}
+                        isAdmin={isAdmin}
                       />
                     ))}
                   </div>
