@@ -420,6 +420,26 @@ vercel logs storyme-app-roan.vercel.app --follow
 - `app/create/page.tsx` (removed CTA)
 - `app/create/custom/page.tsx` (removed prefer section)
 
+### Recent Changes (2026-12-09) - Share Page Login Flow & Generation Analysis
+
+- [x] **Share Page Login Flow Fix** (committed in previous session)
+  - Fixed redirect URL handling when user logs in from shared book preview
+  - Auth callback now properly handles URLs with existing query params (uses `&` instead of `?`)
+  - Added "Welcome back!" toast when user returns to shared book after login
+  - User automatically resumes previewing from where they left off
+
+- [x] **Stuck Book Generation Analysis**
+  - Investigated recurring pattern where "last page in sequence" appears stuck
+  - Root cause identified: Race condition when final batch of concurrent pages completes
+  - When all pages in final batch are "generating", chain trigger finds no "pending" pages to trigger
+  - If one page fails silently, it stays stuck until stall detection (4 min) + recovery mechanism
+  - Recovery mechanisms: Client-side orchestrator (requires app open), Daily cron (too slow)
+  - Specific book `4d5be1ac-fbce-4d07-af98-62b3761596c1` was completed when checked (self-recovered)
+
+**Files Changed:**
+- `app/auth/callback/route.ts` (query param handling)
+- `app/share/[id]/page.tsx` (welcome toast, verified state)
+
 ### Recent Changes (2026-12-03) - Email Verification & Navigation Fix
 
 - [x] **Navigation Fix** - /books page Links weren't navigating

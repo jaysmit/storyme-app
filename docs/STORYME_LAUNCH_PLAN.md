@@ -20,8 +20,8 @@
 
 This is the active implementation checklist. Retain working functionality. Do not restart read-only audits or require historical phase gates. Use the enterprise reference plan's objectives, risks and test ideas selectively when relevant.
 
-**Current task:** Performance fix — www.fableandme.com serving stale cached images from Cloudflare CDN.
-**Status:** Ready for beta. Remaining: Cloudflare cache purge, run migrations (029, 030), Sentry (B4). Google OAuth (B3) COMPLETE.
+**Current task:** Pending improvements - allow more ref images than pages, move ref upload above description, backend generation migration.
+**Status:** Ready for beta. Share page login flow fixed (2026-12-09). Remaining: Cloudflare cache purge, run migrations (029, 030), Sentry (B4). Google OAuth (B3) COMPLETE.
 
 For each session:
 1. Read `STORYME_MASTER.md` if working on generation/character logic
