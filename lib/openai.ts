@@ -217,24 +217,25 @@ export async function generateStoryScript(params: {
   let referenceImagesSection = "";
   if ((params.referenceImages && params.referenceImages.length > 0) || (params.crewReferences && params.crewReferences.length > 0)) {
     referenceImagesSection = "\n\nREFERENCE IMAGES PROVIDED:\n";
-    referenceImagesSection += "The user has provided reference images that may be mentioned in their story description.\n";
-    referenceImagesSection += "When you see a reference ID (like #01) in the description, include that reference in the imageDescription for that page.\n\n";
+    referenceImagesSection += "The user has uploaded reference images to be used in the book illustrations.\n\n";
 
     if (params.crewReferences && params.crewReferences.length > 0) {
-      referenceImagesSection += "CREW MEMBERS (automatically included):\n";
+      referenceImagesSection += "CREW MEMBERS (characters to include):\n";
       params.crewReferences.forEach(ref => {
         referenceImagesSection += `- ${ref.id}: ${ref.name}\n`;
       });
     }
 
     if (params.referenceImages && params.referenceImages.length > 0) {
-      referenceImagesSection += "\nUPLOADED REFERENCE IMAGES:\n";
+      referenceImagesSection += "\nUPLOADED SCENE REFERENCE IMAGES:\n";
       params.referenceImages.forEach(ref => {
-        referenceImagesSection += `- ${ref.id}: ${ref.displayName}\n`;
+        referenceImagesSection += `- ${ref.id}: ${ref.displayName || "uploaded image"}\n`;
       });
-      referenceImagesSection += "\nIMPORTANT: When the user mentions a reference ID in their description (e.g., 'make the castle look like #01'),\n";
-      referenceImagesSection += "you MUST include that reference in the imageDescription for the relevant page.\n";
-      referenceImagesSection += "Format: 'Use reference #01 for the [element]' in the image description.\n";
+      referenceImagesSection += "\n⚠️ CRITICAL REQUIREMENT: You MUST use EVERY uploaded reference image in at least one page.\n";
+      referenceImagesSection += "Each reference ID listed above MUST appear in at least one imageDescription.\n";
+      referenceImagesSection += "Distribute references across pages so each one is used at least once.\n";
+      referenceImagesSection += "Format: Include 'Use reference #XX for [element/scene]' in the imageDescription.\n";
+      referenceImagesSection += `\nYou have ${params.referenceImages.length} reference images. Ensure ALL ${params.referenceImages.length} appear in your imageDescriptions.\n`;
     }
   }
 

@@ -183,6 +183,8 @@ function CustomStoryPageInner() {
   const [editingTitlePageId, setEditingTitlePageId] = useState<string | null>(null);
   const [editingTitleValue, setEditingTitleValue] = useState("");
   const [scriptCountdown, setScriptCountdown] = useState(0); // 40 second countdown
+  const [isRegenerating, setIsRegenerating] = useState(false); // Track if editing existing script
+  const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false); // Confirmation modal
 
   // Step 3: Per-page image reference picker modal
   const [imagePickerPageId, setImagePickerPageId] = useState<string | null>(null);
@@ -978,8 +980,26 @@ function CustomStoryPageInner() {
     return warnings;
   };
 
+  // Handle "Edit Entire Script" button - go back to describe step
+  const handleEditScript = () => {
+    setIsRegenerating(true);
+    setCurrentStep("describe");
+  };
+
+  // Handle regeneration confirmation
+  const confirmRegeneration = async () => {
+    setShowRegenerateConfirm(false);
+    await generateScript(true); // Pass true to skip confirmation (already confirmed)
+  };
+
   // Generate initial script from AI with countdown
-  const generateScript = async () => {
+  const generateScript = async (skipConfirmation = false) => {
+    // If regenerating and not yet confirmed, show confirmation modal
+    if (isRegenerating && !skipConfirmation) {
+      setShowRegenerateConfirm(true);
+      return;
+    }
+
     // Start countdown (40 seconds for script generation)
     setScriptCountdown(40);
     setIsGeneratingScript(true);
@@ -1042,6 +1062,8 @@ function CustomStoryPageInner() {
           lessonMoral: lessonMoral.trim() || undefined,
           includeDialogue,
           avoidTopics: avoidTopics.trim() || undefined,
+          // Regeneration flag - costs 1 token
+          regenerate: isRegenerating,
         }),
       });
 
@@ -1077,6 +1099,8 @@ function CustomStoryPageInner() {
 
       setScriptPages(generatedPages);
       setScriptGenerated(true);
+      setIsRegenerating(false); // Reset after successful generation
+      setCurrentStep("script"); // Go to script step after generation
     } catch (error) {
       console.error("Failed to generate script:", error);
       showError("Script Generation Failed", error instanceof Error ? error.message : "Please try again.");
@@ -1335,16 +1359,16 @@ function CustomStoryPageInner() {
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = reader.result as string;
-      // Show naming modal
+      // Show naming modal with filename as default description
       setPendingUpload({ url: dataUrl, name: file.name });
-      setPendingUploadName("");
+      setPendingUploadName(getDescriptionFromFilename(file.name));
     };
     reader.readAsDataURL(file);
   };
 
   // Confirm upload from page picker - adds to references and to the page
-  const confirmPageImageUpload = () => {
-    if (!pendingUpload || !imagePickerPageId) return;
+  const confirmPageImageUpload = async () => {
+    if (!pendingUpload || !imagePickerPageId || !user) return;
 
     // Check if at limit
     const maxImages = getMaxReferenceImages(pageCount);
@@ -1357,30 +1381,40 @@ function CustomStoryPageInner() {
       return;
     }
 
-    const nextId = `#${String(referenceImages.length + 1).padStart(2, '0')}`;
-    const newRef: ReferenceImage = {
-      id: nextId,
-      url: pendingUpload.url,
-      name: pendingUpload.name,
-      displayName: pendingUploadName.trim() || pendingUpload.name,
-      uploadedAt: new Date(),
-    };
+    setUploadingRef(true);
 
-    console.log("[confirmPageImageUpload] Adding reference:", nextId, "to page:", imagePickerPageId);
-    console.log("[confirmPageImageUpload] New ref:", newRef);
+    try {
+      // Find next available ID
+      const existingNumbers = referenceImages.map(r => parseInt(r.id.replace("#", "")));
+      let nextNum = 1;
+      while (existingNumbers.includes(nextNum)) nextNum++;
+      const nextId = `#${String(nextNum).padStart(2, '0')}`;
 
-    setReferenceImages(prev => {
-      console.log("[confirmPageImageUpload] Previous refs:", prev.length, prev.map(r => r.id));
-      const updated = [...prev, newRef];
-      console.log("[confirmPageImageUpload] Updated refs:", updated.length, updated.map(r => r.id));
-      return updated;
-    });
+      const newRef: ReferenceImage = {
+        id: nextId,
+        url: pendingUpload.url,
+        name: pendingUpload.name,
+        displayName: pendingUploadName.trim() || getDescriptionFromFilename(pendingUpload.name),
+        uploadedAt: new Date(),
+      };
 
-    // Add to the page
-    addImageReferenceToPage(imagePickerPageId, nextId);
+      // Upload to Supabase immediately
+      const uploadedRef = await uploadReferenceImage(newRef);
+      console.log("[confirmPageImageUpload] Uploaded to Supabase:", nextId);
 
-    setPendingUpload(null);
-    setPendingUploadName("");
+      setReferenceImages(prev => [...prev, uploadedRef]);
+
+      // Add to the page
+      addImageReferenceToPage(imagePickerPageId, nextId);
+
+      setPendingUpload(null);
+      setPendingUploadName("");
+    } catch (error) {
+      console.error("[confirmPageImageUpload] Upload failed:", error);
+      showError("Upload Failed", "Could not upload image. Please try again.");
+    } finally {
+      setUploadingRef(false);
+    }
   };
 
   // Get image references in a page
@@ -1721,31 +1755,108 @@ function CustomStoryPageInner() {
     return new Set(matches.map(m => m.toUpperCase()));
   };
 
-  // Handle reference image upload - shows naming modal
-  const handleReferenceUpload = (files: FileList | null) => {
-    if (!files) return;
+  // Extract filename without extension for use as description
+  const getDescriptionFromFilename = (filename: string): string => {
+    // Remove extension
+    const withoutExt = filename.replace(/\.[^/.]+$/, "");
+    // Replace underscores and hyphens with spaces, trim
+    return withoutExt.replace(/[_-]/g, " ").trim().substring(0, 50);
+  };
 
-    const file = files[0]; // Handle one at a time
-    if (!file || !file.type.startsWith("image/")) return;
+  // Handle reference image upload - processes multiple files at once
+  const handleReferenceUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0 || !user) return;
 
     // Max reference images = 1 per page (cover + interior)
     const maxImages = getMaxReferenceImages(pageCount);
-    if (referenceImages.length >= maxImages) {
+    const availableSlots = maxImages - referenceImages.length;
+
+    if (availableSlots <= 0) {
       showError(
         `You can add up to ${maxImages} reference images for a ${pageCount + 1}-page book (1 per page). Increase your page count to add more images.`
       );
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPendingUpload({
-        url: reader.result as string,
-        name: file.name,
+    // Filter to only image files and limit to available slots
+    const imageFiles = Array.from(files)
+      .filter(f => f.type.startsWith("image/"))
+      .slice(0, availableSlots);
+
+    if (imageFiles.length === 0) return;
+
+    if (imageFiles.length < files.length) {
+      // Some files were skipped
+      const skipped = files.length - imageFiles.length;
+      if (skipped > 0) {
+        console.log(`[handleReferenceUpload] Skipped ${skipped} files (not images or over limit)`);
+      }
+    }
+
+    setUploadingRef(true);
+
+    try {
+      // Process all files in parallel
+      const uploadPromises = imageFiles.map(async (file, index) => {
+        return new Promise<ReferenceImage>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = async () => {
+            try {
+              // Find next available ID
+              const existingNumbers = referenceImages.map(r => parseInt(r.id.replace("#", "")));
+              // Add IDs from files being processed before this one
+              for (let i = 0; i < index; i++) {
+                let num = 1;
+                while (existingNumbers.includes(num)) num++;
+                existingNumbers.push(num);
+              }
+              let nextNum = 1;
+              while (existingNumbers.includes(nextNum)) nextNum++;
+              const paddedId = `#${String(nextNum).padStart(2, "0")}`;
+
+              const description = getDescriptionFromFilename(file.name);
+
+              const newRef: ReferenceImage = {
+                id: paddedId,
+                url: reader.result as string,
+                name: file.name,
+                displayName: description,
+                uploadedAt: new Date()
+              };
+
+              // Upload to Supabase
+              const uploadedRef = await uploadReferenceImage(newRef);
+              resolve(uploadedRef);
+            } catch (err) {
+              reject(err);
+            }
+          };
+          reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+          reader.readAsDataURL(file);
+        });
       });
-      setPendingUploadName("");
-    };
-    reader.readAsDataURL(file);
+
+      const uploadedRefs = await Promise.all(uploadPromises);
+
+      // Add all uploaded refs at once
+      setReferenceImages(prev => [...prev, ...uploadedRefs]);
+
+      // Show success message with hint to check descriptions
+      if (uploadedRefs.length > 0) {
+        const plural = uploadedRefs.length > 1;
+        showSuccess(
+          `Added ${uploadedRefs.length} image${plural ? "s" : ""}`,
+          `Check the description${plural ? "s" : ""} below and edit if the filename doesn't describe the image.`
+        );
+      }
+    } catch (error) {
+      console.error("[handleReferenceUpload] Upload failed:", error);
+      showError("Failed to upload some images. Please try again.");
+    } finally {
+      setUploadingRef(false);
+      // Clear file input
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   };
 
   // Confirm the pending upload with a name - uploads to Supabase immediately
@@ -2873,7 +2984,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
                                 </span>
                               )}
                             </div>
-                            {/* Editable name input */}
+                            {/* Editable description input */}
                             <input
                               type="text"
                               value={ref.displayName}
@@ -2883,9 +2994,9 @@ Use #01, #02 etc. to reference your uploaded images.`}
                                 ));
                               }}
                               onClick={(e) => e.stopPropagation()}
-                              placeholder="Add label..."
+                              placeholder="Describe..."
                               className="w-24 px-1.5 py-0.5 text-xs bg-brand-dark border border-brand-purple-muted rounded text-white placeholder-text-muted focus:border-accent-gold focus:outline-none"
-                              maxLength={20}
+                              maxLength={50}
                             />
                           </div>
                         );
@@ -3108,8 +3219,8 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 </div>
               )}
 
-              {/* Reference Image Naming Modal */}
-              {pendingUpload && (
+              {/* Reference Image Naming Modal - only for page image picker flow */}
+              {pendingUpload && imagePickerPageId && (
                 <div
                   className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
                   onClick={cancelReferenceUpload}
@@ -3118,9 +3229,9 @@ Use #01, #02 etc. to reference your uploaded images.`}
                     className="relative bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 max-w-md w-full"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <h3 className="text-white font-bold text-lg mb-4">Name this reference</h3>
+                    <h3 className="text-white font-bold text-lg mb-4">Describe this image</h3>
                     <p className="text-text-muted text-sm mb-4">
-                      Give this image a short name so you can reference it in your description.
+                      We&apos;ve used the filename as the description. Edit it if it doesn&apos;t describe the image well.
                     </p>
 
                     {/* Preview of the image */}
@@ -3142,18 +3253,18 @@ Use #01, #02 etc. to reference your uploaded images.`}
                       <span className="text-text-muted text-xs">(Use this in your description)</span>
                     </div>
 
-                    {/* Name input */}
+                    {/* Description input */}
                     <input
                       type="text"
                       value={pendingUploadName}
                       onChange={(e) => setPendingUploadName(e.target.value)}
                       placeholder="e.g., Castle, Forest, Beach sunset..."
                       className="w-full bg-brand-dark border border-brand-purple-muted rounded-xl px-4 py-3 text-white placeholder-text-muted focus:border-accent-gold focus:ring-1 focus:ring-accent-gold focus:outline-none transition-colors mb-4"
-                      maxLength={30}
+                      maxLength={50}
                       autoFocus
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && pendingUploadName.trim()) {
-                          confirmReferenceUpload();
+                          confirmPageImageUpload();
                         }
                       }}
                     />
@@ -3167,7 +3278,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
                         Cancel
                       </button>
                       <button
-                        onClick={confirmReferenceUpload}
+                        onClick={confirmPageImageUpload}
                         disabled={!pendingUploadName.trim() || uploadingRef}
                         className={`flex-1 py-3 rounded-xl font-bold transition-colors ${
                           pendingUploadName.trim() && !uploadingRef
@@ -3309,7 +3420,7 @@ Use #01, #02 etc. to reference your uploaded images.`}
                     You&apos;ll be able to review and edit each page before any images are created.
                   </p>
                   <button
-                    onClick={generateScript}
+                    onClick={() => generateScript()}
                     className="bg-accent-gold text-brand-dark font-extrabold px-8 py-4 rounded-full text-lg hover:bg-accent-gold-light transition-colors inline-flex items-center gap-2"
                   >
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -3487,14 +3598,26 @@ Use #01, #02 etc. to reference your uploaded images.`}
                         <p className="text-xs text-text-muted">Pending</p>
                       </div>
                     </div>
-                    {scriptPages.some(p => !p.isApproved) && (
+                    <div className="flex items-center gap-4">
+                      {scriptPages.some(p => !p.isApproved) && (
+                        <button
+                          onClick={approveAllPages}
+                          className="text-accent-gold font-bold text-sm hover:underline"
+                        >
+                          Approve all pages
+                        </button>
+                      )}
                       <button
-                        onClick={approveAllPages}
-                        className="text-accent-gold font-bold text-sm hover:underline"
+                        onClick={handleEditScript}
+                        className="text-text-muted font-bold text-sm hover:text-white flex items-center gap-1 transition-colors"
                       >
-                        Approve all pages
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                        </svg>
+                        Edit Entire Script
                       </button>
-                    )}
+                    </div>
                   </div>
 
                   {/* Page Cards */}
@@ -4555,6 +4678,58 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Script Regeneration Confirmation Modal */}
+      {showRegenerateConfirm && (
+        <div
+          className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+          onClick={() => setShowRegenerateConfirm(false)}
+        >
+          <div
+            className="bg-brand-purple-light rounded-3xl max-w-md w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-500">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-black text-white mb-2">Regenerate Script?</h3>
+              <p className="text-text-muted mb-4">
+                This will replace your current script with a new one based on your updated description.
+              </p>
+              <div className="bg-brand-dark rounded-xl p-4 mb-4">
+                <p className="text-amber-400 font-bold text-sm mb-1">Warning</p>
+                <p className="text-text-muted text-sm">
+                  Your current script will be lost and cannot be recovered.
+                </p>
+              </div>
+              <div className="bg-accent-gold/10 rounded-xl p-4">
+                <p className="text-accent-gold font-bold">Cost: 1 token</p>
+                <p className="text-text-muted text-xs mt-1">First generation is free, regeneration costs 1 token</p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <button
+                onClick={confirmRegeneration}
+                className="w-full py-4 bg-accent-gold text-brand-dark rounded-xl font-bold text-lg hover:bg-accent-gold/90 transition-colors"
+              >
+                Regenerate Script (1 token)
+              </button>
+              <button
+                onClick={() => setShowRegenerateConfirm(false)}
+                className="w-full py-3 border border-brand-purple-muted text-white rounded-xl font-medium hover:bg-brand-purple-muted transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}

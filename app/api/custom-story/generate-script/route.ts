@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { generateStoryScript, artStylePrompts } from "@/lib/openai";
+import { checkTokens, deductTokens } from "@/lib/tokens";
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,7 +33,29 @@ export async function POST(request: NextRequest) {
       lessonMoral,
       includeDialogue,
       avoidTopics,
+      // Regeneration flag - costs 1 token
+      regenerate,
     } = body;
+
+    // If regenerating, check and deduct 1 token
+    if (regenerate) {
+      const { hasEnough, balance } = await checkTokens(supabase, user.id, 1);
+      if (!hasEnough) {
+        return NextResponse.json(
+          { error: "Insufficient tokens. You need 1 token to regenerate the script.", balance },
+          { status: 402 }
+        );
+      }
+
+      const result = await deductTokens(supabase, user.id, 1, "custom_book", undefined, "Script regeneration");
+      if (!result.success) {
+        return NextResponse.json(
+          { error: result.message || "Failed to deduct token" },
+          { status: 500 }
+        );
+      }
+      console.log("[generate-script] Deducted 1 token for regeneration. New balance:", result.newBalance);
+    }
 
     // Validate required fields (title is optional if AI decides)
     if ((!title && !letAIDecideTitle) || !pageCount || !artStyle) {
