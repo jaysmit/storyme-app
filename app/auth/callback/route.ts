@@ -83,7 +83,9 @@ export async function GET(request: Request) {
     }
 
     // Successfully verified - redirect to the appropriate page
-    return NextResponse.redirect(`${origin}${next}?verified=true`);
+    // Handle URLs that already have query parameters
+    const separator = next.includes("?") ? "&" : "?";
+    return NextResponse.redirect(`${origin}${next}${separator}verified=true`);
   }
 
   // No code provided - this shouldn't happen normally

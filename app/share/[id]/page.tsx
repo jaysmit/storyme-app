@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, Suspense, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import BookViewer from "@/components/BookViewer";
+import { showSuccess } from "@/components/ui/Toast";
 
 interface SharedPage {
   page_number: number;
@@ -43,6 +44,16 @@ function ShareBookContent() {
 
   // Check for page parameter (user returning from login)
   const pageParam = searchParams.get("page");
+  const verified = searchParams.get("verified");
+  const welcomeShownRef = useRef(false);
+
+  // Show welcome message when user returns from login
+  useEffect(() => {
+    if (verified === "true" && !welcomeShownRef.current) {
+      welcomeShownRef.current = true;
+      showSuccess("Welcome back!", "You can now view the full book.");
+    }
+  }, [verified]);
 
   // Sync currentPage with initialPage when it changes
   useEffect(() => {
