@@ -240,7 +240,46 @@ vercel logs storyme-app-roan.vercel.app --follow
 - [x] Header navigation updated with "My Books" link
 - [x] Error states and loading indicators throughout
 
+### Recent Changes (2026-12-08) - Custom Story & Accessibility Improvements
+
+- [x] **Accessibility & SEO Fixes (PageSpeed audit)**
+  - Added `<main id="main-content">` landmark for skip link target
+  - Fixed color contrast: `text-[#A9A4D8]` → `text-white/80` on art style labels
+  - Made art style images decorative: `alt=""` with `aria-hidden="true"`
+  - Changed cookie consent link from "Learn more" to "Read our privacy policy"
+
+- [x] **Custom Story: Reference Images Multi-Upload**
+  - Support multiple file uploads at once (processed in parallel)
+  - Use filename as default description (removes extension, replaces _/- with spaces)
+  - Skip naming modal for main uploads - add directly with filename descriptions
+  - Show success toast prompting user to check/edit descriptions
+  - Increase description max length from 20 to 50 characters
+  - Page picker modal now pre-fills filename as description
+
+- [x] **Custom Story: Script Regeneration**
+  - Added "Edit Entire Script" button in script step stats bar
+  - Goes back to describe step in regeneration mode
+  - Confirmation modal warns about losing original script
+  - Charges 1 token for script regeneration (first generation free)
+  - Added `script_regeneration` token action type
+
+- [x] **AI Prompt: All Reference Images Must Be Used**
+  - Updated prompt to require ALL uploaded reference images appear in at least one page
+  - Explicit instruction that every ref ID must appear in imageDescriptions
+
+**Files Modified:**
+- `app/page.tsx` (accessibility fixes)
+- `components/CookieConsent.tsx` (descriptive link text)
+- `app/create/custom/page.tsx` (multi-upload, Edit Script button, layout changes)
+- `app/api/custom-story/generate-script/route.ts` (token deduction for regeneration)
+- `lib/openai.ts` (require all ref images in prompt)
+- `lib/tokens.ts` (script_regeneration action type)
+
 ### Recent Changes (2026-12-08) - Performance Investigation
+
+- [x] **Cloudflare CDN Cache Issue Resolved**
+  - User purged Cloudflare cache via dashboard
+  - www→non-www redirect configured in Cloudflare
 
 - [ ] **Landing Page Performance Issue (Cloudflare CDN Caching)**
   - PageSpeed Insights: Mobile 62, LCP 14.9s — Desktop 71, LCP 6.0s
