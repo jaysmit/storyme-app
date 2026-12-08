@@ -139,11 +139,15 @@ export default function HomePage() {
         <MessageSentToast />
       </Suspense>
 
-      {/* Hero Section */}
+      {/* Header */}
       <div className="relative bg-cream-light overflow-hidden">
         <Header theme="light" />
+      </div>
 
-        <section className="relative flex flex-col lg:flex-row items-center gap-6 lg:gap-16 px-6 md:px-20 py-8 lg:py-20">
+      <main id="main-content">
+        {/* Hero Section */}
+        <div className="relative bg-cream-light overflow-hidden">
+          <section className="relative flex flex-col lg:flex-row items-center gap-6 lg:gap-16 px-6 md:px-20 py-8 lg:py-20">
           <div className="flex flex-col gap-4 lg:gap-6 lg:max-w-[560px] lg:flex-1 z-10">
             <span className="self-start font-handwritten text-lg lg:text-xl text-accent-rust -rotate-3">
               Once upon a time, starring…
@@ -473,15 +477,16 @@ export default function HomePage() {
               >
                 <Image
                   src={style.image}
-                  alt={style.name}
+                  alt=""
                   fill
                   sizes="(max-width: 640px) 45vw, (max-width: 1024px) 22vw, 120px"
                   className="object-cover"
+                  aria-hidden="true"
                 />
               </div>
               <span
                 className={`text-sm font-extrabold ${
-                  i === 0 ? "text-white" : "text-[#A9A4D8]"
+                  i === 0 ? "text-white" : "text-white/80"
                 }`}
               >
                 {style.name}
@@ -863,6 +868,7 @@ export default function HomePage() {
       </section>
 
       {/* Footer */}
+      </main>
       <div className="flex-grow bg-brand-darker" />
       <Footer />
     </div>

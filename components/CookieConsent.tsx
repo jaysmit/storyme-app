@@ -57,7 +57,7 @@ export function CookieConsent() {
           <p className="text-sm text-text-light">
             We use cookies to improve your experience and analyze site traffic.{" "}
             <Link href="/privacy" className="text-accent-gold hover:text-accent-gold-light underline">
-              Learn more
+              Read our privacy policy
             </Link>
           </p>
         </div>
