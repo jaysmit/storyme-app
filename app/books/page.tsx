@@ -1311,7 +1311,13 @@ function BooksPageContent() {
 
             {/* Countdown */}
             <div className="bg-brand-dark rounded-2xl p-4 mb-6">
-              <p className="text-text-muted text-sm mb-2">Please keep this page open</p>
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <svg className="w-4 h-4 text-accent-gold" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <p className="text-accent-gold text-sm font-medium">Keep this tab open</p>
+              </div>
               <div className="text-4xl font-black text-white">
                 {Math.floor(countdownSeconds / 60)}:{(countdownSeconds % 60).toString().padStart(2, '0')}
               </div>
@@ -1320,9 +1326,14 @@ function BooksPageContent() {
               </p>
             </div>
 
-            <p className="text-sm text-text-muted">
-              Your book is being generated in the background. You can close this dialog but keep the browser tab open for best results.
-            </p>
+            <div className="text-sm text-text-muted space-y-2">
+              <p>
+                <span className="text-white font-medium">Generation is fastest</span> when you keep this browser tab open.
+              </p>
+              <p className="text-xs">
+                You can minimize or switch tabs, but don&apos;t close the browser. We&apos;ll notify you when it&apos;s ready!
+              </p>
+            </div>
           </div>
         </div>
       )}
