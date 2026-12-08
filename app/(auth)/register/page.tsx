@@ -10,6 +10,7 @@ function RegisterForm() {
   const searchParams = useSearchParams();
   const initialEmail = searchParams.get("email") || "";
   const referralCode = searchParams.get("ref") || "";
+  const redirectTo = searchParams.get("redirect") || "/books";
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState(initialEmail);
@@ -45,7 +46,7 @@ function RegisterForm() {
         data: {
           name,
         },
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirectTo)}`,
       },
     });
 
@@ -62,7 +63,7 @@ function RegisterForm() {
       setLoading(false);
     } else if (data.session) {
       // User logged in directly (email confirmation disabled)
-      window.location.href = "/create";
+      window.location.href = redirectTo;
     }
   }
 
@@ -77,7 +78,7 @@ function RegisterForm() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?redirect=/create`,
+        redirectTo: `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirectTo)}`,
       },
     });
 
@@ -95,7 +96,7 @@ function RegisterForm() {
       type: "signup",
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirectTo)}`,
       },
     });
 
@@ -300,7 +301,7 @@ function RegisterForm() {
       <p className="text-text-muted text-center mt-6">
         Already have an account?{" "}
         <Link
-          href="/login"
+          href={redirectTo !== "/books" ? `/login?redirect=${encodeURIComponent(redirectTo)}` : "/login"}
           className="text-accent-gold hover:text-accent-gold-light font-bold"
         >
           Sign in

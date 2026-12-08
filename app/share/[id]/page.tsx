@@ -84,7 +84,7 @@ function ShareBookContent() {
   // Handle locked page click - redirect to login with return URL
   const handleLockedPageClick = (pageNumber: number) => {
     const returnUrl = `/share/${params.id}?page=${pageNumber}`;
-    router.push(`/login?returnUrl=${encodeURIComponent(returnUrl)}`);
+    router.push(`/login?redirect=${encodeURIComponent(returnUrl)}`);
   };
 
   if (loading) {
@@ -219,13 +219,13 @@ function ShareBookContent() {
                       </p>
                       <div className="flex flex-col gap-3">
                         <Link
-                          href={`/register?returnUrl=${encodeURIComponent(`/share/${book.id}?page=${currentPage}`)}`}
+                          href={`/register?redirect=${encodeURIComponent(`/share/${book.id}?page=${currentPage}`)}`}
                           className="bg-accent-gold text-brand-dark font-bold px-6 py-3 rounded-full hover:bg-accent-gold-light transition-colors"
                         >
                           Sign Up Free
                         </Link>
                         <Link
-                          href={`/login?returnUrl=${encodeURIComponent(`/share/${book.id}?page=${currentPage}`)}`}
+                          href={`/login?redirect=${encodeURIComponent(`/share/${book.id}?page=${currentPage}`)}`}
                           className="border border-white/30 text-white font-medium px-6 py-3 rounded-full hover:bg-white/10 transition-colors"
                         >
                           Already have an account? Log in

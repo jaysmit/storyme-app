@@ -120,6 +120,9 @@ const artStyles = [
 // Token cost per page for custom stories
 const TOKENS_PER_PAGE = 1;
 
+// Max reference images = 1 per page (cover + interior pages)
+const getMaxReferenceImages = (pageCount: number) => pageCount + 1; // +1 for cover
+
 // Example description for the "Show Example" modal
 const EXAMPLE_DESCRIPTION = {
   title: "Emma's Magical Garden Adventure",
@@ -1343,6 +1346,17 @@ function CustomStoryPageInner() {
   const confirmPageImageUpload = () => {
     if (!pendingUpload || !imagePickerPageId) return;
 
+    // Check if at limit
+    const maxImages = getMaxReferenceImages(pageCount);
+    if (referenceImages.length >= maxImages) {
+      showError(
+        `You can add up to ${maxImages} reference images for a ${pageCount + 1}-page book (1 per page). Increase your page count to add more images.`
+      );
+      setPendingUpload(null);
+      setPendingUploadName("");
+      return;
+    }
+
     const nextId = `#${String(referenceImages.length + 1).padStart(2, '0')}`;
     const newRef: ReferenceImage = {
       id: nextId,
@@ -1713,7 +1727,15 @@ function CustomStoryPageInner() {
 
     const file = files[0]; // Handle one at a time
     if (!file || !file.type.startsWith("image/")) return;
-    if (referenceImages.length >= 20) return; // Max 20 references
+
+    // Max reference images = 1 per page (cover + interior)
+    const maxImages = getMaxReferenceImages(pageCount);
+    if (referenceImages.length >= maxImages) {
+      showError(
+        `You can add up to ${maxImages} reference images for a ${pageCount + 1}-page book (1 per page). Increase your page count to add more images.`
+      );
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = () => {
@@ -2775,11 +2797,23 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 )}
 
                 {/* Additional reference images - ALWAYS show upload option */}
-                <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">
-                  Scene References (up to 20 total, max 3 per page)
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs text-text-muted uppercase tracking-wide">
+                    Scene References
+                  </label>
+                  <span className={`text-xs font-medium px-2 py-0.5 rounded ${
+                    referenceImages.length >= getMaxReferenceImages(pageCount)
+                      ? "bg-accent-gold/20 text-accent-gold"
+                      : "bg-brand-purple-muted text-white"
+                  }`}>
+                    {referenceImages.length}/{getMaxReferenceImages(pageCount)} images
+                  </span>
+                </div>
                 <p className="text-xs text-text-muted mb-3">
                   Upload images of locations, objects, or styles you want in your book. Use their ID in your description above.
+                  <span className="text-accent-gold ml-1">
+                    (1 image per page — increase pages for more slots)
+                  </span>
                 </p>
                     <div className="flex flex-wrap gap-3">
                       {/* Uploaded reference images with editable names */}
@@ -2857,8 +2891,8 @@ Use #01, #02 etc. to reference your uploaded images.`}
                         );
                       })}
 
-                      {/* Add image button */}
-                      {referenceImages.length < 10 && (
+                      {/* Add image button - shows when under limit */}
+                      {referenceImages.length < getMaxReferenceImages(pageCount) ? (
                         <div className="flex flex-col gap-1">
                           <button
                             onClick={() => fileInputRef.current?.click()}
@@ -2870,6 +2904,23 @@ Use #01, #02 etc. to reference your uploaded images.`}
                             <span className="text-xs text-text-muted">Add image</span>
                           </button>
                           <div className="h-[22px]" /> {/* Spacer to align with named images */}
+                        </div>
+                      ) : (
+                        /* At limit - show helpful message */
+                        <div className="flex flex-col gap-1">
+                          <div
+                            className="w-24 h-24 rounded-xl border-2 border-dashed border-brand-purple-muted/50 bg-brand-dark/50 flex flex-col items-center justify-center gap-1 p-2 text-center cursor-help"
+                            title={`Add more pages to unlock more image slots (currently ${pageCount + 1} pages = ${getMaxReferenceImages(pageCount)} images)`}
+                          >
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-text-muted/50">
+                              <circle cx="12" cy="12" r="10" />
+                              <path d="M12 16v-4M12 8h.01" />
+                            </svg>
+                            <span className="text-[10px] text-text-muted/70 leading-tight">
+                              Add pages for more slots
+                            </span>
+                          </div>
+                          <div className="h-[22px]" />
                         </div>
                       )}
                 </div>
@@ -3321,8 +3372,17 @@ Use #01, #02 etc. to reference your uploaded images.`}
                   {/* Reference Images Bar */}
                   <div className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl p-4 mb-4">
                     <div className="flex items-center justify-between mb-3">
-                      <label className="text-white font-bold text-sm">References</label>
-                      {referenceImages.length < 10 && (
+                      <div className="flex items-center gap-2">
+                        <label className="text-white font-bold text-sm">References</label>
+                        <span className={`text-xs px-2 py-0.5 rounded ${
+                          referenceImages.length >= getMaxReferenceImages(pageCount)
+                            ? "bg-accent-gold/20 text-accent-gold"
+                            : "bg-brand-purple-muted text-white"
+                        }`}>
+                          {referenceImages.length}/{getMaxReferenceImages(pageCount)}
+                        </span>
+                      </div>
+                      {referenceImages.length < getMaxReferenceImages(pageCount) ? (
                         <button
                           onClick={() => fileInputRef.current?.click()}
                           className="text-accent-gold text-sm font-bold hover:underline flex items-center gap-1"
@@ -3332,6 +3392,10 @@ Use #01, #02 etc. to reference your uploaded images.`}
                           </svg>
                           Add Image
                         </button>
+                      ) : (
+                        <span className="text-xs text-text-muted">
+                          Add pages for more slots
+                        </span>
                       )}
                     </div>
 
@@ -4168,7 +4232,16 @@ Use #01, #02 etc. to reference your uploaded images.`}
           <div className="bg-brand-purple-light rounded-3xl max-w-lg w-full max-h-[80vh] overflow-y-auto">
             <div className="p-6 border-b border-brand-purple-muted sticky top-0 bg-brand-purple-light">
               <div className="flex items-center justify-between">
-                <h3 className="text-xl font-black text-white">Add Image Reference</h3>
+                <div className="flex items-center gap-3">
+                  <h3 className="text-xl font-black text-white">Add Image Reference</h3>
+                  <span className={`text-xs px-2 py-0.5 rounded ${
+                    referenceImages.length >= getMaxReferenceImages(pageCount)
+                      ? "bg-accent-gold/20 text-accent-gold"
+                      : "bg-brand-purple-muted text-white"
+                  }`}>
+                    {referenceImages.length}/{getMaxReferenceImages(pageCount)}
+                  </span>
+                </div>
                 <button
                   onClick={() => {
                     setImagePickerPageId(null);
@@ -4183,7 +4256,10 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 </button>
               </div>
               <p className="text-text-muted text-sm mt-1">
-                Select an existing reference or upload a new one
+                {referenceImages.length >= getMaxReferenceImages(pageCount)
+                  ? "At image limit — increase page count to upload more"
+                  : "Select an existing reference or upload a new one"
+                }
               </p>
             </div>
 
@@ -4206,59 +4282,74 @@ Use #01, #02 etc. to reference your uploaded images.`}
               />
 
               {/* Upload New Button - Shows camera/gallery options on mobile */}
-              <div className="mb-6">
-                {isMobile ? (
-                  <div className="space-y-3">
-                    <p className="text-white font-bold text-center mb-3">Upload new image</p>
-                    <button
-                      type="button"
-                      onClick={() => pageImageCameraRef.current?.click()}
-                      className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-xl hover:bg-brand-purple-muted transition-colors"
-                    >
-                      <div className="w-10 h-10 bg-accent-gold/20 rounded-full flex items-center justify-center">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
-                          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                          <circle cx="12" cy="13" r="4" />
-                        </svg>
-                      </div>
-                      <div className="text-left">
-                        <p className="text-white font-bold text-sm">Take Photo</p>
-                        <p className="text-text-muted text-xs">Use your camera</p>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => pageImageInputRef.current?.click()}
-                      className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-xl hover:bg-brand-purple-muted transition-colors"
-                    >
-                      <div className="w-10 h-10 bg-accent-teal/20 rounded-full flex items-center justify-center">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-teal">
-                          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                          <circle cx="8.5" cy="8.5" r="1.5" />
-                          <polyline points="21 15 16 10 5 21" />
-                        </svg>
-                      </div>
-                      <div className="text-left">
-                        <p className="text-white font-bold text-sm">Choose from Gallery</p>
-                        <p className="text-text-muted text-xs">Select an existing photo</p>
-                      </div>
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => pageImageInputRef.current?.click()}
-                    className="w-full border-2 border-dashed border-accent-gold/50 hover:border-accent-gold rounded-xl p-4 text-center transition-colors"
-                  >
-                    <div className="text-accent-gold mb-2">
-                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mx-auto">
-                        <path d="M12 5v14M5 12h14" />
-                      </svg>
+              {referenceImages.length < getMaxReferenceImages(pageCount) ? (
+                <div className="mb-6">
+                  {isMobile ? (
+                    <div className="space-y-3">
+                      <p className="text-white font-bold text-center mb-3">Upload new image</p>
+                      <button
+                        type="button"
+                        onClick={() => pageImageCameraRef.current?.click()}
+                        className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-xl hover:bg-brand-purple-muted transition-colors"
+                      >
+                        <div className="w-10 h-10 bg-accent-gold/20 rounded-full flex items-center justify-center">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
+                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                            <circle cx="12" cy="13" r="4" />
+                          </svg>
+                        </div>
+                        <div className="text-left">
+                          <p className="text-white font-bold text-sm">Take Photo</p>
+                          <p className="text-text-muted text-xs">Use your camera</p>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => pageImageInputRef.current?.click()}
+                        className="w-full flex items-center gap-4 p-4 bg-brand-dark rounded-xl hover:bg-brand-purple-muted transition-colors"
+                      >
+                        <div className="w-10 h-10 bg-accent-teal/20 rounded-full flex items-center justify-center">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-teal">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            <circle cx="8.5" cy="8.5" r="1.5" />
+                            <polyline points="21 15 16 10 5 21" />
+                          </svg>
+                        </div>
+                        <div className="text-left">
+                          <p className="text-white font-bold text-sm">Choose from Gallery</p>
+                          <p className="text-text-muted text-xs">Select an existing photo</p>
+                        </div>
+                      </button>
                     </div>
-                    <span className="text-white font-bold">Upload New Image</span>
-                    <span className="block text-text-muted text-sm mt-1">JPG, PNG up to 10MB</span>
-                  </button>
-                )}
-              </div>
+                  ) : (
+                    <button
+                      onClick={() => pageImageInputRef.current?.click()}
+                      className="w-full border-2 border-dashed border-accent-gold/50 hover:border-accent-gold rounded-xl p-4 text-center transition-colors"
+                    >
+                      <div className="text-accent-gold mb-2">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mx-auto">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
+                      </div>
+                      <span className="text-white font-bold">Upload New Image</span>
+                      <span className="block text-text-muted text-sm mt-1">JPG, PNG up to 10MB</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="mb-6 bg-brand-dark/50 rounded-xl p-4 text-center">
+                  <div className="text-accent-gold/50 mb-2">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mx-auto">
+                      <circle cx="12" cy="12" r="10" />
+                      <path d="M12 16v-4M12 8h.01" />
+                    </svg>
+                  </div>
+                  <span className="text-text-muted font-medium">Image limit reached</span>
+                  <span className="block text-text-muted/70 text-sm mt-1">
+                    Increase page count to add more reference images
+                  </span>
+                </div>
+              )}
 
               {/* Pending Upload - Naming */}
               {pendingUpload && (

@@ -127,32 +127,16 @@ export default function Header({ theme = "dark" }: HeaderProps) {
       className="w-full h-[60px] lg:h-[92px] flex items-center justify-between px-4 lg:px-16 xl:px-20 relative"
       style={{ background: bgColor }}
     >
-      {/* Logo - smaller on mobile */}
+      {/* Logo */}
       <Link
         href="/"
-        className="flex items-center gap-1.5 lg:gap-2 no-underline shrink-0"
-        style={{ color: textColor }}
+        className="flex items-center no-underline shrink-0"
       >
-        <svg
-          className="w-7 h-7 lg:w-9 lg:h-9"
-          viewBox="0 0 40 40"
-          fill="none"
-          stroke={textColor}
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M5 11c5-2 10-2 15 2v20c-5-4-10-4-15-2z" />
-          <path d="M35 11c-5-2-10-2-15 2v20c5-4 10-4 15-2z" />
-          <path
-            d="M28 2l1.2 3 3 1.2-3 1.2L28 10.4l-1.2-3-3-1.2 3-1.2z"
-            fill="#E0AE2C"
-            stroke="#E0AE2C"
-          />
-        </svg>
-        <span className="font-display text-lg lg:text-[24px] xl:text-[28px] font-black tracking-tight">
-          Fable & Me
-        </span>
+        <img
+          src={isLight ? "/images/brand/logo-on-light.svg" : "/images/brand/logo-on-dark.svg"}
+          alt="Fable & Me"
+          className="h-7 lg:h-9 w-auto"
+        />
       </Link>
 
       {/* Navigation - hidden below lg breakpoint (1024px) */}

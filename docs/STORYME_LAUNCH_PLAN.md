@@ -20,8 +20,8 @@
 
 This is the active implementation checklist. Retain working functionality. Do not restart read-only audits or require historical phase gates. Use the enterprise reference plan's objectives, risks and test ideas selectively when relevant.
 
-**Current task:** SEO & viral marketing features COMPLETE. B7 Referral System COMPLETE.
-**Status:** Ready for beta. Remaining: Run migrations (029, 030), set up Google OAuth (B3), Sentry (B4)
+**Current task:** Performance fix — www.fableandme.com serving stale cached images from Cloudflare CDN.
+**Status:** Ready for beta. Remaining: Cloudflare cache purge, run migrations (029, 030), Sentry (B4). Google OAuth (B3) COMPLETE.
 
 For each session:
 1. Read `STORYME_MASTER.md` if working on generation/character logic
@@ -655,6 +655,25 @@ Track per book:
   - Coming Soon badge on book preview
 - Deployed to fableandme.com
 
+**2026-12-08:**
+- **B3 Google OAuth (COMPLETE):** OAuth app published at Google Console, credentials added to Supabase Auth providers, Google sign-in now working.
+- **Landing page performance investigation:**
+  - Analyzed PageSpeed Insights reports (Dec 8, 2026 1:52PM)
+  - Mobile: Performance 62, LCP 14.9s — Desktop: Performance 71, LCP 6.0s
+  - Total payload ~14MB (should be <1MB)
+  - **Root cause identified: Cloudflare CDN caching stale content**
+    - Both domains (www and non-www) resolve to Cloudflare IPs
+    - `fableandme.com` serves correct optimized images (59KB, 100KB)
+    - `www.fableandme.com` returns HTTP 200 with Age: 412334 (~4.7 days old cached content)
+    - New optimized files (JPG) return 404 on www, old unoptimized PNGs still served (1.85MB)
+    - vercel.json redirect can't work because Cloudflare serves cached response before Vercel receives request
+  - **Verified locally:** Optimized images are committed to git and deployed correctly
+    - create-own-story.jpg = 59KB, leo-storybook.jpg = 28KB, styles/comic-book.jpg = 100KB
+    - Code references .jpg files correctly
+  - **Fix required:** Cloudflare cache purge OR configure redirect in Cloudflare Page Rules
+  - Multiple `vercel --prod --force` deployments had no effect (Cloudflare intercepts)
+- **Next steps:** Owner needs Cloudflare dashboard access to purge cache
+
 **2026-12-06:**
 - **SEO & Marketing Features (from earlier today):**
   - Pricing page with real images, FAQ section, newsletter CTA
@@ -713,7 +732,7 @@ Track per book:
 |----------|------|---------------------|
 | B1 | #24 Resend domain | Create Resend account, add DNS records for fableandme.com |
 | B2 | #25 Supabase email templates | Access Supabase dashboard, customize templates |
-| B3 | #26 Social login | Set up Google/Apple OAuth apps, provide credentials |
+| ~~B3~~ | ~~#26 Social login~~ | ✅ DONE - Google OAuth published and added to Supabase |
 | B4 | #27 Sentry monitoring | Create Sentry account, provide DSN |
 | B5 | #30 Rate limiting | May need Upstash/Vercel KV setup |
 | B6 | #31 Print ordering | Choose provider (Lulu/Blurb), set up account |

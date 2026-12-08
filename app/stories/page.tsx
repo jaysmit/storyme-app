@@ -65,11 +65,6 @@ function StoriesPageContent() {
   const router = useRouter();
   const initialFilter = searchParams.get("filter");
 
-  // TEMPORARY: Redirect to home while existing stories are hidden
-  useEffect(() => {
-    router.replace("/");
-  }, [router]);
-
   const supabase = createClient();
   const [stories, setStories] = useState<Story[]>([]);
   const [blueprints, setBlueprints] = useState<Array<{

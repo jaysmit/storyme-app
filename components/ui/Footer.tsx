@@ -13,11 +13,12 @@ export default function Footer() {
         <div className="flex flex-col md:flex-row justify-between items-start gap-10">
           {/* Left side */}
           <div className="flex flex-col gap-3">
-            <Link
-              href="/"
-              className="font-display text-[28px] font-black text-white no-underline"
-            >
-              Fable & Me
+            <Link href="/" className="no-underline">
+              <img
+                src="/images/brand/logo-on-dark.svg"
+                alt="Fable & Me"
+                className="h-8 w-auto"
+              />
             </Link>
             <span>Picture books where the people you love are the heroes.</span>
             <span className="text-sm">

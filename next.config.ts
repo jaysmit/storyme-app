@@ -5,6 +5,21 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    return [
+      // Temporarily redirect story detail pages to home (keep preview pages accessible)
+      {
+        source: '/stories/:slug',
+        destination: '/',
+        permanent: false,
+      },
+      {
+        source: '/worlds/:slug',
+        destination: '/',
+        permanent: false,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

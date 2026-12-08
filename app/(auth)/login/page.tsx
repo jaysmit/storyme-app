@@ -15,7 +15,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const supabase = createClient();
 
-  const redirectTo = searchParams.get("redirect") || "/create";
+  const redirectTo = searchParams.get("redirect") || "/books";
   const urlError = searchParams.get("error");
   const verified = searchParams.get("verified");
 
@@ -164,7 +164,13 @@ function LoginForm() {
       <p className="text-text-muted text-center mt-6">
         Don&apos;t have an account?{" "}
         <Link
-          href={email ? `/register?email=${encodeURIComponent(email)}` : "/register"}
+          href={(() => {
+            const params = new URLSearchParams();
+            if (email) params.set("email", email);
+            if (redirectTo !== "/books") params.set("redirect", redirectTo);
+            const query = params.toString();
+            return query ? `/register?${query}` : "/register";
+          })()}
           className="text-accent-gold hover:text-accent-gold-light font-bold"
         >
           Sign up

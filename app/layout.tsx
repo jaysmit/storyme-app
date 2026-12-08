@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import "./globals.css";
-import { AuthenticatedOrchestrator } from "@/components/AuthenticatedOrchestrator";
-import { DebugConsole } from "@/components/DebugConsole";
+
+// Critical components - load immediately
 import { ToastContainer } from "@/components/ui/Toast";
 import { CookieConsent } from "@/components/CookieConsent";
-import { ConsentAnalytics } from "@/components/ConsentAnalytics";
-import { InstallPrompt } from "@/components/InstallPrompt";
-import SupportButtonWrapper from "@/components/SupportButtonWrapper";
-import ReferralApplicator from "@/components/ReferralApplicator";
-import SocialProofNotification from "@/components/SocialProofNotification";
-import ExitIntentPopup from "@/components/ExitIntentPopup";
+import { DeferredComponents } from "@/components/DeferredComponents";
 
 export const metadata: Metadata = {
   title: {
@@ -31,7 +25,7 @@ export const metadata: Metadata = {
     description: "Turn your kids, grandparents and even the dog into the heroes of their own illustrated storybook.",
     images: [
       {
-        url: "/images/hero.jpg",
+        url: "/images/brand/og-image.png",
         width: 1200,
         height: 630,
         alt: "Fable & Me - Personalized children's picture books",
@@ -42,15 +36,19 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Fable & Me — Picture books starring your family",
     description: "Turn your kids, grandparents and even the dog into the heroes of their own illustrated storybook.",
-    images: ["/images/hero.jpg"],
+    images: ["/images/brand/og-image.png"],
   },
   robots: {
     index: true,
     follow: true,
   },
   icons: {
-    icon: "/icon-192.png",
-    apple: "/apple-touch-icon.png",
+    icon: [
+      { url: "/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-icon.png",
   },
 };
 
@@ -94,28 +92,12 @@ export default function RootLayout({
           Skip to main content
         </a>
         {children}
-        {/* App-wide generation orchestrator - automatically resumes incomplete books */}
-        <AuthenticatedOrchestrator />
-        {/* Apply referral code after signup verification */}
-        <ReferralApplicator />
         {/* Toast notifications */}
         <ToastContainer />
-        {/* Debug console - add ?debug=true to any URL to enable */}
-        <Suspense fallback={null}>
-          <DebugConsole />
-        </Suspense>
         {/* Cookie consent banner */}
         <CookieConsent />
-        {/* PWA install prompt */}
-        <InstallPrompt />
-        {/* Floating support button */}
-        <SupportButtonWrapper />
-        {/* Vercel Analytics & Speed Insights - only loaded with consent */}
-        <ConsentAnalytics />
-        {/* Social proof notifications */}
-        <SocialProofNotification />
-        {/* Exit intent popup for lead capture */}
-        <ExitIntentPopup />
+        {/* Deferred components - load after initial render (non-blocking) */}
+        <DeferredComponents />
       </body>
     </html>
   );

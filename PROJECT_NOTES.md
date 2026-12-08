@@ -240,6 +240,64 @@ vercel logs storyme-app-roan.vercel.app --follow
 - [x] Header navigation updated with "My Books" link
 - [x] Error states and loading indicators throughout
 
+### Recent Changes (2026-12-08) - Performance Investigation
+
+- [ ] **Landing Page Performance Issue (Cloudflare CDN Caching)**
+  - PageSpeed Insights: Mobile 62, LCP 14.9s — Desktop 71, LCP 6.0s
+  - Total payload ~14MB (should be <1MB)
+  - **Root cause**: www.fableandme.com serving stale cached content from Cloudflare CDN
+  - Cloudflare cache Age: 412334 seconds (~4.7 days old)
+  - vercel.json www→non-www redirect cannot work because Cloudflare intercepts before Vercel
+  - **Evidence via curl**:
+    - `fableandme.com/images/create-own-story.jpg` = 59KB ✓ CORRECT
+    - `www.fableandme.com/images/create-own-story.jpg` = 404 or old 2.2MB PNG
+  - Optimized images verified in git: create-own-story.jpg=59KB, leo-storybook.jpg=28KB, styles/comic-book.jpg=100KB
+  - Multiple `vercel --prod --force` deployments had no effect
+  - **Fix required**: Cloudflare dashboard access to purge cache OR configure redirect in Cloudflare Page Rules
+
+**Next Steps:**
+1. Owner: Access Cloudflare dashboard → purge cache for www.fableandme.com
+2. After cache cleared: Re-test PageSpeed — target Performance >90%, LCP <2.5s
+3. Consider configuring www→non-www redirect in Cloudflare Page Rules (more reliable than Vercel)
+
+### Recent Changes (2026-12-07) - Share Page & Google Auth
+
+- [x] **Share Page Preview System**
+  - Fixed React hooks error #310 (useState after early returns)
+  - Share page now shows all page thumbnails with locked overlay for pages 5+
+  - Users can navigate to any page but locked pages show sign-in/sign-up overlay
+  - Added return URL param so users return to same page after login
+  - Share API returns all pages with URLs and locked status
+
+- [x] **Bug Report System**
+  - New `BugReportModal` component for user error reporting
+  - New `/api/bug-report` endpoint stores reports and sends admin emails
+  - New `bug_reports` table (migration 031) with RLS policies
+  - Added generic `sendEmail()` function to lib/email.ts
+  - Error banner in BookViewer links to bug report modal
+
+- [x] **Share Page Image Loading Fix**
+  - Added Supabase storage domain to `next.config.ts` images.remotePatterns
+  - Fixed 400 errors when loading book images on share page
+
+- [x] **Google OAuth Setup (COMPLETE)**
+  - Login/register pages have Google OAuth UI implemented
+  - Google Cloud Console project: "Fable and Me"
+  - OAuth app published and credentials added to Supabase Auth providers
+  - Google sign-in flow working
+
+**Files Created:**
+- `app/api/bug-report/route.ts`
+- `components/BugReportModal.tsx`
+- `supabase/migrations/031_bug_reports.sql`
+
+**Files Modified:**
+- `app/share/[id]/page.tsx` (preview with locked pages overlay)
+- `app/api/share/[id]/route.ts` (return all pages with locked status)
+- `components/BookViewer.tsx` (error banner, onPageChange callback)
+- `lib/email.ts` (generic sendEmail function)
+- `next.config.ts` (Supabase storage domain)
+
 ### Recent Changes (2026-12-06) - SEO & Viral Marketing
 
 - [x] **Referral System (B7 - COMPLETE)**

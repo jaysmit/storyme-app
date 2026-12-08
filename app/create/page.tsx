@@ -1604,7 +1604,7 @@ function CreatePageInner() {
                   {/* Background image */}
                   <div className="absolute inset-0">
                     <img
-                      src="/images/create-own-story.png"
+                      src="/images/create-own-story.jpg"
                       alt=""
                       className="w-full h-full object-cover"
                     />
@@ -1977,7 +1977,7 @@ function CreatePageInner() {
                     Sign in to access your saved characters or create new ones.
                   </p>
                   <Link
-                    href="/login?redirect=/create"
+                    href="/login?redirect=/create/custom"
                     className="inline-block bg-accent-gold text-brand-dark font-bold px-6 py-3 rounded-full hover:bg-accent-gold-light transition-colors"
                   >
                     Sign in
@@ -2785,7 +2785,7 @@ function CreatePageInner() {
                 Create free account
               </Link>
               <Link
-                href="/login?redirect=/create"
+                href="/login?redirect=/create/custom"
                 className="w-full px-4 py-3 rounded-full border border-brand-purple-muted text-white hover:border-accent-gold transition-colors font-bold text-center"
               >
                 Sign in

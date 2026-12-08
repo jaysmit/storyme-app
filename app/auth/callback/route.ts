@@ -5,14 +5,25 @@ import { sendWelcomeEmail, isEmailConfigured } from "@/lib/email";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/create";
+  // Support both "redirect" (from OAuth) and "next" (legacy) params, default to /books
+  const next = searchParams.get("redirect") || searchParams.get("next") || "/books";
   const error = searchParams.get("error");
   const errorDescription = searchParams.get("error_description");
   const type = searchParams.get("type"); // recovery, signup, etc.
 
-  // Handle error from Supabase
+  // Log all received params for debugging
+  console.log("[AUTH CALLBACK] Received params:", {
+    hasCode: !!code,
+    next,
+    error,
+    errorDescription,
+    type,
+    allParams: Object.fromEntries(searchParams.entries()),
+  });
+
+  // Handle error from Supabase/OAuth provider
   if (error) {
-    console.error("[AUTH CALLBACK] Error:", error, errorDescription);
+    console.error("[AUTH CALLBACK] Error from provider:", error, errorDescription);
 
     // If it's a password recovery error, redirect to forgot-password
     if (type === "recovery") {
@@ -21,8 +32,10 @@ export async function GET(request: Request) {
       );
     }
 
+    // Preserve the redirect destination when showing error
+    const redirectParam = next !== "/books" ? `&redirect=${encodeURIComponent(next)}` : "";
     return NextResponse.redirect(
-      `${origin}/login?error=${encodeURIComponent(errorDescription || error)}`
+      `${origin}/login?error=${encodeURIComponent(errorDescription || error)}${redirectParam}`
     );
   }
 
@@ -40,8 +53,11 @@ export async function GET(request: Request) {
         );
       }
 
+      // Preserve the redirect destination when showing error
+      const redirectParam = next !== "/books" ? `&redirect=${encodeURIComponent(next)}` : "";
+      const errorMessage = exchangeError.message || "Sign in failed. Please try again.";
       return NextResponse.redirect(
-        `${origin}/login?error=${encodeURIComponent("Failed to verify email. Please try again.")}`
+        `${origin}/login?error=${encodeURIComponent(errorMessage)}${redirectParam}`
       );
     }
 
@@ -70,6 +86,10 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}${next}?verified=true`);
   }
 
-  // No code provided
-  return NextResponse.redirect(`${origin}/login`);
+  // No code provided - this shouldn't happen normally
+  console.error("[AUTH CALLBACK] No code provided - auth flow incomplete");
+  const redirectParam = next !== "/books" ? `&redirect=${encodeURIComponent(next)}` : "";
+  return NextResponse.redirect(
+    `${origin}/login?error=${encodeURIComponent("Sign in was cancelled or failed. Please try again.")}${redirectParam}`
+  );
 }

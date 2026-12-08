@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import TotalUsersCounter from "@/components/TotalUsersCounter";
@@ -155,13 +156,16 @@ export default function HomePage() {
 
             {/* Mobile Hero Image - Below title */}
             <div className="lg:hidden relative w-full aspect-[4/3] rounded-2xl overflow-hidden shadow-xl my-2">
-              <img
+              <Image
                 src="/images/hero.jpg"
                 alt="Personalized storybook preview"
-                className="w-full h-full object-cover"
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 580px"
+                className="object-cover"
               />
               {/* Sparkle decoration */}
-              <div className="absolute -top-2 -right-2 w-10 h-10">
+              <div className="absolute -top-2 -right-2 w-10 h-10 z-10">
                 <svg viewBox="0 0 64 64" fill="none">
                   <path d="M32 0l4 14 14 4-14 4-4 14-4-14-14-4 14-4z" fill="#F4C95D" />
                 </svg>
@@ -240,11 +244,14 @@ export default function HomePage() {
               </div>
 
               {/* Main image */}
-              <div className="aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl border-4 border-white/50">
-                <img
+              <div className="aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl border-4 border-white/50 relative">
+                <Image
                   src="/images/hero.jpg"
                   alt="Personalized storybook preview"
-                  className="w-full h-full object-cover"
+                  fill
+                  priority
+                  sizes="580px"
+                  className="object-cover"
                 />
               </div>
             </div>
@@ -270,10 +277,10 @@ export default function HomePage() {
 
         <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {[
-            { name: "Mia", photo: "/images/mia-photo.jpg", character: "/images/mia-storybook.png", role: "Hero" },
-            { name: "Leo", photo: "/images/leo-photo.jpg", character: "/images/leo-storybook.png", role: "Hero" },
-            { name: "Nan", photo: "/images/nan-photo.jpg", character: "/images/nan-storybook.png", role: "Hero" },
-            { name: "Pip", photo: "/images/pip-photo.jpg", character: "/images/pip-storybook.png", role: "The family dog" },
+            { name: "Mia", photo: "/images/mia-photo.jpg", character: "/images/mia-storybook.jpg", role: "Hero" },
+            { name: "Leo", photo: "/images/leo-photo.jpg", character: "/images/leo-storybook.jpg", role: "Hero" },
+            { name: "Nan", photo: "/images/nan-photo.jpg", character: "/images/nan-storybook.jpg", role: "Hero" },
+            { name: "Pip", photo: "/images/pip-photo.jpg", character: "/images/pip-storybook.jpg", role: "The family dog" },
           ].map((char) => (
             <div
               key={char.name}
@@ -281,22 +288,22 @@ export default function HomePage() {
             >
               <div className="relative grid grid-cols-2 gap-2">
                 {/* Photo */}
-                <div className="h-48 rounded-2xl overflow-hidden bg-[#EFE3C8] border-2 border-[#B9A67E]">
-                  <img
+                <div className="h-48 rounded-2xl overflow-hidden bg-[#EFE3C8] border-2 border-[#B9A67E] relative">
+                  <Image
                     src={char.photo}
                     alt={`${char.name} photo`}
-                    width={150}
-                    height={192}
-                    className="w-full h-full object-cover"
+                    fill
+                    sizes="(max-width: 640px) 45vw, (max-width: 1024px) 22vw, 150px"
+                    className="object-cover"
                   />
                 </div>
                 {/* Storybook character */}
-                <div className="h-48 rounded-2xl overflow-hidden bg-gradient-to-b from-[#6B5BB0] via-[#2A2470] to-[#1E1B4B] border-2 border-[#6E67B8]">
-                  <img
+                <div className="h-48 rounded-2xl overflow-hidden bg-gradient-to-b from-[#6B5BB0] via-[#2A2470] to-[#1E1B4B] border-2 border-[#6E67B8] relative">
+                  <Image
                     src={char.character}
                     alt={`${char.name} character`}
-                    width={150}
-                    height={192}
+                    fill
+                    sizes="(max-width: 640px) 45vw, (max-width: 1024px) 22vw, 150px"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -370,10 +377,12 @@ export default function HomePage() {
           >
             {/* Background image */}
             <div className="absolute inset-0">
-              <img
-                src="/images/create-own-story.png"
+              <Image
+                src="/images/create-own-story.jpg"
                 alt=""
-                className="w-full h-full object-cover"
+                fill
+                sizes="(max-width: 768px) 100vw, 672px"
+                className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-brand-dark via-brand-dark/80 to-brand-dark/40" />
             </div>
@@ -408,14 +417,14 @@ export default function HomePage() {
               className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl overflow-hidden flex flex-col opacity-75"
             >
               <div className="h-[272px] bg-gradient-to-br from-[#2C4F3E] to-[#1B1446] relative overflow-hidden">
-                <img
+                <Image
                   src={story.image}
                   alt={story.title}
-                  width={400}
-                  height={272}
-                  className="w-full h-full object-cover"
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 400px"
+                  className="object-cover"
                 />
-                <span className="absolute left-4 top-4 bg-[rgba(20,22,58,0.85)] text-white text-sm font-extrabold px-3 py-1.5 rounded-full">
+                <span className="absolute left-4 top-4 bg-[rgba(20,22,58,0.85)] text-white text-sm font-extrabold px-3 py-1.5 rounded-full z-10">
                   Coming Soon
                 </span>
               </div>
@@ -456,18 +465,18 @@ export default function HomePage() {
               }`}
             >
               <div
-                className={`h-32 rounded-2xl overflow-hidden bg-brand-dark ${
+                className={`h-32 rounded-2xl overflow-hidden bg-brand-dark relative ${
                   i === 0
                     ? "ring-3 ring-accent-gold"
                     : "ring-1 ring-brand-purple-muted"
                 }`}
               >
-                <img
+                <Image
                   src={style.image}
                   alt={style.name}
-                  width={120}
-                  height={128}
-                  className="w-full h-full object-cover"
+                  fill
+                  sizes="(max-width: 640px) 45vw, (max-width: 1024px) 22vw, 120px"
+                  className="object-cover"
                 />
               </div>
               <span
@@ -563,18 +572,18 @@ export default function HomePage() {
               }`}
             >
               <div
-                className={`h-[180px] overflow-hidden ${
+                className={`h-[180px] overflow-hidden relative ${
                   plan.featured
                     ? "bg-[#2A2470]"
                     : "bg-[#F4E4C8]"
                 }`}
               >
-                <img
+                <Image
                   src={plan.image}
                   alt={plan.name}
-                  width={300}
-                  height={180}
-                  className="w-full h-full object-cover"
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 300px"
+                  className="object-cover"
                 />
               </div>
               <div className="p-6 flex flex-col gap-4 flex-1">
@@ -662,12 +671,14 @@ export default function HomePage() {
             ].map((img, i) => (
               <div
                 key={i}
-                className="aspect-[3/4] rounded-2xl overflow-hidden bg-brand-purple-light border border-brand-purple-muted hover:scale-105 transition-transform cursor-pointer"
+                className="aspect-[3/4] rounded-2xl overflow-hidden bg-brand-purple-light border border-brand-purple-muted hover:scale-105 transition-transform cursor-pointer relative"
               >
-                <img
+                <Image
                   src={img.src}
                   alt={img.alt}
-                  className="w-full h-full object-cover"
+                  fill
+                  sizes="(max-width: 768px) 50vw, 25vw"
+                  className="object-cover"
                 />
               </div>
             ))}
