@@ -68,10 +68,18 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Redirect to create if accessing auth routes while logged in
+  // Redirect logged-in users away from auth routes
   if (isAuthRoute && user) {
     const url = request.nextUrl.clone();
-    url.pathname = "/create";
+    // Use the redirect param if present, otherwise go to /books
+    const redirectTo = request.nextUrl.searchParams.get("redirect");
+    if (redirectTo) {
+      // Redirect to the intended destination
+      url.pathname = redirectTo;
+      url.search = ""; // Clear search params (redirect param)
+    } else {
+      url.pathname = "/books";
+    }
     return NextResponse.redirect(url);
   }
 

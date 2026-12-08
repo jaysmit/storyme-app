@@ -34,6 +34,7 @@ interface BookGenerationStatus {
   isComplete: boolean;
   hasErrors: boolean;
   title?: string;
+  isCustomStory?: boolean;
 }
 
 interface GenerationOrchestratorProps {
@@ -82,9 +83,16 @@ export function GenerationOrchestrator({
 
       // Map to status format
       const statuses: BookGenerationStatus[] = await Promise.all(
-        books.map(async (book: { id: string; status: string; title?: string; metadata?: { bookId?: string } }) => {
+        books.map(async (book: { id: string; status: string; title?: string; metadata?: { bookId?: string; bookTitle?: string; isCustomStory?: boolean } }) => {
+          const isCustomStory = book.metadata?.isCustomStory === true;
+
+          // Use different endpoints for custom stories vs blueprint books
+          const statusEndpoint = isCustomStory
+            ? `/api/custom-story/trigger-generation?bookId=${book.id}`
+            : `/api/books/${book.id}/trigger-generation`;
+
           // Get detailed generation status
-          const statusRes = await fetch(`/api/books/${book.id}/trigger-generation`);
+          const statusRes = await fetch(statusEndpoint);
           if (!statusRes.ok) {
             return {
               bookId: book.id,
@@ -92,17 +100,32 @@ export function GenerationOrchestrator({
               summary: { total: 0, completed: 0, failed: 0, generating: 0, pending: 0, percentComplete: 0 },
               isComplete: false,
               hasErrors: false,
-              title: book.title || book.metadata?.bookId,
+              title: book.metadata?.bookTitle || book.title || book.metadata?.bookId,
+              isCustomStory,
             };
           }
           const statusData = await statusRes.json();
+
+          // Custom story status response has different shape
+          const summary = isCustomStory
+            ? {
+                total: statusData.totalPages || 0,
+                completed: statusData.completed || 0,
+                failed: statusData.failed || 0,
+                generating: statusData.generating || 0,
+                pending: statusData.pending || 0,
+                percentComplete: statusData.totalPages ? Math.round((statusData.completed / statusData.totalPages) * 100) : 0,
+              }
+            : statusData.summary || { total: 0, completed: 0, failed: 0, generating: 0, pending: 0, percentComplete: 0 };
+
           return {
             bookId: book.id,
             status: book.status,
-            summary: statusData.summary || { total: 0, completed: 0, failed: 0, generating: 0, pending: 0, percentComplete: 0 },
-            isComplete: statusData.isComplete || false,
-            hasErrors: statusData.hasErrors || false,
-            title: book.title || book.metadata?.bookId,
+            summary,
+            isComplete: isCustomStory ? statusData.allComplete : (statusData.isComplete || false),
+            hasErrors: (summary.failed > 0) || (statusData.hasErrors || false),
+            title: book.metadata?.bookTitle || book.title || book.metadata?.bookId,
+            isCustomStory,
           };
         })
       );
@@ -140,13 +163,24 @@ export function GenerationOrchestrator({
       if (book.isComplete || book.summary.pending === 0) continue;
 
       try {
-        await fetch(`/api/books/${book.bookId}/trigger-generation`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            concurrency: GENERATION_CONFIG.DEFAULT_CONCURRENCY,
-          }),
-        });
+        // Use different endpoints for custom stories vs blueprint books
+        if (book.isCustomStory) {
+          await fetch("/api/custom-story/trigger-generation", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              bookId: book.bookId,
+            }),
+          });
+        } else {
+          await fetch(`/api/books/${book.bookId}/trigger-generation`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              concurrency: GENERATION_CONFIG.DEFAULT_CONCURRENCY,
+            }),
+          });
+        }
       } catch (error) {
         console.error(`[ORCHESTRATOR] Error triggering ${book.bookId}:`, error);
       }

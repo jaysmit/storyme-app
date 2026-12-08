@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient, createClient } from "@/lib/supabase/server";
 
 /**
  * GET /api/share/[id]
  * Get public book info for social sharing
+ * Logged-in users get full access, guests get first 5 pages free
  */
 export async function GET(
   _request: NextRequest,
@@ -12,6 +13,18 @@ export async function GET(
   try {
     const { id } = await params;
     console.log("[SHARE] Looking up book:", id);
+
+    // Check if user is logged in
+    let isLoggedIn = false;
+    try {
+      const userSupabase = await createClient();
+      const { data: { user } } = await userSupabase.auth.getUser();
+      isLoggedIn = !!user;
+      console.log("[SHARE] User logged in:", isLoggedIn);
+    } catch {
+      // Not logged in, that's fine
+      isLoggedIn = false;
+    }
 
     // Check if service role key is configured
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -179,7 +192,8 @@ export async function GET(
     const personalizedPages = (book as { personalized_pages?: Array<{ page_number: number; story_text: string }> }).personalized_pages || [];
     const scriptPages = metadata?.isCustomStory ? (metadata as { script?: Array<{ pageNumber: number; storyText: string }> }).script || [] : [];
 
-    // Build pages array for preview - first 5 pages are free, rest require login
+    // Build pages array for preview
+    // Logged-in users get full access, guests get first 5 pages free
     const FREE_PREVIEW_PAGES = 5; // Cover (0) + pages 1-4
     const sortedPages = [...(previewPages || [])].sort((a, b) => a.page_number - b.page_number);
 
@@ -194,7 +208,8 @@ export async function GET(
         url: p.url, // Include URL for all pages (thumbnails need it)
         title: p.page_number === 0 ? "Cover" : `Page ${p.page_number}`,
         story_text: story_text || null,
-        locked: p.page_number >= FREE_PREVIEW_PAGES, // Mark as locked but still include URL
+        // Logged-in users see all pages unlocked, guests get first 5 free
+        locked: !isLoggedIn && p.page_number >= FREE_PREVIEW_PAGES,
       };
     });
 
