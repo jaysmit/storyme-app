@@ -72,9 +72,6 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
   const [editingRefId, setEditingRefId] = useState<string | null>(null);
   const [editingRefName, setEditingRefName] = useState("");
 
-  // Image loading state for page transitions
-  const [imageLoading, setImageLoading] = useState(false);
-
   // Polling ref
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   // Track previous generating pages to detect completion
@@ -682,10 +679,6 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
     setEditingRefName("");
   };
 
-  // Show loading state when page changes
-  useEffect(() => {
-    setImageLoading(true);
-  }, [selectedPage]);
 
   if (loading) {
     return (
@@ -824,22 +817,14 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                         </>
                       )}
                     </div>
-                  ) : imageLoading && currentPage?.url ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <div className="w-10 h-10 border-3 border-accent-gold border-t-transparent rounded-full animate-spin mb-3" />
-                      <p className="text-text-muted text-sm">Loading page...</p>
-                    </div>
                   ) : currentPage?.url && !failedImages.has(selectedPage) ? (
                     <div className="relative w-full h-full">
-                      <Image
-                        src={`${currentPage.url}${currentPage.url.includes("?") ? "&" : "?"}t=${Date.now()}`}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`${currentPage.url}${currentPage.url.includes("?") ? "&" : "?"}v=${selectedPage}`}
                         alt={`Page ${selectedPage}`}
-                        fill
-                        className="object-contain"
-                        unoptimized
-                        onLoad={() => setImageLoading(false)}
+                        className="w-full h-full object-contain"
                         onError={() => {
-                          setImageLoading(false);
                           setFailedImages((prev) => new Set(prev).add(selectedPage));
                         }}
                       />
@@ -869,14 +854,6 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                     </div>
                   )}
                 </div>
-              </div>
-
-              {/* Page indicator with keyboard hint */}
-              <div className="mt-3 text-center text-sm text-text-muted">
-                {selectedPage === 0 ? "Cover" : `Page ${selectedPage}`} of {totalPages - 1}
-                <span className="hidden sm:inline text-text-muted/50 ml-2">
-                  (← → to navigate)
-                </span>
               </div>
 
               {/* Story text below image - styled like book page */}
@@ -915,6 +892,14 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                   </div>
                 </div>
               )}
+
+              {/* Page indicator with keyboard hint - below text */}
+              <div className="mt-3 text-center text-sm text-text-muted">
+                {selectedPage === 0 ? "Cover" : `Page ${selectedPage}`} of {totalPages - 1}
+                <span className="hidden sm:inline text-text-muted/50 ml-2">
+                  (← → to navigate)
+                </span>
+              </div>
             </div>
 
             {/* Thumbnail strip */}
