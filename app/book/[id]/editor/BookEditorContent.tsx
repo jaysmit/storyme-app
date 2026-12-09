@@ -546,16 +546,18 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
     return edited !== undefined && edited !== currentText;
   };
 
-  // Check if a page is stuck (generating for more than 2 minutes)
+  // Check if a page is stuck (generating for more than 4 minutes)
+  // Normal generation takes 45-60 seconds, so 4 minutes is a safe threshold
   const isPageStuck = (pageStatus: PageStatus | undefined): boolean => {
     if (!pageStatus) return false;
     if (pageStatus.status !== "generating" && pageStatus.status !== "pending") return false;
 
     const startedAt = pageStatus.startedAt || pageStatus.claimedAt;
-    if (!startedAt) return true; // No start time means it's definitely stuck
+    // If no start time, the page just started - not stuck yet
+    if (!startedAt) return false;
 
     const elapsed = Date.now() - new Date(startedAt).getTime();
-    return elapsed > 2 * 60 * 1000; // 2 minutes
+    return elapsed > 4 * 60 * 1000; // 4 minutes (generous buffer for normal 45-60s generation)
   };
 
   // Get current page data
