@@ -71,6 +71,7 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
   const refImageInputRef = useRef<HTMLInputElement>(null);
   const [editingRefId, setEditingRefId] = useState<string | null>(null);
   const [editingRefName, setEditingRefName] = useState("");
+  const [showAllRefs, setShowAllRefs] = useState(false);
 
   // Polling ref
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -730,9 +731,20 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
             </h1>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            {/* PDF button */}
+            <Link
+              href={`/book/${bookId}/pdf`}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-brand-purple-muted text-white rounded-lg hover:bg-brand-purple transition-colors text-sm"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              PDF
+            </Link>
+
             {/* Free edits badge */}
-            <div className="text-sm">
+            <div className="text-sm hidden sm:block">
               {state.freeEditsRemaining > 0 ? (
                 <span className="text-green-400">
                   {state.freeEditsRemaining} free edit{state.freeEditsRemaining !== 1 ? "s" : ""} left
@@ -1112,20 +1124,20 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                               Reference Images
                             </h4>
 
-                            {/* Crew caricatures as references */}
+                            {/* Crew caricatures (always included) */}
                             {state.charactersSnapshot && state.charactersSnapshot.length > 0 && (
                               <div className="mb-3">
                                 <p className="text-xs text-accent-teal mb-2 font-medium">Crew (always included):</p>
                                 <div className="flex gap-2 flex-wrap">
                                   {state.charactersSnapshot.map((char) => (
                                     <div key={char.id} className="relative">
-                                      <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-accent-teal">
+                                      <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-accent-teal">
                                         {char.generated_image_url ? (
                                           <Image
                                             src={char.generated_image_url}
                                             alt={char.name}
-                                            width={56}
-                                            height={56}
+                                            width={48}
+                                            height={48}
                                             className="object-cover w-full h-full"
                                             unoptimized
                                           />
@@ -1135,7 +1147,7 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                                           </div>
                                         )}
                                       </div>
-                                      <p className="text-xs text-text-muted text-center truncate max-w-14 mt-0.5">
+                                      <p className="text-xs text-text-muted text-center truncate max-w-12 mt-0.5">
                                         {char.name}
                                       </p>
                                     </div>
@@ -1144,27 +1156,27 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                               </div>
                             )}
 
-                            {/* All original reference images */}
-                            {state.referenceImages && state.referenceImages.length > 0 && (
+                            {/* References used on THIS page */}
+                            {getOriginalRefImagesForPage().length > 0 && (
                               <div className="mb-3">
-                                <p className="text-xs text-text-muted mb-2">Scene references:</p>
+                                <p className="text-xs text-text-muted mb-2">Used on this page:</p>
                                 <div className="flex gap-2 flex-wrap">
-                                  {state.referenceImages.map((ref) => (
+                                  {getOriginalRefImagesForPage().map((ref) => (
                                     <div key={ref.id} className="relative group">
-                                      <div className="w-16 h-16 rounded-lg overflow-hidden border border-brand-purple-muted">
+                                      <div className="w-14 h-14 rounded-lg overflow-hidden border border-accent-gold">
                                         <Image
                                           src={ref.url}
                                           alt={ref.displayName || ref.name}
-                                          width={64}
-                                          height={64}
+                                          width={56}
+                                          height={56}
                                           className="object-cover w-full h-full"
                                           unoptimized
                                         />
                                       </div>
-                                      <span className="absolute -top-1 -left-1 bg-brand-purple text-xs px-1 rounded text-white">
+                                      <span className="absolute -top-1 -left-1 bg-accent-gold text-brand-dark text-xs px-1 rounded font-medium">
                                         {ref.id}
                                       </span>
-                                      <p className="text-xs text-text-muted truncate max-w-16 mt-0.5">
+                                      <p className="text-xs text-text-muted truncate max-w-14 mt-0.5">
                                         {ref.displayName || ref.name}
                                       </p>
                                     </div>
@@ -1173,19 +1185,19 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                               </div>
                             )}
 
-                            {/* Attached new refs with editable descriptions */}
+                            {/* New refs attached for this edit */}
                             {attachedRefImages.length > 0 && (
                               <div className="mb-3">
-                                <p className="text-xs text-accent-gold mb-2 font-medium">New references for this edit:</p>
+                                <p className="text-xs text-green-400 mb-2 font-medium">New for this edit:</p>
                                 <div className="flex gap-2 flex-wrap">
                                   {attachedRefImages.map((ref) => (
                                     <div key={ref.id} className="relative group">
-                                      <div className="w-16 h-16 rounded-lg overflow-hidden border-2 border-accent-gold">
+                                      <div className="w-14 h-14 rounded-lg overflow-hidden border-2 border-green-400">
                                         <Image
                                           src={ref.url}
                                           alt={ref.displayName || ref.name}
-                                          width={64}
-                                          height={64}
+                                          width={56}
+                                          height={56}
                                           className="object-cover w-full h-full"
                                           unoptimized
                                         />
@@ -1196,10 +1208,9 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                                       >
                                         ×
                                       </button>
-                                      <span className="absolute -top-1 -left-1 bg-accent-gold text-brand-dark text-xs px-1 rounded font-medium">
+                                      <span className="absolute -top-1 -left-1 bg-green-400 text-brand-dark text-xs px-1 rounded font-medium">
                                         {ref.id}
                                       </span>
-                                      {/* Editable description */}
                                       {editingRefId === ref.id ? (
                                         <input
                                           type="text"
@@ -1207,11 +1218,9 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                                           onChange={(e) => setEditingRefName(e.target.value)}
                                           onBlur={() => updateRefImageDescription(ref.id, editingRefName)}
                                           onKeyDown={(e) => {
-                                            if (e.key === "Enter") {
-                                              updateRefImageDescription(ref.id, editingRefName);
-                                            }
+                                            if (e.key === "Enter") updateRefImageDescription(ref.id, editingRefName);
                                           }}
-                                          className="w-16 text-xs bg-brand-dark border border-accent-gold rounded px-1 py-0.5 text-white mt-0.5"
+                                          className="w-14 text-xs bg-brand-dark border border-green-400 rounded px-1 py-0.5 text-white mt-0.5"
                                           autoFocus
                                           maxLength={50}
                                         />
@@ -1221,8 +1230,8 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                                             setEditingRefId(ref.id);
                                             setEditingRefName(ref.displayName || ref.name);
                                           }}
-                                          className="text-xs text-accent-gold truncate max-w-16 mt-0.5 cursor-pointer hover:underline"
-                                          title="Click to edit description"
+                                          className="text-xs text-green-400 truncate max-w-14 mt-0.5 cursor-pointer hover:underline"
+                                          title="Click to edit"
                                         >
                                           {ref.displayName || ref.name}
                                         </p>
@@ -1230,6 +1239,47 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                                     </div>
                                   ))}
                                 </div>
+                              </div>
+                            )}
+
+                            {/* Collapsible: All reference images in book */}
+                            {state.referenceImages && state.referenceImages.length > 0 && (
+                              <div className="mb-3 border-t border-brand-purple-muted/50 pt-2">
+                                <button
+                                  onClick={() => setShowAllRefs(!showAllRefs)}
+                                  className="flex items-center gap-1 text-xs text-text-muted hover:text-white transition-colors w-full"
+                                >
+                                  <svg
+                                    className={`w-3 h-3 transition-transform ${showAllRefs ? "rotate-90" : ""}`}
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                  </svg>
+                                  All book references ({state.referenceImages.length})
+                                </button>
+                                {showAllRefs && (
+                                  <div className="flex gap-2 flex-wrap mt-2">
+                                    {state.referenceImages.map((ref) => (
+                                      <div key={ref.id} className="relative group">
+                                        <div className="w-12 h-12 rounded-lg overflow-hidden border border-brand-purple-muted opacity-70 hover:opacity-100 transition-opacity">
+                                          <Image
+                                            src={ref.url}
+                                            alt={ref.displayName || ref.name}
+                                            width={48}
+                                            height={48}
+                                            className="object-cover w-full h-full"
+                                            unoptimized
+                                          />
+                                        </div>
+                                        <span className="absolute -top-1 -left-1 bg-brand-purple text-xs px-1 rounded text-white">
+                                          {ref.id}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             )}
 
