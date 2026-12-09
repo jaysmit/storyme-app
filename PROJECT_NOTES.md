@@ -240,6 +240,45 @@ vercel logs storyme-app-roan.vercel.app --follow
 - [x] Header navigation updated with "My Books" link
 - [x] Error states and loading indicators throughout
 
+### Recent Changes (2026-12-09) - PDF Export & Print Improvements
+
+- [x] **PDF Full Page Images** - Images now fill entire page height
+  - Changed from `object-contain` to `object-cover` for full-bleed printing
+  - Updated compression target from 1100×733 (3:2) to 1100×850 (11:8.5 ratio)
+  - Compression algorithm changed from `Math.min` (contain) to `Math.max` (cover)
+
+- [x] **AI Safe Margin Instructions** - Prevents cropping of important content
+  - Added instructions to custom story cover and page generation prompts
+  - "Keep ALL important content in the CENTER 80% of the image"
+  - "Leave breathing room on the left and right sides"
+  - Applied to both `generate-page/route.ts` and `generate-image/route.ts`
+
+- [x] **PDF Layout Reorder** - Text on left, images on right when opened
+  - Cover = Page 1 (right side when opened)
+  - Text pages = Even pages (left side)
+  - Image pages = Odd pages (right side)
+  - Standard storybook spread layout
+
+- [x] **Marketing Back Page** - QR code and branding at end of every book
+  - Dark gradient background with Fable & Me brand colors
+  - Decorative gradient orbs for visual interest
+  - QR code linking to fableandme.com (using `qrcode` npm package)
+  - Feature badges: AI-Generated Art, Custom Characters, Printed Books
+  - Tagline: "Every child deserves to be the hero of their own story"
+
+- [x] **Cover Regeneration** - Book 4d5be1ac regenerated with landscape aspect ratio
+  - Changed all custom story image generation to use 1536×1024 (landscape) consistently
+  - Previously cover used 1024×1024 (square) while interior used landscape
+  - Regenerated with zoom out instructions to show full title
+
+**Files Modified:**
+- `app/book/[id]/pdf/page.tsx` (full page images, layout reorder, marketing page)
+- `app/api/custom-story/generate-page/route.ts` (safe margin instructions)
+- `app/api/custom-story/generate-image/route.ts` (safe margin instructions, landscape cover)
+- `package.json` (added qrcode dependency)
+
+**Next Task:** Create home printable version (user request for next session)
+
 ### Recent Changes (2026-12-08) - Custom Story & Accessibility Improvements
 
 - [x] **Accessibility & SEO Fixes (PageSpeed audit)**
