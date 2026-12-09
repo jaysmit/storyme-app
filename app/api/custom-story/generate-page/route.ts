@@ -31,6 +31,13 @@ interface ArtStyleData {
   reference_image_url: string;
 }
 
+interface ReferenceImage {
+  id: string;
+  url: string;
+  name: string;
+  displayName?: string;
+}
+
 interface CustomBookMetadata {
   isCustomStory: true;
   bookTitle: string;
@@ -39,8 +46,11 @@ interface CustomBookMetadata {
   customStyleDescription?: string;
   storyDescription?: string;
   script: ScriptPage[];
-  referenceImages: { id: string; url: string; name: string; displayName?: string }[];
+  referenceImages: ReferenceImage[];
   characterIds: string[];
+  // Editor additions
+  pendingEditInstructions?: Record<string, string>;
+  pendingNewReferenceImages?: Record<string, ReferenceImage[]>;
 }
 
 /**
@@ -610,14 +620,50 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
     const refMatches = pageImageDesc.match(/#\d{1,2}/g) || [];
     refMatches.forEach((match) => mentionedRefIds.add(match.toUpperCase()));
 
+    // Check for new reference images attached during editing
+    const newRefImages = metadata.pendingNewReferenceImages?.[pageId] || [];
+    if (newRefImages.length > 0) {
+      console.log(`[custom-story/generate-page] Found ${newRefImages.length} new reference image(s) attached for this edit`);
+    }
+
     // Download user reference images mentioned in page (max 3)
     console.log(`[custom-story/generate-page] Downloading scene reference images (max ${MAX_SCENE_REFS})...`);
     const sceneRefImages: ProcessedImage[] = [];
-    if (metadata.referenceImages && metadata.referenceImages.length > 0) {
+
+    // First, include any new reference images from the editor (prioritize new over original)
+    for (const ref of newRefImages.slice(0, MAX_SCENE_REFS)) {
+      try {
+        if (ref.url.startsWith("data:")) {
+          const base64Match = ref.url.match(/^data:image\/[^;]+;base64,(.+)$/);
+          if (base64Match) {
+            const buffer = Buffer.from(base64Match[1], "base64");
+            sceneRefImages.push({
+              buffer,
+              dimensions: { width: 1024, height: 1024, aspectRatio: 1, orientation: "square" as const },
+              format: "png",
+            });
+            console.log(`  ✓ Decoded NEW reference ${ref.id}: "${ref.displayName || ref.name}" (${buffer.length} bytes)`);
+          }
+        } else {
+          const image = await downloadImage(
+            ref.url,
+            `NEW REFERENCE ${ref.id}: "${ref.displayName || ref.name}" - User-provided reference for this edit`
+          );
+          sceneRefImages.push(image);
+          console.log(`  ✓ Downloaded NEW reference ${ref.id} (${image.buffer.length} bytes)`);
+        }
+      } catch (err) {
+        console.warn(`  ✗ Failed to load NEW reference ${ref.id}:`, err);
+      }
+    }
+
+    // Then include original reference images mentioned in page (if room remains)
+    const remainingSlots = MAX_SCENE_REFS - sceneRefImages.length;
+    if (remainingSlots > 0 && metadata.referenceImages && metadata.referenceImages.length > 0) {
       // Filter to only images mentioned in this page
       const mentionedRefs = metadata.referenceImages.filter(
         (ref) => mentionedRefIds.has(ref.id.toUpperCase())
-      ).slice(0, MAX_SCENE_REFS);
+      ).slice(0, remainingSlots);
 
       for (const ref of mentionedRefs) {
         try {

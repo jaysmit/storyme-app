@@ -29,7 +29,11 @@ export async function POST(
 
   try {
     const body = await request.json();
-    const { pageId, editInstructions } = body;
+    const { pageId, editInstructions, newReferenceImages } = body as {
+      pageId: string;
+      editInstructions?: string;
+      newReferenceImages?: { id: string; url: string; name: string; displayName?: string }[];
+    };
 
     if (!pageId) {
       return NextResponse.json(
@@ -140,8 +144,14 @@ export async function POST(
       updated_at: new Date().toISOString(),
     };
 
-    // Store edit instructions in metadata for the generation to pick up
-    const metadata = { ...(book.metadata || {}), pendingEditInstructions: { [pageId]: editInstructions } };
+    // Store edit instructions and new reference images in metadata for the generation to pick up
+    const metadata = {
+      ...(book.metadata || {}),
+      pendingEditInstructions: { [pageId]: editInstructions },
+      pendingNewReferenceImages: newReferenceImages && newReferenceImages.length > 0
+        ? { [pageId]: newReferenceImages }
+        : (book.metadata as Record<string, unknown>)?.pendingNewReferenceImages || {},
+    };
     updates.metadata = metadata;
 
     // Deduct free edit or tokens

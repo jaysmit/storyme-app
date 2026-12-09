@@ -12,6 +12,13 @@ interface PersonalizedPage {
   story_text: string;
 }
 
+interface ReferenceImage {
+  id: string;
+  url: string;
+  name: string;
+  displayName?: string;
+}
+
 interface EditorState {
   bookId: string;
   status: string;
@@ -22,6 +29,8 @@ interface EditorState {
   previewPages: { url: string; page_number: number; title?: string }[];
   isCustomStory?: boolean;
   personalizedPages?: PersonalizedPage[];
+  referenceImages?: ReferenceImage[]; // All ref images for the book
+  pageReferenceImages?: Record<string, string[]>; // pageId -> array of ref IDs used originally
 }
 
 interface BookEditorContentProps {
@@ -49,6 +58,10 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
   // Text editing state
   const [editedText, setEditedText] = useState<Record<number, string>>({});
   const [isSavingText, setIsSavingText] = useState(false);
+
+  // Reference images for edit - stores new refs attached for this edit session
+  const [attachedRefImages, setAttachedRefImages] = useState<ReferenceImage[]>([]);
+  const refImageInputRef = useRef<HTMLInputElement>(null);
 
   // Polling ref
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -232,6 +245,7 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
           pageId,
           editInstructions: `IMPORTANT: Keep the current image as similar as possible. Only make these specific changes: ${editInstructions.trim()}`,
           isEdit: true, // Flag to indicate this is an edit, not a full regenerate
+          newReferenceImages: attachedRefImages.length > 0 ? attachedRefImages : undefined,
         }),
       });
 
@@ -263,8 +277,9 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
       // Store instructions before clearing
       const instructions = `IMPORTANT: Keep the current image as similar as possible. Only make these specific changes: ${editInstructions.trim()}`;
 
-      // Clear edit instructions
+      // Clear edit instructions and attached refs
       setEditInstructions("");
+      setAttachedRefImages([]);
 
       // Track this page as regenerating for completion detection
       prevRegeneratingRef.current.add(pageId);
@@ -295,6 +310,7 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
           pageId,
           editInstructions: editInstructions.trim() ? `Create a completely new image with these preferences: ${editInstructions.trim()}` : undefined,
           isEdit: false,
+          newReferenceImages: attachedRefImages.length > 0 ? attachedRefImages : undefined,
         }),
       });
 
@@ -325,8 +341,9 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
 
       const instructions = editInstructions.trim() ? `Create a completely new image with these preferences: ${editInstructions.trim()}` : undefined;
 
-      // Clear edit instructions
+      // Clear edit instructions and attached refs
       setEditInstructions("");
+      setAttachedRefImages([]);
 
       // Track this page as regenerating for completion detection
       prevRegeneratingRef.current.add(pageId);
@@ -584,6 +601,67 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
       versions: pageStatus?.versions || [],
     };
   };
+
+  // Get original reference images used for the current page (custom stories only)
+  const getOriginalRefImagesForPage = (): ReferenceImage[] => {
+    if (!state?.isCustomStory || !state.referenceImages || !state.pageReferenceImages) {
+      return [];
+    }
+    const pageId = selectedPage === 0 ? "cover" : `page-${selectedPage}`;
+    const refIds = state.pageReferenceImages[pageId] || [];
+
+    return refIds
+      .map(refId => state.referenceImages?.find(r => r.id.toUpperCase() === refId.toUpperCase()))
+      .filter((r): r is ReferenceImage => r !== undefined);
+  };
+
+  // Handle new reference image upload
+  const handleRefImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      showError("Please select an image file");
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      showError("Image must be less than 5MB");
+      return;
+    }
+
+    // Convert to base64 and add to attached refs
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result as string;
+      const newRef: ReferenceImage = {
+        id: `#NEW${attachedRefImages.length + 1}`,
+        url: base64,
+        name: file.name,
+        displayName: file.name.replace(/\.[^/.]+$/, "").substring(0, 30),
+      };
+      setAttachedRefImages(prev => [...prev, newRef]);
+      showSuccess("Reference image attached");
+    };
+    reader.readAsDataURL(file);
+
+    // Reset input
+    if (refImageInputRef.current) {
+      refImageInputRef.current.value = "";
+    }
+  };
+
+  // Remove an attached reference image
+  const removeAttachedRefImage = (id: string) => {
+    setAttachedRefImages(prev => prev.filter(r => r.id !== id));
+  };
+
+  // Clear attached refs when page changes
+  useEffect(() => {
+    setAttachedRefImages([]);
+  }, [selectedPage]);
 
   if (loading) {
     return (
@@ -970,6 +1048,110 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                             disabled={currentPage?.isGenerating || isRegenerating}
                           />
                         </div>
+
+                        {/* Reference Images Section (Custom stories only) */}
+                        {state.isCustomStory && (
+                          <div className="mb-4 p-3 bg-brand-dark/50 rounded-xl border border-brand-purple-muted/50">
+                            <h4 className="text-sm font-medium text-white mb-2 flex items-center gap-2">
+                              <svg className="w-4 h-4 text-accent-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                              </svg>
+                              Reference Images
+                            </h4>
+
+                            {/* Original refs used for this page */}
+                            {getOriginalRefImagesForPage().length > 0 && (
+                              <div className="mb-3">
+                                <p className="text-xs text-text-muted mb-2">Original references:</p>
+                                <div className="flex gap-2 flex-wrap">
+                                  {getOriginalRefImagesForPage().map((ref) => (
+                                    <div key={ref.id} className="relative group">
+                                      <div className="w-16 h-16 rounded-lg overflow-hidden border border-brand-purple-muted">
+                                        <Image
+                                          src={ref.url}
+                                          alt={ref.displayName || ref.name}
+                                          width={64}
+                                          height={64}
+                                          className="object-cover w-full h-full"
+                                          unoptimized
+                                        />
+                                      </div>
+                                      <span className="absolute -top-1 -left-1 bg-brand-purple text-xs px-1 rounded text-white">
+                                        {ref.id}
+                                      </span>
+                                      <p className="text-xs text-text-muted truncate max-w-16 mt-0.5">
+                                        {ref.displayName || ref.name}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Attached new refs */}
+                            {attachedRefImages.length > 0 && (
+                              <div className="mb-3">
+                                <p className="text-xs text-text-muted mb-2">New references for this edit:</p>
+                                <div className="flex gap-2 flex-wrap">
+                                  {attachedRefImages.map((ref) => (
+                                    <div key={ref.id} className="relative group">
+                                      <div className="w-16 h-16 rounded-lg overflow-hidden border-2 border-accent-gold">
+                                        <Image
+                                          src={ref.url}
+                                          alt={ref.displayName || ref.name}
+                                          width={64}
+                                          height={64}
+                                          className="object-cover w-full h-full"
+                                          unoptimized
+                                        />
+                                      </div>
+                                      <button
+                                        onClick={() => removeAttachedRefImage(ref.id)}
+                                        className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 flex items-center justify-center text-xs hover:bg-red-400"
+                                      >
+                                        ×
+                                      </button>
+                                      <p className="text-xs text-accent-gold truncate max-w-16 mt-0.5">
+                                        {ref.displayName || ref.name}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Upload button */}
+                            <input
+                              type="file"
+                              ref={refImageInputRef}
+                              onChange={handleRefImageUpload}
+                              accept="image/*"
+                              className="hidden"
+                            />
+                            <button
+                              onClick={() => refImageInputRef.current?.click()}
+                              disabled={attachedRefImages.length >= 3 || currentPage?.isGenerating || isRegenerating}
+                              className={`w-full py-2 rounded-lg text-sm font-medium transition-all flex items-center justify-center gap-2 ${
+                                attachedRefImages.length >= 3 || currentPage?.isGenerating || isRegenerating
+                                  ? "bg-brand-dark/50 text-text-muted cursor-not-allowed"
+                                  : "bg-brand-purple-muted text-white hover:bg-brand-purple"
+                              }`}
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                              </svg>
+                              {attachedRefImages.length >= 3
+                                ? "Max 3 references"
+                                : "Add reference image"
+                              }
+                            </button>
+                            <p className="text-xs text-text-muted/70 mt-1 text-center">
+                              {getOriginalRefImagesForPage().length === 0 && attachedRefImages.length === 0
+                                ? "No references used for this page"
+                                : "Add images to guide the AI"}
+                            </p>
+                          </div>
+                        )}
 
                         {/* Single action button */}
                         <button
