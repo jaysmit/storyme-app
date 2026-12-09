@@ -68,7 +68,7 @@ export function AuthenticatedOrchestrator() {
       try {
         const notification = new Notification("Your book is ready! 📚", {
           body: "Your storybook has finished generating. Click to view it.",
-          icon: "/images/logo-icon.png",
+          icon: "/icon-192.png",
           tag: `book-complete-${bookId}`,
           requireInteraction: false,
         });
