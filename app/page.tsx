@@ -140,13 +140,13 @@ export default function HomePage() {
       </Suspense>
 
       {/* Header */}
-      <div className="relative bg-cream-light overflow-hidden">
+      <div className="relative bg-cream-light">
         <Header theme="light" />
       </div>
 
       <main id="main-content">
         {/* Hero Section */}
-        <div className="relative bg-cream-light overflow-hidden">
+        <div className="relative bg-cream-light">
           <section className="relative flex flex-col lg:flex-row items-center gap-6 lg:gap-16 px-6 md:px-20 py-8 lg:py-20">
           <div className="flex flex-col gap-4 lg:gap-6 lg:max-w-[560px] lg:flex-1 z-10">
             <span className="self-start font-handwritten text-lg lg:text-xl text-accent-rust -rotate-3">

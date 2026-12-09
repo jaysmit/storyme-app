@@ -456,6 +456,12 @@ The scene content comes ONLY from the story description above.
 6. Create a sense of wonder and adventure
 7. High quality, professional children's book cover illustration
 
+## ⚠️ SAFE MARGINS FOR PRINTING
+
+The image will be cropped ~10% on LEFT and RIGHT edges when printed.
+Keep ALL important content (characters, faces, title text, key objects) in the CENTER 80% of the image.
+Leave breathing room on the left and right sides - avoid placing characters or text near the edges.
+
 ## OUTPUT
 
 A complete book cover with title and characters, ready for printing.${editInstructions ? `
@@ -497,6 +503,12 @@ The scene content comes ONLY from the story description above.
 5. Use warm, friendly colors suitable for ages 4-10
 6. Create an engaging, story-driven illustration
 7. High quality children's picture book illustration
+
+## ⚠️ SAFE MARGINS FOR PRINTING
+
+The image will be cropped ~10% on LEFT and RIGHT edges when printed.
+Keep ALL important content (characters, faces, key objects) in the CENTER 80% of the image.
+Leave breathing room on the left and right sides - avoid placing characters or text near the edges.
 
 ## ⚠️ IMPORTANT: NO TEXT IN IMAGE
 
@@ -769,7 +781,7 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
           image: imageFiles,
           prompt,
           n: 1,
-          size: isCover ? "1024x1024" : "1536x1024",
+          size: "1536x1024", // Always landscape for consistency
         }),
         timeoutPromise,
       ]);
@@ -780,7 +792,7 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
           model: "gpt-image-2.5-sunburst",
           prompt,
           n: 1,
-          size: isCover ? "1024x1024" : "1536x1024",
+          size: "1536x1024", // Always landscape for consistency
           quality: "high",
           output_format: "png",
         }),
@@ -922,7 +934,7 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
       await completeGenerationLog(logId, {
         tokens_used: 1,
         output_url: imageUrl,
-        image_size: isCover ? "1024x1024" : "1536x1024",
+        image_size: "1536x1024",
       });
     }
 

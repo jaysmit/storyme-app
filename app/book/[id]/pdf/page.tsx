@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import QRCode from "qrcode";
 
 interface PreviewPage {
   page_number: number;
@@ -23,6 +24,13 @@ interface BookData {
   isCustomStory: boolean;
 }
 
+// Target: <3MB for 20 pages = ~150KB per image page
+// Text pages are tiny, so we can allocate more to images
+// Target ~120KB per image = very aggressive compression
+const TARGET_WIDTH = 1100; // Good for 100 DPI at 11"
+const TARGET_HEIGHT = 850; // Matches 11:8.5 page ratio
+const JPEG_QUALITY = 0.65; // 65% quality
+
 export default function BookPDFPage() {
   const params = useParams();
   const router = useRouter();
@@ -31,7 +39,95 @@ export default function BookPDFPage() {
   const [book, setBook] = useState<BookData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [imagesLoaded, setImagesLoaded] = useState(0);
+  const [compressedImages, setCompressedImages] = useState<Map<string, string>>(new Map());
+  const [compressionProgress, setCompressionProgress] = useState(0);
+  const [compressionStatus, setCompressionStatus] = useState<"idle" | "compressing" | "done">("idle");
+  const [showSettings, setShowSettings] = useState(false);
+  const [estimatedSize, setEstimatedSize] = useState<string>("");
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>("");
+
+  // Generate QR code on mount
+  useEffect(() => {
+    QRCode.toDataURL("https://fableandme.com", {
+      width: 200,
+      margin: 1,
+      color: {
+        dark: "#1a1a2e",
+        light: "#ffffff",
+      },
+    }).then(setQrCodeDataUrl).catch(console.error);
+  }, []);
+
+  // Compress a single image
+  const compressImage = useCallback((url: string): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = TARGET_WIDTH;
+        canvas.height = TARGET_HEIGHT;
+
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas not supported"));
+          return;
+        }
+
+        // Calculate scaling to fill (cover) - crops excess
+        const scale = Math.max(TARGET_WIDTH / img.width, TARGET_HEIGHT / img.height);
+        const scaledWidth = img.width * scale;
+        const scaledHeight = img.height * scale;
+        const x = (TARGET_WIDTH - scaledWidth) / 2;
+        const y = (TARGET_HEIGHT - scaledHeight) / 2;
+
+        ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
+
+        // Convert to compressed JPEG
+        const compressed = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+        resolve(compressed);
+      };
+
+      img.onerror = () => reject(new Error("Failed to load image"));
+      img.src = url;
+    });
+  }, []);
+
+  // Auto-compress all images on load
+  const compressAllImages = useCallback(async (pages: PreviewPage[]) => {
+    setCompressionStatus("compressing");
+    setCompressionProgress(0);
+
+    const compressed = new Map<string, string>();
+    let totalSize = 0;
+
+    for (let i = 0; i < pages.length; i++) {
+      const page = pages[i];
+      try {
+        const compressedUrl = await compressImage(page.url);
+        compressed.set(page.url, compressedUrl);
+
+        // Estimate size (base64 is ~33% larger than binary)
+        const base64Size = compressedUrl.length * 0.75;
+        totalSize += base64Size;
+
+        setCompressionProgress(Math.round(((i + 1) / pages.length) * 100));
+      } catch (err) {
+        console.error("Failed to compress image:", err);
+        // Keep original on failure
+        compressed.set(page.url, page.url);
+      }
+    }
+
+    // Estimate final PDF size (images + overhead)
+    const estimatedPdfSize = totalSize + (pages.length * 5000); // ~5KB overhead per page for text
+    const sizeMB = (estimatedPdfSize / (1024 * 1024)).toFixed(1);
+    setEstimatedSize(`~${sizeMB}MB`);
+
+    setCompressedImages(compressed);
+    setCompressionStatus("done");
+  }, [compressImage]);
 
   useEffect(() => {
     const fetchBook = async () => {
@@ -42,13 +138,20 @@ export default function BookPDFPage() {
         }
         const data = await res.json();
 
-        setBook({
+        const bookData: BookData = {
           id: data.bookId,
           title: data.title || "My Storybook",
           previewPages: data.previewPages || [],
           personalizedPages: data.personalizedPages || [],
           isCustomStory: data.isCustomStory || false,
-        });
+        };
+
+        setBook(bookData);
+
+        // Auto-start compression
+        if (bookData.previewPages.length > 0) {
+          compressAllImages(bookData.previewPages);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load book");
       } finally {
@@ -57,7 +160,7 @@ export default function BookPDFPage() {
     };
 
     fetchBook();
-  }, [bookId]);
+  }, [bookId, compressAllImages]);
 
   const getPageText = (pageNumber: number): string => {
     const page = book?.personalizedPages.find((p) => p.page_number === pageNumber);
@@ -68,8 +171,11 @@ export default function BookPDFPage() {
     window.print();
   };
 
-  const totalImages = book?.previewPages.length || 0;
-  const allImagesLoaded = imagesLoaded >= totalImages;
+  const getImageUrl = (originalUrl: string): string => {
+    return compressedImages.get(originalUrl) || originalUrl;
+  };
+
+  const isReady = compressionStatus === "done";
 
   if (loading) {
     return (
@@ -102,34 +208,62 @@ export default function BookPDFPage() {
     (a, b) => a.page_number - b.page_number
   );
 
+  const interiorPages = sortedPages.filter(p => p.page_number !== 0);
+  const totalPdfPages = 1 + (interiorPages.length * 2) + 1; // +1 for marketing back page
+
   return (
     <>
-      {/* Print controls - hidden when printing */}
+      {/* Print controls */}
       <div className="print:hidden fixed top-0 left-0 right-0 bg-white border-b shadow-sm z-50 px-4 py-3">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
+        <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Link
-              href={`/book/${bookId}/editor`}
+              href={`/book/${bookId}/print`}
               className="text-gray-600 hover:text-gray-900 flex items-center gap-1"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
               </svg>
-              Back to Editor
+              Back
             </Link>
-            <h1 className="text-lg font-semibold text-gray-900">{book.title}</h1>
+            <h1 className="text-lg font-semibold text-gray-900 truncate">{book.title}</h1>
           </div>
-          <div className="flex items-center gap-3">
-            {!allImagesLoaded && (
-              <span className="text-sm text-gray-500">
-                Loading images... ({imagesLoaded}/{totalImages})
+          <div className="flex items-center gap-2">
+            {/* Compression status */}
+            {compressionStatus === "compressing" && (
+              <div className="flex items-center gap-2 text-sm text-purple-600">
+                <div className="w-4 h-4 border-2 border-purple-600 border-t-transparent rounded-full animate-spin" />
+                <span>Compressing {compressionProgress}%</span>
+              </div>
+            )}
+
+            {compressionStatus === "done" && (
+              <span className="text-sm text-green-600 flex items-center gap-1">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                {estimatedSize}
               </span>
             )}
+
+            <button
+              onClick={() => setShowSettings(!showSettings)}
+              className={`px-3 py-2 rounded-lg flex items-center gap-1 transition-colors ${
+                showSettings
+                  ? "bg-purple-100 text-purple-700"
+                  : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+              }`}
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </button>
+
             <button
               onClick={handlePrint}
-              disabled={!allImagesLoaded}
+              disabled={!isReady}
               className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 ${
-                allImagesLoaded
+                isReady
                   ? "bg-purple-600 text-white hover:bg-purple-700"
                   : "bg-gray-200 text-gray-400 cursor-not-allowed"
               }`}
@@ -137,94 +271,292 @@ export default function BookPDFPage() {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
               </svg>
-              {allImagesLoaded ? "Print / Save as PDF" : "Loading..."}
+              {isReady ? "Save PDF" : "Preparing..."}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Spacer for fixed header */}
-      <div className="print:hidden h-16" />
+      {/* Settings panel */}
+      {showSettings && (
+        <div className="print:hidden fixed top-16 right-4 bg-white border shadow-xl rounded-xl p-5 z-50 w-80">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="font-bold text-gray-900">Print Settings</h3>
+            <button onClick={() => setShowSettings(false)} className="p-1 hover:bg-gray-100 rounded">
+              <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
 
-      {/* Book pages for printing */}
-      <div className="bg-white min-h-screen">
-        <div className="max-w-4xl mx-auto py-8 px-4 print:p-0 print:max-w-none">
-          {sortedPages.map((page, index) => {
-            const isCover = page.page_number === 0;
+          <div className="space-y-3 text-sm">
+            <div className="p-3 bg-purple-50 rounded-lg">
+              <p className="font-medium text-purple-900 mb-2">Print Dialog Settings:</p>
+              <ul className="text-purple-800 space-y-1">
+                <li>• <strong>Destination:</strong> Save as PDF</li>
+                <li>• <strong>Layout:</strong> Landscape</li>
+                <li>• <strong>Paper:</strong> Letter (11×8.5&quot;)</li>
+                <li>• <strong>Margins:</strong> None</li>
+                <li>• <strong>Background:</strong> ✓ ON</li>
+              </ul>
+            </div>
+
+            <div className="p-3 bg-green-50 rounded-lg">
+              <p className="font-medium text-green-900 mb-1">Auto-Compressed</p>
+              <p className="text-green-700 text-xs">
+                Images optimized for home printing (100 DPI, 65% JPEG).
+                Target: &lt;3MB for 20 pages.
+              </p>
+            </div>
+
+            <div className="p-3 bg-blue-50 rounded-lg">
+              <p className="font-medium text-blue-900 mb-1">Print-on-Demand</p>
+              <p className="text-blue-700 text-xs">
+                For professional printing (Blurb, Lulu), use 10×8&quot; landscape format.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Progress banner while compressing */}
+      {compressionStatus === "compressing" && (
+        <div className="print:hidden bg-purple-50 border-b border-purple-200 px-4 py-3 mt-14">
+          <div className="max-w-5xl mx-auto">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 bg-purple-200 rounded-full h-2 overflow-hidden">
+                <div
+                  className="bg-purple-600 h-full transition-all duration-300"
+                  style={{ width: `${compressionProgress}%` }}
+                />
+              </div>
+              <span className="text-sm text-purple-700 font-medium w-16">{compressionProgress}%</span>
+            </div>
+            <p className="text-xs text-purple-600 mt-1">
+              Compressing images for smaller PDF...
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Ready banner */}
+      {compressionStatus === "done" && (
+        <div className="print:hidden bg-green-50 border-b border-green-200 px-4 py-3 mt-14">
+          <div className="max-w-5xl mx-auto flex items-center justify-between">
+            <p className="text-sm text-green-800">
+              <strong>Ready to print!</strong> Images compressed for small file size.
+            </p>
+            <span className="text-sm font-bold text-green-700 bg-green-100 px-3 py-1 rounded-full">
+              {totalPdfPages} pages • {estimatedSize}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="print:hidden h-4" />
+
+      {/* Book pages */}
+      <div className="bg-gray-100 min-h-screen print:bg-white print:min-h-0">
+        <div className="max-w-5xl mx-auto py-6 px-4 print:p-0 print:max-w-none">
+
+          {/* Cover page */}
+          {sortedPages.find(p => p.page_number === 0) && (
+            <div className="pdf-page bg-white mb-6 shadow-lg print:shadow-none print:mb-0 overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={getImageUrl(sortedPages.find(p => p.page_number === 0)!.url)}
+                alt="Cover"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
+
+          {/* Interior pages - Text on even (left), Image on odd (right) */}
+          {interiorPages.map((page) => {
             const pageText = getPageText(page.page_number);
 
             return (
-              <div
-                key={page.page_number}
-                className={`bg-white mb-8 print:mb-0 print:page-break-after-always ${
-                  index === sortedPages.length - 1 ? "print:page-break-after-auto" : ""
-                }`}
-              >
-                {/* Page content */}
-                <div className="print:h-screen print:flex print:flex-col print:justify-center print:items-center print:p-8">
-                  {/* Image */}
-                  <div className={`${isCover ? "max-w-md mx-auto" : "max-w-2xl mx-auto"}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={page.url}
-                      alt={isCover ? "Cover" : `Page ${page.page_number}`}
-                      className="w-full h-auto rounded-lg shadow-lg print:shadow-none print:rounded-none"
-                      onLoad={() => setImagesLoaded((prev) => prev + 1)}
-                      onError={() => setImagesLoaded((prev) => prev + 1)}
-                    />
-                  </div>
-
-                  {/* Story text (not on cover) */}
-                  {!isCover && pageText && (
-                    <div className="max-w-2xl mx-auto mt-6 print:mt-8">
-                      <p
-                        className="text-lg md:text-xl text-gray-800 leading-relaxed text-center"
-                        style={{ fontFamily: "'Georgia', 'Times New Roman', serif" }}
-                      >
+              <div key={page.page_number}>
+                {/* Text page (even page number = left side when opened) */}
+                <div className="pdf-page pdf-text-page bg-[#fdfcfa] mb-6 shadow-lg print:shadow-none print:mb-0 relative flex items-center justify-center">
+                  <div className="p-8 md:p-16 max-w-3xl text-center">
+                    {pageText ? (
+                      <p className="text-xl md:text-2xl lg:text-3xl text-gray-800 leading-relaxed font-serif">
                         {pageText}
                       </p>
-                    </div>
-                  )}
-
-                  {/* Page number (not on cover) */}
-                  {!isCover && (
-                    <div className="text-center mt-6 print:mt-auto print:pt-4">
-                      <span className="text-sm text-gray-400 print:text-gray-600">
-                        {page.page_number}
-                      </span>
-                    </div>
-                  )}
+                    ) : (
+                      <p className="text-xl text-gray-300 italic print:hidden">
+                        (No text)
+                      </p>
+                    )}
+                  </div>
+                  <span className="absolute bottom-3 right-4 text-sm text-gray-400">
+                    {page.page_number}
+                  </span>
                 </div>
 
-                {/* Preview separator (hidden when printing) */}
-                {index < sortedPages.length - 1 && (
-                  <div className="print:hidden border-b border-gray-200 my-8" />
-                )}
+                {/* Image page (odd page number = right side when opened) */}
+                <div className="pdf-page bg-white mb-6 shadow-lg print:shadow-none print:mb-0 overflow-hidden relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={getImageUrl(page.url)}
+                    alt={`Page ${page.page_number}`}
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute bottom-3 right-4 text-sm text-gray-400 font-medium print:text-gray-500">
+                    {page.page_number}
+                  </span>
+                </div>
               </div>
             );
           })}
+
+          {/* Marketing back page */}
+          <div className="pdf-page pdf-marketing-page mb-6 shadow-lg print:shadow-none print:mb-0 relative overflow-hidden">
+            {/* Gradient background */}
+            <div className="absolute inset-0 bg-gradient-to-br from-[#1a1a2e] via-[#2d2d44] to-[#1a1a2e]" />
+
+            {/* Decorative elements */}
+            <div className="absolute top-0 left-0 w-64 h-64 bg-gradient-to-br from-amber-500/20 to-transparent rounded-full -translate-x-1/2 -translate-y-1/2" />
+            <div className="absolute bottom-0 right-0 w-96 h-96 bg-gradient-to-tl from-purple-500/20 to-transparent rounded-full translate-x-1/3 translate-y-1/3" />
+            <div className="absolute top-1/4 right-1/4 w-32 h-32 bg-gradient-to-br from-teal-500/10 to-transparent rounded-full" />
+
+            {/* Content */}
+            <div className="relative h-full flex flex-col items-center justify-center text-center px-8 py-12">
+              {/* Logo */}
+              <div className="mb-6">
+                <h2 className="text-4xl md:text-5xl font-bold text-white tracking-tight">
+                  Fable <span className="text-amber-400">&</span> Me
+                </h2>
+                <p className="text-amber-400/80 text-lg mt-1 tracking-widest uppercase">
+                  Personalised Storybooks
+                </p>
+              </div>
+
+              {/* Main headline */}
+              <div className="mb-8">
+                <p className="text-2xl md:text-3xl text-white/90 font-light leading-relaxed max-w-lg">
+                  Create your own magical story starring the ones you love
+                </p>
+              </div>
+
+              {/* QR Code */}
+              {qrCodeDataUrl && (
+                <div className="bg-white p-4 rounded-2xl shadow-2xl mb-6">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrCodeDataUrl}
+                    alt="Scan to visit fableandme.com"
+                    className="w-32 h-32 md:w-40 md:h-40"
+                  />
+                </div>
+              )}
+
+              {/* Call to action */}
+              <div className="space-y-3">
+                <p className="text-white/70 text-sm uppercase tracking-wider">
+                  Scan to create your story
+                </p>
+                <p className="text-amber-400 text-xl font-semibold">
+                  fableandme.com
+                </p>
+              </div>
+
+              {/* Features */}
+              <div className="mt-8 flex flex-wrap justify-center gap-4 text-white/60 text-sm">
+                <span className="flex items-center gap-2">
+                  <svg className="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                  </svg>
+                  AI-Generated Art
+                </span>
+                <span className="flex items-center gap-2">
+                  <svg className="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                  </svg>
+                  Custom Characters
+                </span>
+                <span className="flex items-center gap-2">
+                  <svg className="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                  </svg>
+                  Printed Books
+                </span>
+              </div>
+
+              {/* Tagline */}
+              <p className="absolute bottom-6 text-white/40 text-xs">
+                Every child deserves to be the hero of their own story
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="print:hidden bg-gray-50 border-t px-4 py-4">
+        <div className="max-w-5xl mx-auto text-center text-sm text-gray-500">
+          Print double-sided &bull; Text on left, illustrations on right when opened
         </div>
       </div>
 
       {/* Print styles */}
       <style jsx global>{`
+        .pdf-page {
+          aspect-ratio: 11/8.5;
+          width: 100%;
+        }
+
+        .font-serif {
+          font-family: Georgia, 'Times New Roman', serif;
+        }
+
         @media print {
           @page {
-            size: A4;
+            size: 11in 8.5in;
             margin: 0;
           }
 
-          body {
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
+            color-adjust: exact !important;
           }
 
-          .print\\:page-break-after-always {
-            page-break-after: always;
+          .print\\:hidden {
+            display: none !important;
           }
 
-          .print\\:page-break-after-auto {
-            page-break-after: auto;
+          .pdf-page {
+            width: 11in !important;
+            height: 8.5in !important;
+            aspect-ratio: unset !important;
+            page-break-after: always !important;
+            break-after: page !important;
+            margin: 0 !important;
+            box-shadow: none !important;
+          }
+
+          .pdf-page:last-child {
+            page-break-after: auto !important;
+            break-after: auto !important;
+          }
+
+          .pdf-page img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+          }
+
+          .pdf-text-page p {
+            font-size: 24pt !important;
+            line-height: 1.5 !important;
+          }
+
+          .pdf-marketing-page {
+            background: linear-gradient(135deg, #1a1a2e 0%, #2d2d44 50%, #1a1a2e 100%) !important;
           }
         }
       `}</style>

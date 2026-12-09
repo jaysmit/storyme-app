@@ -84,7 +84,12 @@ REQUIREMENTS:
 - Feature the main characters in an exciting, inviting pose
 - Use warm, friendly colors suitable for ages 4-10
 - Create a sense of wonder and adventure
-- High quality, professional children's book cover illustration`
+- High quality, professional children's book cover illustration
+
+SAFE MARGINS FOR PRINTING:
+- The image will be cropped ~10% on LEFT and RIGHT edges when printed
+- Keep ALL important content (characters, faces, title text) in the CENTER 80% of the image
+- Leave breathing room on the left and right sides`
       : `Create a children's book illustration for page ${pageNumber}.
 
 SCENE DESCRIPTION:
@@ -100,7 +105,12 @@ REQUIREMENTS:
 - Maintain character consistency with their descriptions
 - Use warm, friendly colors suitable for ages 4-10
 - Create an engaging, story-driven illustration
-- High quality children's picture book illustration`;
+- High quality children's picture book illustration
+
+SAFE MARGINS FOR PRINTING:
+- The image will be cropped ~10% on LEFT and RIGHT edges when printed
+- Keep ALL important content (characters, faces, key objects) in the CENTER 80% of the image
+- Leave breathing room on the left and right sides`;
 
     const startTime = Date.now();
     console.log("[generate-image] ========== START ==========");
@@ -129,7 +139,7 @@ REQUIREMENTS:
           model: "gpt-image-2.5-sunburst",
           prompt,
           n: 1,
-          size: isCover ? "1024x1024" : "1536x1024", // Square for cover, landscape for pages
+          size: "1536x1024", // Always landscape for consistent aspect ratio
           quality: "high",
           output_format: "jpeg",
         }),
