@@ -43,6 +43,9 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
   // Tab state: "image" or "text"
   const [activeTab, setActiveTab] = useState<"image" | "text">("image");
 
+  // Edit mode: "tweak" (keep similar) or "new" (create entirely new)
+  const [editMode, setEditMode] = useState<"tweak" | "new">("tweak");
+
   // Text editing state
   const [editedText, setEditedText] = useState<Record<number, string>>({});
   const [isSavingText, setIsSavingText] = useState(false);
@@ -881,69 +884,129 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                       </>
                     ) : (
                       <>
-                        <h3 className="font-semibold text-white mb-2">What would you like to do?</h3>
+                        {/* Edit Mode Selection */}
+                        <div className="space-y-2 mb-4">
+                          <h3 className="font-semibold text-white">What would you like to do?</h3>
 
-                        <textarea
-                          value={editInstructions}
-                          onChange={(e) => setEditInstructions(e.target.value)}
-                          placeholder="Describe changes (optional for new image)...&#10;&#10;Example: Make the sky more purple, add a rainbow"
-                          className="w-full h-24 bg-brand-dark border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted/50 resize-none focus:outline-none focus:border-accent-gold text-sm"
-                          disabled={currentPage?.isGenerating || isRegenerating}
-                        />
-
-                        <div className="mt-3 space-y-2">
-                          {/* Edit button - requires instructions */}
-                          <button
-                            onClick={handleEditImage}
-                            disabled={currentPage?.isGenerating || isRegenerating || !editInstructions.trim()}
-                            className={`w-full py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
-                              currentPage?.isGenerating || isRegenerating || !editInstructions.trim()
-                                ? "bg-brand-dark text-text-muted cursor-not-allowed"
-                                : "bg-accent-teal text-white hover:bg-accent-teal/80"
+                          {/* Tweak option */}
+                          <label
+                            className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                              editMode === "tweak"
+                                ? "border-accent-teal bg-accent-teal/10"
+                                : "border-brand-purple-muted hover:border-brand-purple-muted/80"
                             }`}
                           >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                            Apply Edit
-                            <span className="text-xs opacity-75">
-                              ({state.freeEditsRemaining > 0 ? "Free" : "1 token"})
-                            </span>
-                          </button>
+                            <input
+                              type="radio"
+                              name="editMode"
+                              value="tweak"
+                              checked={editMode === "tweak"}
+                              onChange={() => setEditMode("tweak")}
+                              className="mt-1 accent-accent-teal"
+                            />
+                            <div>
+                              <div className="font-medium text-white flex items-center gap-2">
+                                <svg className="w-4 h-4 text-accent-teal" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                                Tweak this image
+                              </div>
+                              <p className="text-xs text-text-muted mt-1">
+                                Keep the image exactly the same, only change what you describe
+                              </p>
+                            </div>
+                          </label>
 
-                          {/* Regenerate button - creates new image */}
-                          <button
-                            onClick={handleRegenerate}
-                            disabled={currentPage?.isGenerating || isRegenerating}
-                            className={`w-full py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
-                              currentPage?.isGenerating || isRegenerating
-                                ? "bg-brand-dark text-text-muted cursor-not-allowed"
-                                : "bg-accent-gold text-brand-dark hover:bg-accent-gold-light"
+                          {/* New image option */}
+                          <label
+                            className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                              editMode === "new"
+                                ? "border-accent-gold bg-accent-gold/10"
+                                : "border-brand-purple-muted hover:border-brand-purple-muted/80"
                             }`}
                           >
-                            {currentPage?.isGenerating || isRegenerating ? (
-                              <>
-                                <div className="w-4 h-4 border-2 border-brand-dark border-t-transparent rounded-full animate-spin" />
-                                Generating...
-                              </>
-                            ) : (
-                              <>
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <input
+                              type="radio"
+                              name="editMode"
+                              value="new"
+                              checked={editMode === "new"}
+                              onChange={() => setEditMode("new")}
+                              className="mt-1 accent-accent-gold"
+                            />
+                            <div>
+                              <div className="font-medium text-white flex items-center gap-2">
+                                <svg className="w-4 h-4 text-accent-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                                 </svg>
-                                Create New Image
-                                <span className="text-xs opacity-75">
-                                  ({state.freeEditsRemaining > 0 ? "Free" : "1 token"})
-                                </span>
-                              </>
-                            )}
-                          </button>
+                                Create new image
+                              </div>
+                              <p className="text-xs text-text-muted mt-1">
+                                Generate a completely different image based on your description
+                              </p>
+                            </div>
+                          </label>
                         </div>
 
-                        <div className="mt-3 text-xs text-text-muted space-y-1">
-                          <p><strong className="text-accent-teal">Apply Edit:</strong> Keep image similar, make specific changes</p>
-                          <p><strong className="text-accent-gold">Create New:</strong> Generate a completely different image</p>
+                        {/* Description field */}
+                        <div className="mb-4">
+                          <label className="block text-sm font-medium text-white mb-2">
+                            {editMode === "tweak" ? (
+                              <>Describe the changes <span className="text-red-400">*</span></>
+                            ) : (
+                              <>Describe the new image <span className="text-text-muted">(optional)</span></>
+                            )}
+                          </label>
+                          <textarea
+                            value={editInstructions}
+                            onChange={(e) => setEditInstructions(e.target.value)}
+                            placeholder={
+                              editMode === "tweak"
+                                ? "What should change?\n\nExample: Make the sky more purple, add a rainbow in the background"
+                                : "Describe what you want (or leave blank to regenerate with original settings)..."
+                            }
+                            className="w-full h-24 bg-brand-dark border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted/50 resize-none focus:outline-none focus:border-accent-gold text-sm"
+                            disabled={currentPage?.isGenerating || isRegenerating}
+                          />
                         </div>
+
+                        {/* Single action button */}
+                        <button
+                          onClick={editMode === "tweak" ? handleEditImage : handleRegenerate}
+                          disabled={
+                            currentPage?.isGenerating ||
+                            isRegenerating ||
+                            (editMode === "tweak" && !editInstructions.trim())
+                          }
+                          className={`w-full py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
+                            currentPage?.isGenerating ||
+                            isRegenerating ||
+                            (editMode === "tweak" && !editInstructions.trim())
+                              ? "bg-brand-dark text-text-muted cursor-not-allowed"
+                              : editMode === "tweak"
+                                ? "bg-accent-teal text-white hover:bg-accent-teal/80"
+                                : "bg-accent-gold text-brand-dark hover:bg-accent-gold-light"
+                          }`}
+                        >
+                          {currentPage?.isGenerating || isRegenerating ? (
+                            <>
+                              <div className={`w-4 h-4 border-2 ${editMode === "tweak" ? "border-white" : "border-brand-dark"} border-t-transparent rounded-full animate-spin`} />
+                              Generating...
+                            </>
+                          ) : (
+                            <>
+                              {editMode === "tweak" ? "Apply Changes" : "Generate New Image"}
+                              <span className="text-xs opacity-75">
+                                ({state.freeEditsRemaining > 0 ? "Free" : "1 token"})
+                              </span>
+                            </>
+                          )}
+                        </button>
+
+                        {editMode === "tweak" && !editInstructions.trim() && (
+                          <p className="text-xs text-amber-400 mt-2 text-center">
+                            Please describe what you want to change
+                          </p>
+                        )}
                       </>
                     )}
                   </>
