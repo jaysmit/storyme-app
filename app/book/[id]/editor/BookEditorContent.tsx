@@ -19,6 +19,12 @@ interface ReferenceImage {
   displayName?: string;
 }
 
+interface CharacterSnapshot {
+  id: string;
+  name: string;
+  generated_image_url?: string;
+}
+
 interface EditorState {
   bookId: string;
   status: string;
@@ -31,6 +37,7 @@ interface EditorState {
   personalizedPages?: PersonalizedPage[];
   referenceImages?: ReferenceImage[]; // All ref images for the book
   pageReferenceImages?: Record<string, string[]>; // pageId -> array of ref IDs used originally
+  charactersSnapshot?: CharacterSnapshot[]; // Crew characters with caricatures
 }
 
 interface BookEditorContentProps {
@@ -62,6 +69,11 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
   // Reference images for edit - stores new refs attached for this edit session
   const [attachedRefImages, setAttachedRefImages] = useState<ReferenceImage[]>([]);
   const refImageInputRef = useRef<HTMLInputElement>(null);
+  const [editingRefId, setEditingRefId] = useState<string | null>(null);
+  const [editingRefName, setEditingRefName] = useState("");
+
+  // Image loading state for page transitions
+  const [imageLoading, setImageLoading] = useState(false);
 
   // Polling ref
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -636,14 +648,17 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
     const reader = new FileReader();
     reader.onload = () => {
       const base64 = reader.result as string;
+      // Generate ID like #01, #02, etc. based on existing refs count
+      const existingCount = (state?.referenceImages?.length || 0) + attachedRefImages.length;
+      const newId = `#${String(existingCount + 1).padStart(2, "0")}`;
       const newRef: ReferenceImage = {
-        id: `#NEW${attachedRefImages.length + 1}`,
+        id: newId,
         url: base64,
         name: file.name,
-        displayName: file.name.replace(/\.[^/.]+$/, "").substring(0, 30),
+        displayName: file.name.replace(/\.[^/.]+$/, "").substring(0, 50),
       };
       setAttachedRefImages(prev => [...prev, newRef]);
-      showSuccess("Reference image attached");
+      showSuccess(`Reference ${newId} attached`);
     };
     reader.readAsDataURL(file);
 
@@ -658,9 +673,18 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
     setAttachedRefImages(prev => prev.filter(r => r.id !== id));
   };
 
-  // Clear attached refs when page changes
+  // Update ref image description
+  const updateRefImageDescription = (id: string, newName: string) => {
+    setAttachedRefImages(prev => prev.map(r =>
+      r.id === id ? { ...r, displayName: newName.substring(0, 50) } : r
+    ));
+    setEditingRefId(null);
+    setEditingRefName("");
+  };
+
+  // Show loading state when page changes
   useEffect(() => {
-    setAttachedRefImages([]);
+    setImageLoading(true);
   }, [selectedPage]);
 
   if (loading) {
@@ -800,6 +824,11 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                         </>
                       )}
                     </div>
+                  ) : imageLoading && currentPage?.url ? (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <div className="w-10 h-10 border-3 border-accent-gold border-t-transparent rounded-full animate-spin mb-3" />
+                      <p className="text-text-muted text-sm">Loading page...</p>
+                    </div>
                   ) : currentPage?.url && !failedImages.has(selectedPage) ? (
                     <div className="relative w-full h-full">
                       <Image
@@ -808,7 +837,9 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                         fill
                         className="object-contain"
                         unoptimized
+                        onLoad={() => setImageLoading(false)}
                         onError={() => {
+                          setImageLoading(false);
                           setFailedImages((prev) => new Set(prev).add(selectedPage));
                         }}
                       />
@@ -848,35 +879,40 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                 </span>
               </div>
 
-              {/* Story text below image (interior pages only) */}
+              {/* Story text below image - styled like book page */}
               {!isCover && (
-                <div className="mt-4 p-4 bg-brand-dark/50 rounded-xl border border-brand-purple-muted/50">
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-sm font-medium text-white flex items-center gap-2">
-                      <svg className="w-4 h-4 text-accent-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                      </svg>
-                      Story Text
-                    </h4>
-                    {hasUnsavedTextChanges() && (
-                      <button
-                        onClick={handleSaveText}
-                        disabled={isSavingText}
-                        className="text-xs px-2 py-1 bg-green-600 text-white rounded hover:bg-green-500 transition-colors disabled:opacity-50"
-                      >
-                        {isSavingText ? "Saving..." : "Save"}
-                      </button>
-                    )}
+                <div className="mt-0 -mx-4 px-4">
+                  <div className="bg-white rounded-b-xl shadow-lg border-t-0 overflow-hidden">
+                    {/* Book page text area */}
+                    <div className="p-4 md:p-6">
+                      <textarea
+                        value={currentText}
+                        onChange={(e) => setEditedText(prev => ({ ...prev, [selectedPage]: e.target.value }))}
+                        className="w-full min-h-[100px] bg-transparent text-gray-900 placeholder-gray-400 resize-y focus:outline-none text-base md:text-lg leading-relaxed font-serif"
+                        placeholder="Enter the story text for this page..."
+                        style={{ fontFamily: "'Georgia', 'Times New Roman', serif" }}
+                      />
+                    </div>
+                    {/* Save bar */}
+                    <div className="flex items-center justify-between px-4 py-2 bg-gray-50 border-t border-gray-200">
+                      <span className="text-xs text-gray-500">
+                        {hasUnsavedTextChanges() ? (
+                          <span className="text-amber-600 font-medium">● Unsaved changes</span>
+                        ) : (
+                          "Story text"
+                        )}
+                      </span>
+                      {hasUnsavedTextChanges() && (
+                        <button
+                          onClick={handleSaveText}
+                          disabled={isSavingText}
+                          className="text-xs px-3 py-1 bg-green-600 text-white rounded-full hover:bg-green-500 transition-colors disabled:opacity-50"
+                        >
+                          {isSavingText ? "Saving..." : "Save"}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <textarea
-                    value={currentText}
-                    onChange={(e) => setEditedText(prev => ({ ...prev, [selectedPage]: e.target.value }))}
-                    className="w-full min-h-[80px] bg-brand-dark border border-brand-purple-muted rounded-lg px-3 py-2 text-white placeholder-text-muted/50 resize-y focus:outline-none focus:border-accent-gold text-sm leading-relaxed"
-                    placeholder="Enter the story text for this page..."
-                  />
-                  {hasUnsavedTextChanges() && (
-                    <p className="text-xs text-amber-400 mt-1">Unsaved changes</p>
-                  )}
                 </div>
               )}
             </div>
@@ -1084,19 +1120,51 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                         {/* Reference Images Section (Custom stories only) */}
                         {state.isCustomStory && (
                           <div className="mb-4 p-3 bg-brand-dark/50 rounded-xl border border-brand-purple-muted/50">
-                            <h4 className="text-sm font-medium text-white mb-2 flex items-center gap-2">
+                            <h4 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
                               <svg className="w-4 h-4 text-accent-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                               </svg>
                               Reference Images
                             </h4>
 
-                            {/* Original refs used for this page */}
-                            {getOriginalRefImagesForPage().length > 0 && (
+                            {/* Crew caricatures as references */}
+                            {state.charactersSnapshot && state.charactersSnapshot.length > 0 && (
                               <div className="mb-3">
-                                <p className="text-xs text-text-muted mb-2">Original references:</p>
+                                <p className="text-xs text-accent-teal mb-2 font-medium">Crew (always included):</p>
                                 <div className="flex gap-2 flex-wrap">
-                                  {getOriginalRefImagesForPage().map((ref) => (
+                                  {state.charactersSnapshot.map((char) => (
+                                    <div key={char.id} className="relative">
+                                      <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-accent-teal">
+                                        {char.generated_image_url ? (
+                                          <Image
+                                            src={char.generated_image_url}
+                                            alt={char.name}
+                                            width={56}
+                                            height={56}
+                                            className="object-cover w-full h-full"
+                                            unoptimized
+                                          />
+                                        ) : (
+                                          <div className="w-full h-full bg-brand-purple flex items-center justify-center text-white text-xs">
+                                            {char.name[0]}
+                                          </div>
+                                        )}
+                                      </div>
+                                      <p className="text-xs text-text-muted text-center truncate max-w-14 mt-0.5">
+                                        {char.name}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* All original reference images */}
+                            {state.referenceImages && state.referenceImages.length > 0 && (
+                              <div className="mb-3">
+                                <p className="text-xs text-text-muted mb-2">Scene references:</p>
+                                <div className="flex gap-2 flex-wrap">
+                                  {state.referenceImages.map((ref) => (
                                     <div key={ref.id} className="relative group">
                                       <div className="w-16 h-16 rounded-lg overflow-hidden border border-brand-purple-muted">
                                         <Image
@@ -1120,10 +1188,10 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                               </div>
                             )}
 
-                            {/* Attached new refs */}
+                            {/* Attached new refs with editable descriptions */}
                             {attachedRefImages.length > 0 && (
                               <div className="mb-3">
-                                <p className="text-xs text-text-muted mb-2">New references for this edit:</p>
+                                <p className="text-xs text-accent-gold mb-2 font-medium">New references for this edit:</p>
                                 <div className="flex gap-2 flex-wrap">
                                   {attachedRefImages.map((ref) => (
                                     <div key={ref.id} className="relative group">
@@ -1143,9 +1211,37 @@ export default function BookEditorContent({ bookId }: BookEditorContentProps) {
                                       >
                                         ×
                                       </button>
-                                      <p className="text-xs text-accent-gold truncate max-w-16 mt-0.5">
-                                        {ref.displayName || ref.name}
-                                      </p>
+                                      <span className="absolute -top-1 -left-1 bg-accent-gold text-brand-dark text-xs px-1 rounded font-medium">
+                                        {ref.id}
+                                      </span>
+                                      {/* Editable description */}
+                                      {editingRefId === ref.id ? (
+                                        <input
+                                          type="text"
+                                          value={editingRefName}
+                                          onChange={(e) => setEditingRefName(e.target.value)}
+                                          onBlur={() => updateRefImageDescription(ref.id, editingRefName)}
+                                          onKeyDown={(e) => {
+                                            if (e.key === "Enter") {
+                                              updateRefImageDescription(ref.id, editingRefName);
+                                            }
+                                          }}
+                                          className="w-16 text-xs bg-brand-dark border border-accent-gold rounded px-1 py-0.5 text-white mt-0.5"
+                                          autoFocus
+                                          maxLength={50}
+                                        />
+                                      ) : (
+                                        <p
+                                          onClick={() => {
+                                            setEditingRefId(ref.id);
+                                            setEditingRefName(ref.displayName || ref.name);
+                                          }}
+                                          className="text-xs text-accent-gold truncate max-w-16 mt-0.5 cursor-pointer hover:underline"
+                                          title="Click to edit description"
+                                        >
+                                          {ref.displayName || ref.name}
+                                        </p>
+                                      )}
                                     </div>
                                   ))}
                                 </div>

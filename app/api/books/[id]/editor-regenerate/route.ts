@@ -225,7 +225,7 @@ export async function GET(
 
   const { data: book, error } = await supabase
     .from("books")
-    .select("id, status, free_edits_remaining, page_statuses, preview_pages, metadata, generation_config, personalized_pages")
+    .select("id, status, free_edits_remaining, page_statuses, preview_pages, metadata, generation_config, personalized_pages, characters_snapshot")
     .eq("id", id)
     .eq("user_id", user.id)
     .single();
@@ -280,6 +280,13 @@ export async function GET(
       }));
   }
 
+  // Extract characters with caricatures for reference
+  const charactersSnapshot = (book.characters_snapshot || []) as {
+    id: string;
+    name: string;
+    generated_image_url?: string;
+  }[];
+
   return NextResponse.json({
     bookId: book.id,
     status: book.status,
@@ -292,5 +299,6 @@ export async function GET(
     referenceImages: allReferenceImages,
     pageReferenceImages,
     personalizedPages,
+    charactersSnapshot: charactersSnapshot.filter(c => c.generated_image_url), // Only include those with caricatures
   });
 }
