@@ -6,6 +6,9 @@ import Footer from "@/components/ui/Footer";
 import TotalUsersCounter from "@/components/TotalUsersCounter";
 import MessageSentToast from "@/components/MessageSentToast";
 
+// Blur placeholder for hero images (tiny base64 for instant visual feedback)
+const heroBlurDataURL = "data:image/jpeg;base64,/9j/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAIAAoDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUG/8QAHxAAAQQCAgMAAAAAAAAAAAAAAQACAxEEIQUSFEFx/8QAFQEBAQAAAAAAAAAAAAAAAAAAAwT/xAAXEQADAQAAAAAAAAAAAAAAAAAAAREx/9oADAMBAAIRAxEAPwCxzzcxwk8iOOTDBJA2dWKJofVnHx8J3db4hv08IinVuixNYf/Z";
+
 const artStyles = [
   {
     slug: "enchanted-glow",
@@ -161,11 +164,13 @@ export default function HomePage() {
             {/* Mobile Hero Image - Below title */}
             <div className="lg:hidden relative w-full aspect-[4/3] rounded-2xl overflow-hidden shadow-xl my-2">
               <Image
-                src="/images/hero.jpg"
+                src="/images/hero-optimized.jpg"
                 alt="Personalized storybook preview"
                 fill
                 priority
-                sizes="(max-width: 1024px) 100vw, 580px"
+                placeholder="blur"
+                blurDataURL={heroBlurDataURL}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 580px"
                 className="object-cover"
               />
               {/* Sparkle decoration */}
@@ -178,8 +183,8 @@ export default function HomePage() {
 
             {/* Description */}
             <p className="text-base lg:text-lg leading-relaxed text-text-dark-muted max-w-[440px]">
-              Gather your crew, choose an adventure, pick the art style and
-              choose your book. Every step is free to explore until you're
+              Write your story, pick your crew, choose your art style and watch
+              magic happen. Every step is free to explore until you're
               spellbound.
             </p>
 
@@ -228,7 +233,7 @@ export default function HomePage() {
 
           {/* Hero Image - Desktop only */}
           <div className="hidden lg:flex flex-1 items-center justify-center">
-            <div className="relative w-full max-w-[580px]">
+            <div className="relative w-full max-w-[770px]">
               {/* Decorative sparkles */}
               <div className="absolute -top-8 -left-8 w-20 h-20 z-10">
                 <svg viewBox="0 0 64 64" fill="none">
@@ -250,11 +255,13 @@ export default function HomePage() {
               {/* Main image */}
               <div className="aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl border-4 border-white/50 relative">
                 <Image
-                  src="/images/hero.jpg"
+                  src="/images/hero-desktop.jpg"
                   alt="Personalized storybook preview"
                   fill
                   priority
-                  sizes="580px"
+                  placeholder="blur"
+                  blurDataURL={heroBlurDataURL}
+                  sizes="(max-width: 1200px) 50vw, 770px"
                   className="object-cover"
                 />
               </div>
@@ -297,6 +304,7 @@ export default function HomePage() {
                     src={char.photo}
                     alt={`${char.name} photo`}
                     fill
+                    quality={70}
                     sizes="(max-width: 640px) 45vw, (max-width: 1024px) 22vw, 150px"
                     className="object-cover"
                   />
@@ -307,6 +315,7 @@ export default function HomePage() {
                     src={char.character}
                     alt={`${char.name} character`}
                     fill
+                    quality={70}
                     sizes="(max-width: 640px) 45vw, (max-width: 1024px) 22vw, 150px"
                     className="w-full h-full object-cover"
                   />
@@ -385,6 +394,7 @@ export default function HomePage() {
                 src="/images/create-own-story.jpg"
                 alt=""
                 fill
+                quality={70}
                 sizes="(max-width: 768px) 100vw, 672px"
                 className="object-cover"
               />
@@ -414,29 +424,30 @@ export default function HomePage() {
           <p className="text-text-muted text-sm mt-1">Coming soon — professionally crafted story templates</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           {stories.map((story) => (
             <div
               key={story.slug}
-              className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl overflow-hidden flex flex-col opacity-75"
+              className="bg-brand-purple-light border border-brand-purple-muted rounded-2xl overflow-hidden flex flex-col opacity-75"
             >
-              <div className="h-[272px] bg-gradient-to-br from-[#2C4F3E] to-[#1B1446] relative overflow-hidden">
+              <div className="h-[200px] bg-gradient-to-br from-[#2C4F3E] to-[#1B1446] relative overflow-hidden">
                 <Image
                   src={story.image}
                   alt={story.title}
                   fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 400px"
+                  quality={70}
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 300px"
                   className="object-cover"
                 />
                 <span className="absolute left-4 top-4 bg-[rgba(20,22,58,0.85)] text-white text-sm font-extrabold px-3 py-1.5 rounded-full z-10">
                   Coming Soon
                 </span>
               </div>
-              <div className="flex-1 p-6 flex flex-col gap-3">
-                <h3 className="text-2xl font-black text-white leading-tight">
+              <div className="flex-1 p-4 flex flex-col gap-2">
+                <h3 className="text-lg font-black text-white leading-tight">
                   {story.title}
                 </h3>
-                <p className="text-base text-text-muted leading-relaxed">
+                <p className="text-sm text-text-muted leading-relaxed">
                   {story.tagline}
                 </p>
               </div>
@@ -479,6 +490,7 @@ export default function HomePage() {
                   src={style.image}
                   alt=""
                   fill
+                  quality={65}
                   sizes="(max-width: 640px) 45vw, (max-width: 1024px) 22vw, 120px"
                   className="object-cover"
                   aria-hidden="true"
@@ -587,6 +599,7 @@ export default function HomePage() {
                   src={plan.image}
                   alt={plan.name}
                   fill
+                  quality={70}
                   sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 300px"
                   className="object-cover"
                 />
@@ -682,6 +695,7 @@ export default function HomePage() {
                   src={img.src}
                   alt={img.alt}
                   fill
+                  quality={70}
                   sizes="(max-width: 768px) 50vw, 25vw"
                   className="object-cover"
                 />
