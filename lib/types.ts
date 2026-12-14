@@ -230,3 +230,120 @@ export const CHARACTER_ROLES = [
   "Pet",
   "Villain",
 ] as const;
+
+// =====================================================
+// COMIC BOOK PANEL GROUPING TYPES
+// =====================================================
+
+/**
+ * A group of consecutive script scenes that will be rendered
+ * as panels on a single physical comic book page.
+ */
+export interface ComicPanelGroup {
+  /** Physical book page number (0 = cover, 1+ = interior) */
+  physicalPageNumber: number;
+  /** Array of script page numbers included in this group (1-4 panels) */
+  scriptPageNumbers: number[];
+  /** Number of panels on this physical page (1-4) */
+  panelCount: number;
+  /** AI reasoning for this grouping (for debugging/review) */
+  groupingReason?: string;
+}
+
+/**
+ * Script page content for custom stories
+ */
+export interface ScriptPageContent {
+  pageNumber: number;
+  title: string;
+  imageDescription: string;
+  storyText: string;
+}
+
+/**
+ * Result from comic book script generation including panel groupings
+ */
+export interface ComicScriptResult {
+  /** All script pages (scenes) */
+  pages: ScriptPageContent[];
+  /** Panel groupings for comic book style (only present for comic-book style) */
+  panelGroups?: ComicPanelGroup[];
+  /** Total physical pages in the resulting book */
+  physicalPageCount?: number;
+}
+
+/**
+ * Validation result for panel groupings
+ */
+export interface PanelGroupValidation {
+  valid: boolean;
+  errors: string[];
+}
+
+/**
+ * Validate that panel groupings meet all requirements:
+ * - Chronological order (no reordering)
+ * - All script pages included exactly once (no duplicates or gaps)
+ * - 1-4 panels per group
+ */
+export function validatePanelGroups(
+  panelGroups: ComicPanelGroup[],
+  totalScriptPages: number
+): PanelGroupValidation {
+  const errors: string[] = [];
+  const usedPages = new Set<number>();
+  let lastPageNumber = -1;
+
+  for (let i = 0; i < panelGroups.length; i++) {
+    const group = panelGroups[i];
+
+    // Check panel count (1-4)
+    if (group.panelCount < 1 || group.panelCount > 4) {
+      errors.push(`Group ${i + 1}: Panel count must be 1-4, got ${group.panelCount}`);
+    }
+
+    // Check panel count matches scriptPageNumbers length
+    if (group.scriptPageNumbers.length !== group.panelCount) {
+      errors.push(`Group ${i + 1}: panelCount (${group.panelCount}) doesn't match scriptPageNumbers length (${group.scriptPageNumbers.length})`);
+    }
+
+    // Check chronological order and no duplicates
+    for (const pageNum of group.scriptPageNumbers) {
+      // Check for duplicates
+      if (usedPages.has(pageNum)) {
+        errors.push(`Script page ${pageNum} appears more than once`);
+      }
+      usedPages.add(pageNum);
+
+      // Check chronological order
+      if (pageNum <= lastPageNumber) {
+        errors.push(`Script pages out of order: ${pageNum} should come after ${lastPageNumber}`);
+      }
+      lastPageNumber = pageNum;
+    }
+
+    // Check physical page number sequence
+    if (group.physicalPageNumber !== i) {
+      errors.push(`Physical page numbers should be sequential: expected ${i}, got ${group.physicalPageNumber}`);
+    }
+  }
+
+  // Check all script pages are included (0 = cover, then 1 to totalScriptPages-1 for interior)
+  for (let pageNum = 0; pageNum < totalScriptPages; pageNum++) {
+    if (!usedPages.has(pageNum)) {
+      errors.push(`Script page ${pageNum} is missing from panel groups`);
+    }
+  }
+
+  // Check no extra pages
+  for (const pageNum of usedPages) {
+    if (pageNum < 0 || pageNum >= totalScriptPages) {
+      errors.push(`Invalid script page number: ${pageNum} (expected 0-${totalScriptPages - 1})`);
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors
+  };
+}

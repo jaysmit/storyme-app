@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { generateStoryScript, artStylePrompts } from "@/lib/openai";
 import { checkTokens, deductTokens } from "@/lib/tokens";
+import { validatePanelGroups } from "@/lib/types";
 
 export async function POST(request: NextRequest) {
   try {
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Generate the script using OpenAI
-    const pages = await generateStoryScript({
+    const result = await generateStoryScript({
       title: letAIDecideTitle ? "" : title, // Empty title tells the function to let AI decide
       description: description || `A story featuring ${characters.map(c => c.name).join(", ")}`,
       pageCount,
@@ -132,11 +133,27 @@ export async function POST(request: NextRequest) {
       avoidTopics,
     });
 
-    console.log("[generate-script] Generated", pages.length, "pages");
+    console.log("[generate-script] Generated", result.pages.length, "pages");
+    if (result.panelGroups) {
+      console.log("[generate-script] Comic book with", result.panelGroups.length, "physical pages");
+
+      // Validate panel groupings for comic books
+      const validation = validatePanelGroups(result.panelGroups, result.pages.length);
+      if (!validation.valid) {
+        console.error("[generate-script] Panel grouping validation failed:", validation.errors);
+        // Log but don't fail - the AI might have made minor errors
+        // The groupings should still be usable
+      } else {
+        console.log("[generate-script] Panel groupings validated successfully");
+      }
+    }
 
     return NextResponse.json({
       success: true,
-      pages,
+      pages: result.pages,
+      // Include panel groupings for comic book style
+      panelGroups: result.panelGroups,
+      physicalPageCount: result.physicalPageCount,
     });
   } catch (error) {
     console.error("[generate-script] Error:", error);

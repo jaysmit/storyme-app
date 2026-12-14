@@ -208,18 +208,20 @@ export const ART_STYLES: ArtStyle[] = [
   {
     id: "comic-book",
     display_name: "Comic Book",
-    description: "Bold Western comic-book illustration with expressive inked characters and vintage print textures",
+    description: "Bold Western comic-book illustration with expressive inked characters, panel layouts, and vintage print textures",
     reference_image_filename: "comic-book.jpg",
-    character_design: "Recognisable expressive faces, strong silhouettes, bold contour lines and age-appropriate anatomy",
-    rendering: "Variable-weight black ink outlines, solid spot blacks, Ben-Day dots, halftone shading and graphic colour blocks Add energetic radial action lines where appropriate, expressive ink hatching and dramatic graphic-novel spot blacks.",
-    colour_palette: "Punchy saturated primary colours, warm accents and strong contrast",
+    character_design: "Recognisable expressive faces with slightly oversized heads and smaller stylised bodies, strong silhouettes, bold contour lines, age-appropriate anatomy, exaggerated expressions for emotion",
+    rendering: "Variable-weight black ink outlines, solid spot blacks, Ben-Day dots, halftone shading and graphic colour blocks. Energetic radial action lines where appropriate, expressive ink hatching and dramatic graphic-novel spot blacks.",
+    colour_palette: "Punchy saturated colours (not just primary - adapt to story genre), warm accents and strong contrast",
     lighting: "Graphic hard-edged shadows and dramatic highlights appropriate to the scene",
-    environment_design: "Detailed inked scenery, clear depth and strong graphic shapes in a single full-bleed illustration",
-    master_style_prompt: "Render the requested story scene in this artistic medium: Bold Western comic-book illustration with expressive inked characters and vintage print textures. Recognisable expressive faces, strong silhouettes, bold contour lines and age-appropriate anatomy. Variable-weight black ink outlines, solid spot blacks, Ben-Day dots, halftone shading and graphic colour blocks. Punchy saturated primary colours, warm accents and strong contrast. Graphic hard-edged shadows and dramatic highlights appropriate to the scene. Detailed inked scenery, clear depth and strong graphic shapes in a single full-bleed illustration. Apply global rules. Use energetic radial action lines where appropriate, expressive ink hatching and dramatic graphic-novel spot blacks.",
-    negative_prompt: "Anime facial conventions, glossy CGI, painterly washes, speech bubbles, lettering, panel borders, logos",
+    environment_design: "Detailed inked scenery, clear depth and strong graphic shapes. Environment style matches story genre (fantasy castles, space stations, cozy homes, etc.)",
+    master_style_prompt: "Render the requested story scene in this artistic medium: Bold Western comic-book illustration with expressive inked characters and vintage print textures. Recognisable expressive faces with slightly oversized heads and smaller stylised bodies. Strong silhouettes, bold contour lines and age-appropriate anatomy. Variable-weight black ink outlines, solid spot blacks, Ben-Day dots, halftone shading and graphic colour blocks. Punchy saturated colours with warm accents and strong contrast. Graphic hard-edged shadows and dramatic highlights. Detailed inked environments matching the story genre. Apply global rules. Use energetic radial action lines where appropriate, expressive ink hatching and dramatic spot blacks. This style works for ALL genres: fantasy, adventure, slice-of-life, comedy, mystery - not just superheroes.",
+    negative_prompt: "Anime facial conventions, glossy CGI, painterly washes, logos, watermarks",
     consistency_rules: [
       "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
-      "Preserve character identity and approved continuity details within the limits of this medium."
+      "Preserve character identity and approved continuity details within the limits of this medium.",
+      "Adapt colour palette and environment style to match the story genre while maintaining comic-book rendering.",
+      "Keep character proportions consistent (oversized heads, expressive faces) across all panels."
     ]
   }
 ];
@@ -261,3 +263,100 @@ export const ART_STYLES_UI = ART_STYLES.map(style => ({
   desc: style.description,
   preview: `/images/styles/${style.reference_image_filename}`
 }));
+
+// Check if a style supports comic-book panel layouts
+export function isComicBookStyle(styleId: string): boolean {
+  return styleId === "comic-book";
+}
+
+// Build comic panel layout prompt for multi-panel pages
+export function buildComicPanelPrompt(panelCount: number, scenes: Array<{
+  sceneNumber: number;
+  imageDescription: string;
+  storyText: string;
+}>): string {
+  if (panelCount === 1) {
+    // Single panel = full page splash illustration
+    return `
+## LAYOUT: FULL-PAGE COMIC SPLASH ILLUSTRATION
+
+Create a SINGLE full-bleed comic book illustration filling the entire page.
+This is a dramatic full-page spread - no panel divisions needed.
+
+SCENE CONTENT:
+${scenes[0].imageDescription}
+
+${scenes[0].storyText ? `DIALOGUE/NARRATION TO RENDER:
+"${scenes[0].storyText}"
+
+Include this text in an appropriate SPEECH BUBBLE (white bubble, bold black lettering, pointer to speaker) or YELLOW NARRATION BOX (rectangular, at top or bottom).` : ""}
+
+VISUAL STYLE:
+- Strong thick black ink outlines with clean confident linework
+- Bright saturated colours with large areas of flat colour
+- Minimal shading using bold colour blocks, occasional halftone dots
+- Exaggerated character expressions, dynamic poses
+- Oversized colourful comic sound effects where action occurs (WHOOSH!, BOOM!, CRASH!)
+- Motion lines, impact bursts, dust clouds and energy trails as appropriate
+- Allow elements to extend to the page edges for dramatic effect
+
+Render all supplied text accurately. Ensure text is legible and does not obscure key character features.
+The result should feel energetic, expressive and playful with bold graphic identity.
+`;
+  }
+
+  // Multi-panel layout
+  const layoutDescriptions: Record<number, string> = {
+    2: "Create 2 panels with creative arrangement: SIDE-BY-SIDE (left/right) or STACKED (top/bottom). Use angled or diagonal gutters for dramatic sequences. Vary sizes based on scene importance.",
+    3: "Create 3 panels with dynamic arrangement: ONE LARGE dominant panel + TWO SMALLER supporting panels, or THREE panels in creative grid/strip. Experiment with jagged or angled gutters during action.",
+    4: "Create 4 panels in creative arrangement. Use 2x2 grid as baseline but vary panel sizes for visual interest - larger panels for dramatic moments, smaller for quick actions. Use angled gutters during tense sequences."
+  };
+
+  let panelScenes = "";
+  scenes.forEach((scene, idx) => {
+    panelScenes += `
+PANEL ${idx + 1} (Scene ${scene.sceneNumber}):
+- Visual: ${scene.imageDescription}
+${scene.storyText ? `- Dialogue/Narration: "${scene.storyText}"` : "- No text required"}
+`;
+  });
+
+  return `
+## LAYOUT: ${panelCount}-PANEL COMIC PAGE
+
+${layoutDescriptions[panelCount] || `Create ${panelCount} distinct panels on this page with creative, dynamic arrangement.`}
+
+PANEL COMPOSITION:
+- Separate panels with THICK BLACK BORDERS and clean WHITE GUTTERS
+- Use creative dynamic panel arrangements that reflect story energy and pacing
+- Experiment with angled, diagonal or jagged gutters during dramatic sequences
+- Allow characters, objects or sound effects to break through panel borders where visually appropriate
+- Vary panel sizes: LARGER panels for significant moments, SMALLER for supporting actions
+- Maintain LEFT-TO-RIGHT, TOP-TO-BOTTOM reading order
+- Each panel is a self-contained scene - do NOT merge scenes into one continuous illustration
+
+${panelScenes}
+
+COMIC VISUAL ELEMENTS:
+- Strong thick black ink outlines with clean confident linework
+- Bright saturated colours with large flat colour areas, minimal gradients
+- Halftone/Ben-Day dot textures where they enhance the comic aesthetic
+- Exaggerated character expressions matching each scene's emotion
+- WHITE SPEECH BUBBLES with bold black lettering (pointer to speaker)
+- YELLOW NARRATION BOXES for story text (rectangular, top/bottom of panel)
+- Oversized colourful SOUND EFFECTS: WHOOSH!, BOOM!, CRASH!, FWOOSH!
+- MOTION LINES for movement, ACTION LINES for impact, energy trails
+
+CHARACTER CONSISTENCY:
+- Apply comic art style to entire character (not realistic face on cartoon body)
+- Maintain consistent appearance, proportions and distinguishing features across all panels
+- Exaggerated heads and stylised bodies, dynamic poses and dramatic perspectives
+
+CRITICAL REQUIREMENTS:
+- All ${panelCount} panels must appear in this single image
+- Render each scene as a separate panel - do NOT combine or omit scenes
+- Render all supplied dialogue/narration accurately - do NOT invent additional text
+- Ensure text is legible and does not obscure important character features
+- Prioritise visual storytelling, exaggerated action and bold colours
+`;
+}

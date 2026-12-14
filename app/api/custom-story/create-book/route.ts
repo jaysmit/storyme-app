@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { createClient } from "@/lib/supabase/server";
 import { checkTokens, deductTokens } from "@/lib/tokens";
-import { TOKEN_COSTS, GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/lib/types";
+import { TOKEN_COSTS, GENERATION_CONFIG, type PageStatus, type CharacterSnapshot, type ComicPanelGroup, validatePanelGroups } from "@/lib/types";
 import { generateWorkerId } from "@/lib/generation-manager";
+import { isComicBookStyle } from "@/lib/art-styles";
 
 interface ScriptPage {
   pageNumber: number;
@@ -52,6 +53,9 @@ interface CustomBookMetadata {
   lessonMoral?: string;
   includeDialogue?: boolean;
   avoidTopics?: string;
+  // Comic book panel groupings
+  panelGroups?: ComicPanelGroup[];
+  physicalPageCount?: number;
 }
 
 // POST /api/custom-story/create-book - Create a custom story book and start generation
@@ -83,6 +87,9 @@ export async function POST(request: NextRequest) {
       lessonMoral,
       includeDialogue,
       avoidTopics,
+      // Comic book panel groupings
+      panelGroups,
+      physicalPageCount,
     } = body as {
       bookTitle: string;
       artStyle: string;
@@ -100,6 +107,9 @@ export async function POST(request: NextRequest) {
       lessonMoral?: string;
       includeDialogue?: boolean;
       avoidTopics?: string;
+      // Comic book panel groupings
+      panelGroups?: ComicPanelGroup[];
+      physicalPageCount?: number;
     };
 
     // Validate required fields
@@ -110,10 +120,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    console.log(`[custom-story/create-book] Creating book "${bookTitle}" with ${script.length} pages for user ${user.id.substring(0, 8)}...`);
+    // Check if this is a comic book style with panel groupings
+    const isComic = isComicBookStyle(artStyle) && panelGroups && panelGroups.length > 0;
+
+    // Validate panel groups for comic books
+    if (isComic && panelGroups) {
+      const validation = validatePanelGroups(panelGroups, script.length);
+      if (!validation.valid) {
+        console.error("[custom-story/create-book] Panel grouping validation failed:", validation.errors);
+        return NextResponse.json(
+          { error: `Invalid panel groupings: ${validation.errors.join(", ")}` },
+          { status: 400 }
+        );
+      }
+      console.log("[custom-story/create-book] Panel groupings validated successfully");
+    }
+
+    // For comic books, we generate physical pages (panel groups), not script pages
+    // For regular books, we generate one image per script page
+    const totalPagesToGenerate = isComic
+      ? panelGroups!.length  // Physical pages for comic books
+      : script.length;        // Script pages for regular books
+
+    console.log(`[custom-story/create-book] Creating ${isComic ? "comic book" : "book"} "${bookTitle}" with ${script.length} scenes${isComic ? ` (${totalPagesToGenerate} physical pages)` : ""} for user ${user.id.substring(0, 8)}...`);
 
     // Calculate total tokens needed (all pages including cover)
-    const totalPages = script.length;
+    const totalPages = totalPagesToGenerate;
     const totalTokensNeeded = totalPages * TOKEN_COSTS.BOOK_PAGE;
 
     // Check tokens
@@ -173,15 +205,34 @@ export async function POST(request: NextRequest) {
       lessonMoral,
       includeDialogue,
       avoidTopics,
+      // Comic book panel groupings
+      panelGroups,
+      physicalPageCount,
     };
 
     // Create page statuses (all pending)
-    const pageStatuses: PageStatus[] = script.map((page) => ({
-      pageId: page.pageNumber === 0 ? "cover" : `page-${page.pageNumber}`,
-      pageNumber: page.pageNumber,
-      status: "pending" as const,
-      retryCount: 0,
-    }));
+    // For comic books: one status per physical page (panel group)
+    // For regular books: one status per script page
+    let pageStatuses: PageStatus[];
+
+    if (isComic && panelGroups) {
+      // Comic book: statuses track physical pages (panel groups)
+      pageStatuses = panelGroups.map((group) => ({
+        pageId: group.physicalPageNumber === 0 ? "cover" : `page-${group.physicalPageNumber}`,
+        pageNumber: group.physicalPageNumber,
+        status: "pending" as const,
+        retryCount: 0,
+      }));
+      console.log(`[custom-story/create-book] Comic book: ${pageStatuses.length} physical pages to generate`);
+    } else {
+      // Regular book: statuses track script pages
+      pageStatuses = script.map((page) => ({
+        pageId: page.pageNumber === 0 ? "cover" : `page-${page.pageNumber}`,
+        pageNumber: page.pageNumber,
+        status: "pending" as const,
+        retryCount: 0,
+      }));
+    }
 
     // Deduct tokens upfront
     const deducted = await deductTokens(

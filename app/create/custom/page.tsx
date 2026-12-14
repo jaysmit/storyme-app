@@ -180,6 +180,17 @@ function CustomStoryPageInner() {
   const [scriptPages, setScriptPages] = useState<ScriptPage[]>([]);
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
   const [scriptGenerated, setScriptGenerated] = useState(false);
+  // Comic book panel groupings (groups scenes into physical pages)
+  const [panelGroups, setPanelGroups] = useState<Array<{
+    physicalPageNumber: number;
+    scriptPageNumbers: number[];
+    panelCount: number;
+    groupingReason?: string;
+  }>>([]);
+  const [physicalPageCount, setPhysicalPageCount] = useState<number | null>(null);
+
+  // Helper to check if comic book style is selected
+  const isComicBookStyle = selectedStyle?.toLowerCase().includes("comic") || false;
   const [editingTitlePageId, setEditingTitlePageId] = useState<string | null>(null);
   const [editingTitleValue, setEditingTitleValue] = useState("");
   const [scriptCountdown, setScriptCountdown] = useState(0); // 40 second countdown
@@ -1101,6 +1112,16 @@ function CustomStoryPageInner() {
       setScriptGenerated(true);
       setIsRegenerating(false); // Reset after successful generation
       setCurrentStep("script"); // Go to script step after generation
+
+      // Store comic book panel groupings if present
+      if (data.panelGroups && Array.isArray(data.panelGroups)) {
+        setPanelGroups(data.panelGroups);
+        setPhysicalPageCount(data.physicalPageCount || data.panelGroups.length);
+        console.log(`[generateScript] Comic book: ${generatedPages.length} scenes -> ${data.panelGroups.length} physical pages`);
+      } else {
+        setPanelGroups([]);
+        setPhysicalPageCount(null);
+      }
     } catch (error) {
       console.error("Failed to generate script:", error);
       showError("Script Generation Failed", error instanceof Error ? error.message : "Please try again.");
@@ -1628,6 +1649,9 @@ function CustomStoryPageInner() {
             displayName: r.displayName,
           })),
           characterIds: orderedCharacterIds,
+          // Comic book panel groupings
+          panelGroups: panelGroups.length > 0 ? panelGroups : undefined,
+          physicalPageCount: physicalPageCount || undefined,
         }),
       });
 
@@ -2607,7 +2631,7 @@ function CustomStoryPageInner() {
               <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6">
                 <div className="flex items-center justify-between mb-3">
                   <label className="text-white font-bold">
-                    Number of Pages: <span className="text-accent-gold">{pageCount}</span>
+                    {isComicBookStyle ? "Number of Story Scenes" : "Number of Pages"}: <span className="text-accent-gold">{pageCount}</span>
                   </label>
                   <div className="flex items-center gap-2 bg-brand-dark px-3 py-1.5 rounded-lg">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
@@ -2626,13 +2650,95 @@ function CustomStoryPageInner() {
                   className="w-full h-2 bg-brand-dark rounded-lg appearance-none cursor-pointer accent-accent-gold"
                 />
                 <div className="flex justify-between text-xs text-text-muted mt-2">
-                  <span>5 pages (6 tokens)</span>
-                  <span>20 pages (21 tokens)</span>
+                  <span>5 {isComicBookStyle ? "scenes" : "pages"} (6 tokens)</span>
+                  <span>20 {isComicBookStyle ? "scenes" : "pages"} (21 tokens)</span>
                 </div>
                 <p className="text-xs text-text-muted mt-2">
-                  Cost: 1 token for cover + {pageCount} tokens for interior pages = {calculateTokenCost()} tokens total
+                  {isComicBookStyle
+                    ? `Comic books: ${pageCount} scenes will be grouped into panels on fewer physical pages. Token cost based on physical pages.`
+                    : `Cost: 1 token for cover + ${pageCount} tokens for interior pages = ${calculateTokenCost()} tokens total`}
                 </p>
               </div>
+
+              {/* Your Crew - Above story description */}
+              {orderedCharacterIds.length > 0 && (
+                <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mt-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <label className="text-white font-bold">Your Crew</label>
+                    <span className="text-xs text-text-muted">(max 5 sent per page)</span>
+                  </div>
+                  <p className="text-sm text-text-muted mb-4">
+                    Use #1, #2, etc. in your description to reference your crew members.
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    {getSelectedCharactersInOrder().slice(0, 5).map((char, idx) => {
+                      const refId = `#${idx + 1}`;
+                      const crewRefId = `#C${String(idx + 1).padStart(2, "0")}`;
+                      const isLinked = isReferenceLinked(refId) || isReferenceLinked(crewRefId) || isReferenceLinked(`#C${idx + 1}`);
+                      return (
+                        <div
+                          key={char.id}
+                          className={`relative group w-24 h-24 rounded-xl overflow-hidden border-2 bg-brand-dark transition-all cursor-pointer ${
+                            isLinked ? "border-accent-gold ring-2 ring-accent-gold/30" : "border-accent-gold/50 hover:border-accent-gold"
+                          }`}
+                          onClick={() => setCurrentStep("crew")}
+                        >
+                          {char.generated_image_url || char.original_photo_url ? (
+                            <img
+                              src={char.generated_image_url || char.original_photo_url || ""}
+                              alt={char.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-3xl text-text-muted">
+                              {char.name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          {/* Character badge - gold if linked */}
+                          <div className={`absolute top-1 left-1 text-xs font-bold px-1.5 py-0.5 rounded ${
+                            isLinked ? "bg-accent-gold text-brand-dark" : "bg-brand-purple-muted text-white"
+                          }`}>
+                            #{idx + 1}
+                          </div>
+                          {/* Edit icon on hover */}
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
+                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                          </div>
+                          {/* Linked indicator */}
+                          {isLinked && (
+                            <div className="absolute top-1 right-1 w-5 h-5 bg-accent-gold rounded-full flex items-center justify-center">
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="text-brand-dark">
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                            </div>
+                          )}
+                          {/* Name label */}
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-2 py-1">
+                            <span className="text-white text-xs font-medium truncate block">{char.name}</span>
+                          </div>
+                          {/* Warning if no image */}
+                          {!char.generated_image_url && !char.original_photo_url && (
+                            <div className="absolute inset-0 bg-red-500/20 flex items-center justify-center">
+                              <span className="text-red-400 text-xs font-bold">No photo</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {orderedCharacterIds.length > 5 && (
+                      <div className="flex items-center text-xs text-text-muted">
+                        +{orderedCharacterIds.length - 5} more (only first 5 sent to AI)
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-xs text-text-muted mt-3">
+                    Click any character to edit your crew
+                  </p>
+                </div>
+              )}
 
               {/* Story Description with Reference Insertion */}
               <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mt-6">
@@ -2830,87 +2936,11 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 </p>
               </div>
 
-              {/* Reference Images Gallery - Below description for easy reference */}
+              {/* Scene References - Below description */}
               <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mt-6">
-                <label className="block text-white font-bold mb-3">
-                  Reference Images <span className="text-text-muted font-normal">(optional)</span>
-                </label>
-                <p className="text-sm text-text-muted mb-4">
-                  Use these IDs in your description above. Images linked in the description will be highlighted in gold.
-                </p>
-
-                {/* Crew photos as references */}
-                {orderedCharacterIds.length > 0 && (
-                  <div className="mb-4">
-                    <label className="text-xs text-text-muted uppercase tracking-wide mb-2 block">Your Crew (max 5 sent per page)</label>
-                    <div className="flex flex-wrap gap-3">
-                      {getSelectedCharactersInOrder().slice(0, 5).map((char, idx) => {
-                        const refId = `#${idx + 1}`;
-                        const crewRefId = `#C${String(idx + 1).padStart(2, "0")}`;
-                        const isLinked = isReferenceLinked(refId) || isReferenceLinked(crewRefId) || isReferenceLinked(`#C${idx + 1}`);
-                        return (
-                          <div
-                            key={char.id}
-                            className={`relative group w-24 h-24 rounded-xl overflow-hidden border-2 bg-brand-dark transition-all ${
-                              isLinked ? "border-accent-gold ring-2 ring-accent-gold/30" : "border-accent-gold/50"
-                            }`}
-                          >
-                            {char.generated_image_url || char.original_photo_url ? (
-                              <img
-                                src={char.generated_image_url || char.original_photo_url || ""}
-                                alt={char.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-3xl text-text-muted">
-                                {char.name.charAt(0).toUpperCase()}
-                              </div>
-                            )}
-                            {/* Character badge - gold if linked */}
-                            <div className={`absolute top-1 left-1 text-xs font-bold px-1.5 py-0.5 rounded ${
-                              isLinked ? "bg-accent-gold text-brand-dark" : "bg-brand-purple-muted text-white"
-                            }`}>
-                              #{idx + 1}
-                            </div>
-                            {/* Linked indicator */}
-                            {isLinked && (
-                              <div className="absolute top-1 right-1 w-5 h-5 bg-accent-gold rounded-full flex items-center justify-center">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="text-brand-dark">
-                                  <polyline points="20 6 9 17 4 12" />
-                                </svg>
-                              </div>
-                            )}
-                            {/* Name label */}
-                            <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-2 py-1">
-                              <span className="text-white text-xs font-medium truncate block">{char.name}</span>
-                            </div>
-                            {/* Warning if no image */}
-                            {!char.generated_image_url && !char.original_photo_url && (
-                              <div className="absolute inset-0 bg-red-500/20 flex items-center justify-center">
-                                <span className="text-red-400 text-xs font-bold">No photo</span>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                      {orderedCharacterIds.length > 5 && (
-                        <div className="flex items-center text-xs text-text-muted">
-                          +{orderedCharacterIds.length - 5} more (only first 5 sent to AI)
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Divider if crew exists */}
-                {orderedCharacterIds.length > 0 && (
-                  <div className="border-t border-brand-purple-muted my-4" />
-                )}
-
-                {/* Additional reference images - ALWAYS show upload option */}
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs text-text-muted uppercase tracking-wide">
-                    Scene References
+                  <label className="text-white font-bold">
+                    Scene References <span className="text-text-muted font-normal">(optional)</span>
                   </label>
                   <span className={`text-xs font-medium px-2 py-0.5 rounded ${
                     referenceImages.length >= getMaxReferenceImages(pageCount)
@@ -3583,8 +3613,15 @@ Use #01, #02 etc. to reference your uploaded images.`}
                     <div className="flex items-center gap-6">
                       <div className="text-center">
                         <p className="text-2xl font-black text-white">{scriptPages.length}</p>
-                        <p className="text-xs text-text-muted">Pages</p>
+                        <p className="text-xs text-text-muted">{isComicBookStyle ? "Scenes" : "Pages"}</p>
                       </div>
+                      {/* Show physical pages count for comic books */}
+                      {isComicBookStyle && physicalPageCount && (
+                        <div className="text-center">
+                          <p className="text-2xl font-black text-accent-teal">{physicalPageCount}</p>
+                          <p className="text-xs text-text-muted">Book Pages</p>
+                        </div>
+                      )}
                       <div className="text-center">
                         <p className="text-2xl font-black text-accent-gold">
                           {scriptPages.filter(p => p.isApproved).length}
@@ -3620,29 +3657,74 @@ Use #01, #02 etc. to reference your uploaded images.`}
                     </div>
                   </div>
 
-                  {/* Page Cards */}
+                  {/* Page Cards - with comic book panel grouping support */}
                   <div className="space-y-4">
-                    {scriptPages.map((page, index) => (
-                      <div
-                        key={page.id}
-                        className={`bg-brand-purple-light border-2 rounded-2xl overflow-hidden transition-colors ${
-                          page.isApproved
-                            ? "border-accent-gold/50"
-                            : "border-brand-purple-muted"
-                        }`}
-                      >
-                        {/* Page Header */}
-                        <div className="flex items-center justify-between p-4 bg-brand-dark/50">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${
-                              page.isApproved ? "bg-accent-gold text-brand-dark" : "bg-brand-purple-muted text-white"
-                            }`}>
-                              {page.pageNumber === 0 ? "📖" : page.pageNumber}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs text-text-muted">
-                                {page.pageNumber === 0 ? "Cover" : `Page ${page.pageNumber}`}
-                              </p>
+                    {/* Comic book panel grouping colors */}
+                    {(() => {
+                      // Create a map of page number to group info for comic books
+                      const pageGroupMap = new Map<number, { groupIndex: number; panelCount: number; isFirstInGroup: boolean }>();
+                      if (isComicBookStyle && panelGroups.length > 0) {
+                        panelGroups.forEach((group, groupIndex) => {
+                          group.scriptPageNumbers.forEach((pageNum, idx) => {
+                            pageGroupMap.set(pageNum, {
+                              groupIndex,
+                              panelCount: group.panelCount,
+                              isFirstInGroup: idx === 0
+                            });
+                          });
+                        });
+                      }
+                      // Panel group colors for visual distinction
+                      const groupColors = [
+                        "border-l-blue-500",
+                        "border-l-green-500",
+                        "border-l-purple-500",
+                        "border-l-orange-500",
+                        "border-l-pink-500",
+                        "border-l-cyan-500",
+                        "border-l-yellow-500",
+                        "border-l-red-500",
+                      ];
+
+                      return scriptPages.map((page, index) => {
+                        const groupInfo = pageGroupMap.get(page.pageNumber);
+                        const groupColor = groupInfo ? groupColors[groupInfo.groupIndex % groupColors.length] : "";
+                        const showGroupHeader = isComicBookStyle && groupInfo?.isFirstInGroup;
+
+                        return (
+                          <div key={page.id}>
+                            {/* Panel group header for comic books */}
+                            {showGroupHeader && (
+                              <div className={`mb-2 flex items-center gap-2 ${groupColor.replace("border-l-", "text-")}`}>
+                                <div className="h-px flex-1 bg-current opacity-30" />
+                                <span className="text-sm font-bold">
+                                  Book Page {(groupInfo?.groupIndex || 0) + 1}
+                                  <span className="text-text-muted font-normal ml-2">
+                                    ({groupInfo?.panelCount} {groupInfo?.panelCount === 1 ? "panel" : "panels"})
+                                  </span>
+                                </span>
+                                <div className="h-px flex-1 bg-current opacity-30" />
+                              </div>
+                            )}
+                            <div
+                              className={`bg-brand-purple-light border-2 rounded-2xl overflow-hidden transition-colors ${
+                                page.isApproved
+                                  ? "border-accent-gold/50"
+                                  : "border-brand-purple-muted"
+                              } ${isComicBookStyle && groupInfo ? `border-l-4 ${groupColor}` : ""}`}
+                            >
+                              {/* Page Header */}
+                              <div className="flex items-center justify-between p-4 bg-brand-dark/50">
+                                <div className="flex items-center gap-3">
+                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${
+                                    page.isApproved ? "bg-accent-gold text-brand-dark" : "bg-brand-purple-muted text-white"
+                                  }`}>
+                                    {page.pageNumber === 0 ? "📖" : page.pageNumber}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-xs text-text-muted">
+                                      {page.pageNumber === 0 ? "Cover" : isComicBookStyle ? `Scene ${page.pageNumber}` : `Page ${page.pageNumber}`}
+                                    </p>
                               {/* Inline editable title */}
                               {editingTitlePageId === page.id ? (
                                 <div className="flex items-center gap-2">
@@ -4033,7 +4115,10 @@ Use #01, #02 etc. to reference your uploaded images.`}
                           </div>
                         )}
                       </div>
-                    ))}
+                    </div>
+                        );
+                      });
+                    })()}
                   </div>
 
                   {/* Summary */}
@@ -4111,127 +4196,43 @@ Use #01, #02 etc. to reference your uploaded images.`}
                 </div>
               )}
 
-              {/* Pre-generation Summary */}
+              {/* Pre-generation Confirmation */}
               {!isCreatingBook && !bookCreationError && (
-                <>
-                  {/* Book Summary */}
-                  <div className="bg-brand-purple-light border border-brand-purple-muted rounded-3xl p-6 mb-6">
-                    <h3 className="text-xl font-black text-white mb-6">Your Book</h3>
-
-                    {/* Title & Style */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                      <div className="bg-brand-dark rounded-xl p-4">
-                        <label className="text-xs text-text-muted uppercase tracking-wide">Title</label>
-                        <p className="text-white font-bold text-lg mt-1">{bookTitle}</p>
-                      </div>
-                      <div className="bg-brand-dark rounded-xl p-4">
-                        <label className="text-xs text-text-muted uppercase tracking-wide">Art Style</label>
-                        <p className="text-white font-bold text-lg mt-1">
-                          {selectedStyle === "custom"
-                            ? "🎨 Custom Style"
-                            : `🎨 ${artStyles.find(s => s.id === selectedStyle)?.name || "Not selected"}`
-                          }
-                        </p>
-                      </div>
+                <div className="max-w-md mx-auto">
+                  {/* Token Cost - Simplified */}
+                  <div className="bg-gradient-to-br from-accent-gold/20 to-accent-gold/5 border border-accent-gold/30 rounded-3xl p-8 mb-6 text-center">
+                    <div className="w-20 h-20 bg-accent-gold/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 6v6l4 2" />
+                      </svg>
                     </div>
-
-                    {/* Script Pages Preview */}
-                    <div className="mb-6">
-                      <label className="text-xs text-text-muted uppercase tracking-wide mb-3 block">
-                        Script ({scriptPages.length} pages)
-                      </label>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                        {scriptPages.slice(0, 8).map(page => (
-                          <div key={page.id} className="bg-brand-dark rounded-lg p-2">
-                            <div className="text-accent-gold text-xs font-bold mb-1">
-                              {page.pageNumber === 0 ? "Cover" : `Page ${page.pageNumber}`}
-                            </div>
-                            <div className="text-white text-xs truncate">{page.title}</div>
-                          </div>
-                        ))}
-                        {scriptPages.length > 8 && (
-                          <div className="bg-brand-dark rounded-lg p-2 flex items-center justify-center">
-                            <span className="text-text-muted text-xs">+{scriptPages.length - 8} more</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Crew */}
-                    <div className="mb-6">
-                      <label className="text-xs text-text-muted uppercase tracking-wide mb-3 block">Crew ({orderedCharacterIds.length} characters)</label>
-                      <div className="flex flex-wrap gap-3">
-                        {getSelectedCharactersInOrder().map((char, index) => (
-                          <div key={char.id} className="flex items-center gap-2 bg-brand-dark rounded-full pl-1 pr-3 py-1">
-                            <div className="w-8 h-8 rounded-full overflow-hidden bg-brand-purple-muted">
-                              {char.generated_image_url || char.original_photo_url ? (
-                                <img
-                                  src={char.generated_image_url || char.original_photo_url || ""}
-                                  alt={char.name}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-xs text-text-muted font-bold">
-                                  {char.name.charAt(0)}
-                                </div>
-                              )}
-                            </div>
-                            <span className="text-white text-sm font-medium">{char.name}</span>
-                            <span className="text-accent-gold text-xs font-bold">#{index + 1}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                    <h3 className="text-2xl font-black text-white mb-2">Confirm Generation</h3>
+                    <p className="text-text-muted mb-4">This will use</p>
+                    <div className="text-5xl font-black text-accent-gold mb-2">{scriptPages.length}</div>
+                    <p className="text-text-muted">tokens</p>
                   </div>
 
-                  {/* Token Cost */}
-                  <div className="bg-gradient-to-br from-accent-gold/20 to-accent-gold/5 border border-accent-gold/30 rounded-3xl p-6 mb-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-xl font-black text-white">Generation Cost</h3>
-                      <div className="flex items-center gap-2 bg-brand-dark px-4 py-2 rounded-full">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent-gold">
-                          <circle cx="12" cy="12" r="10" />
-                          <path d="M12 6v6l4 2" />
-                        </svg>
-                        <span className="text-accent-gold font-black text-xl">{scriptPages.length} tokens</span>
-                      </div>
-                    </div>
-                    <div className="space-y-2 text-sm">
-                      <div className="flex justify-between text-text-muted">
-                        <span>Cover page</span>
-                        <span>1 token</span>
-                      </div>
-                      <div className="flex justify-between text-text-muted">
-                        <span>Interior pages ({scriptPages.length - 1} pages)</span>
-                        <span>{scriptPages.length - 1} tokens</span>
-                      </div>
-                      <div className="border-t border-brand-purple-muted pt-2 mt-2 flex justify-between text-white font-bold">
-                        <span>Total</span>
-                        <span>{scriptPages.length} tokens</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Generate Button */}
-                  <div className="text-center">
+                  {/* Action Buttons */}
+                  <div className="flex flex-col gap-3">
                     <button
                       onClick={createBookAndGenerate}
                       disabled={isCreatingBook}
-                      className="bg-accent-gold text-brand-dark font-extrabold px-12 py-5 rounded-full text-xl hover:bg-accent-gold-light transition-colors inline-flex items-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full bg-accent-gold text-brand-dark font-extrabold py-4 rounded-full text-lg hover:bg-accent-gold-light transition-colors inline-flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                       </svg>
                       Generate My Book
                     </button>
-                    <p className="text-text-muted text-sm mt-4">
-                      This will generate {scriptPages.length} images using {scriptPages.length} tokens.
-                    </p>
-                    <p className="text-text-muted text-xs mt-2">
-                      You&apos;ll be redirected to My Books to watch your book generate in real-time.
-                    </p>
+                    <button
+                      onClick={prevStep}
+                      className="w-full bg-brand-dark border border-brand-purple-muted text-white font-bold py-4 rounded-full text-lg hover:bg-brand-purple-muted transition-colors"
+                    >
+                      Go Back
+                    </button>
                   </div>
-                </>
+                </div>
               )}
             </div>
           )}

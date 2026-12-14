@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getOpenAI, artStylePrompts } from "@/lib/openai";
-import { GENERATION_CONFIG, type PageStatus, type CharacterSnapshot } from "@/lib/types";
+import { GENERATION_CONFIG, type PageStatus, type CharacterSnapshot, type ComicPanelGroup } from "@/lib/types";
 import { generateWorkerId, generateGenerationId, calculatePagesToTrigger } from "@/lib/generation-manager";
 import { startGenerationLog, completeGenerationLog, failGenerationLog } from "@/lib/generation-logs";
 import { checkSpendingAllowed, checkAndSendSpendingAlert } from "@/lib/spending-check";
 import { sendBookCompletionEmail, isEmailConfigured } from "@/lib/email";
 import { getDefaultHeightFromAge } from "@/lib/book-blueprints";
 import { downloadImage, type ProcessedImage } from "@/lib/image-processing";
+import { isComicBookStyle, buildComicPanelPrompt } from "@/lib/art-styles";
 
 interface ScriptPage {
   pageNumber: number;
@@ -51,6 +52,9 @@ interface CustomBookMetadata {
   // Editor additions
   pendingEditInstructions?: Record<string, string>;
   pendingNewReferenceImages?: Record<string, ReferenceImage[]>;
+  // Comic book panel groupings
+  panelGroups?: ComicPanelGroup[];
+  physicalPageCount?: number;
 }
 
 /**
@@ -271,11 +275,42 @@ export async function POST(request: NextRequest) {
       })
       .eq("id", bookId);
 
-    // Find the script page
-    const scriptPage = metadata.script.find((p) => p.pageNumber === pageStatus.pageNumber);
-    if (!scriptPage) {
-      throw new Error(`Script page ${pageStatus.pageNumber} not found`);
+    // Check if this is a comic book with panel groupings
+    const isComic = isComicBookStyle(metadata.artStyle) && metadata.panelGroups && metadata.panelGroups.length > 0;
+
+    // For comic books, find the panel group for this physical page
+    // For regular books, just find the script page
+    let scriptPages: ScriptPage[];
+    let panelGroup: ComicPanelGroup | undefined;
+
+    if (isComic && metadata.panelGroups) {
+      // Find the panel group for this physical page number
+      panelGroup = metadata.panelGroups.find((g) => g.physicalPageNumber === pageStatus.pageNumber);
+      if (!panelGroup) {
+        throw new Error(`Panel group for physical page ${pageStatus.pageNumber} not found`);
+      }
+
+      // Gather all script pages in this panel group
+      scriptPages = panelGroup.scriptPageNumbers
+        .map((scriptPageNum) => metadata.script.find((p) => p.pageNumber === scriptPageNum))
+        .filter((p): p is ScriptPage => p !== undefined);
+
+      if (scriptPages.length === 0) {
+        throw new Error(`No script pages found for panel group ${pageStatus.pageNumber}`);
+      }
+
+      console.log(`[custom-story/generate-page] Comic book: physical page ${pageStatus.pageNumber} has ${scriptPages.length} panels (scenes: ${panelGroup.scriptPageNumbers.join(", ")})`);
+    } else {
+      // Regular book: single script page
+      const scriptPage = metadata.script.find((p) => p.pageNumber === pageStatus.pageNumber);
+      if (!scriptPage) {
+        throw new Error(`Script page ${pageStatus.pageNumber} not found`);
+      }
+      scriptPages = [scriptPage];
     }
+
+    // For single-page operations, use the first (and only) script page
+    const primaryScriptPage = scriptPages[0];
 
     // Start logging
     const logResult = await startGenerationLog({
@@ -394,7 +429,7 @@ NEVER change a character's hair color, eye color, or skin tone between pages.
     // Build reference images section if any - only include refs mentioned in this page
     let referenceSection = "";
     const mentionedInPage = (metadata.referenceImages || []).filter(
-      ref => scriptPage.imageDescription?.toUpperCase().includes(ref.id.toUpperCase())
+      ref => primaryScriptPage.imageDescription?.toUpperCase().includes(ref.id.toUpperCase())
     );
     if (mentionedInPage.length > 0) {
       referenceSection = `
@@ -414,10 +449,14 @@ ${mentionedInPage.map((ref) => `- ${ref.id}: "${ref.displayName || ref.name}" - 
 `;
     }
 
-    const prompt = isCover
-      ? `# CUSTOM CHILDREN'S BOOK COVER
+    // Build the prompt - different for comic books vs regular books
+    let prompt: string;
 
-Create a professional children's book cover illustration.
+    if (isCover) {
+      // Cover prompt (same for both comic and regular)
+      prompt = `# ${isComic ? "COMIC BOOK" : "CUSTOM CHILDREN'S BOOK"} COVER
+
+Create a professional ${isComic ? "comic book" : "children's book"} cover illustration.
 
 ## BOOK TITLE (MUST APPEAR ON COVER)
 
@@ -425,13 +464,13 @@ Create a professional children's book cover illustration.
 
 The title MUST be:
 - Prominently displayed at the TOP of the cover
-- Large, decorative, child-friendly font
+- ${isComic ? "Bold, dynamic comic-style lettering with outlines" : "Large, decorative, child-friendly font"}
 - Clearly readable against the background
 - Styled to match the illustration aesthetic
 
 ## SCENE DESCRIPTION
 
-${scriptPage.imageDescription}
+${primaryScriptPage.imageDescription}
 ${characterSection}${referenceSection}
 ## ART STYLE
 
@@ -452,9 +491,9 @@ The scene content comes ONLY from the story description above.
 2. Feature the main characters in exciting, inviting poses
 3. Each character drawn at their CORRECT height based on their age
 4. Maintain exact appearance (hair, eyes, skin) for each character
-5. Use warm, friendly colors suitable for ages 4-10
+5. ${isComic ? "Bold black outlines, dynamic comic book energy" : "Use warm, friendly colors suitable for ages 4-10"}
 6. Create a sense of wonder and adventure
-7. High quality, professional children's book cover illustration
+7. High quality, professional ${isComic ? "comic book" : "children's book"} cover illustration
 
 ## ⚠️ SAFE MARGINS FOR PRINTING
 
@@ -472,14 +511,60 @@ The user has requested specific changes. These take PRIORITY over the original d
 
 **"${editInstructions}"**
 
-Apply these edits while maintaining character consistency and style.` : ""}`
-      : `# CUSTOM CHILDREN'S BOOK ILLUSTRATION — PAGE ${pageStatus.pageNumber}
+Apply these edits while maintaining character consistency and style.` : ""}`;
+    } else if (isComic && panelGroup && panelGroup.panelCount > 0) {
+      // Comic book interior page with panel grouping
+      const panelLayoutPrompt = buildComicPanelPrompt(
+        panelGroup.panelCount,
+        scriptPages.map((sp) => ({
+          sceneNumber: sp.pageNumber,
+          imageDescription: sp.imageDescription,
+          storyText: sp.storyText,
+        }))
+      );
+
+      prompt = `# COMIC BOOK PAGE ${pageStatus.pageNumber}
+
+Create a comic book page with ${panelGroup.panelCount} panel${panelGroup.panelCount > 1 ? "s" : ""}.
+
+${panelLayoutPrompt}
+${characterSection}${referenceSection}
+## ART STYLE
+
+${stylePrompt}
+${styleNegativePrompt ? `\nAVOID: ${styleNegativePrompt}` : ""}
+
+## CHARACTER HEIGHT REMINDER
+
+${orderedCharacters.map((c) => {
+  const age = c.age;
+  const heightDesc = getHeightDescription(age, c.height_cm);
+  const ageCategory = getAgeCategory(age);
+  return `⚠️ "${c.name}" is ${age !== null && age !== undefined ? `${age} years old` : "an adult"} (${ageCategory}) — draw them at ${heightDesc.toUpperCase()}`;
+}).join("\n")}
+
+## OUTPUT
+
+A complete comic book page with ${panelGroup.panelCount} distinct panel${panelGroup.panelCount > 1 ? "s" : ""}.
+${panelGroup.panelCount > 1 ? "Each panel clearly separated by thick black borders with white gutters." : "Full-bleed comic illustration with optional panel border."}
+Include speech bubbles, sound effects, and motion lines as appropriate.${editInstructions ? `
+
+## ⚠️ EDIT INSTRUCTIONS (PRIORITY)
+
+The user has requested specific changes. These take PRIORITY over the original description:
+
+**"${editInstructions}"**
+
+Apply these edits while maintaining character consistency and style.` : ""}`;
+    } else {
+      // Regular book interior page (non-comic)
+      prompt = `# CUSTOM CHILDREN'S BOOK ILLUSTRATION — PAGE ${pageStatus.pageNumber}
 
 Create a children's book illustration for this page.
 
 ## SCENE DESCRIPTION
 
-${scriptPage.imageDescription}
+${primaryScriptPage.imageDescription}
 ${characterSection}${referenceSection}
 ## ART STYLE
 
@@ -537,6 +622,7 @@ The user has requested specific changes. These take PRIORITY over the original d
 **"${editInstructions}"**
 
 Apply these edits while maintaining character consistency and style.` : ""}`;
+    }
 
     // === COMPREHENSIVE GENERATION LOGGING ===
     console.log(`\n${"=".repeat(60)}`);
@@ -547,15 +633,27 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
     console.log(`  Book ID: ${bookId}`);
     console.log(`  Book Title: ${metadata.bookTitle}`);
     console.log(`  Art Style: ${metadata.artStyle}`);
+    console.log(`  Is Comic Book: ${isComic}`);
     console.log(`  Is Cover: ${isCover}`);
     console.log(`  Edit Instructions: ${editInstructions || "(none)"}`);
     console.log(`  Is Regeneration: ${!!editInstructions}`);
 
-    console.log(`\n[SCRIPT PAGE]`);
-    console.log(`  Page Number: ${scriptPage.pageNumber}`);
-    console.log(`  Title: ${scriptPage.title}`);
-    console.log(`  Story Text: ${scriptPage.storyText?.substring(0, 100)}...`);
-    console.log(`  Image Description: ${scriptPage.imageDescription?.substring(0, 200)}...`);
+    if (isComic && panelGroup) {
+      console.log(`\n[COMIC PANEL GROUP]`);
+      console.log(`  Physical Page: ${panelGroup.physicalPageNumber}`);
+      console.log(`  Panel Count: ${panelGroup.panelCount}`);
+      console.log(`  Script Pages: ${panelGroup.scriptPageNumbers.join(", ")}`);
+      console.log(`  Scenes to render: ${scriptPages.length}`);
+    }
+
+    console.log(`\n[SCRIPT PAGE${isComic ? "S" : ""}]`);
+    scriptPages.forEach((sp, idx) => {
+      console.log(`  ${isComic ? `Panel ${idx + 1} - ` : ""}Page Number: ${sp.pageNumber}`);
+      console.log(`  Title: ${sp.title}`);
+      console.log(`  Story Text: ${sp.storyText?.substring(0, 100)}...`);
+      console.log(`  Image Description: ${sp.imageDescription?.substring(0, 200)}...`);
+      if (isComic && idx < scriptPages.length - 1) console.log(`  ---`);
+    });
 
     console.log(`\n[CHARACTERS - ${orderedCharacters.length} total]`);
     orderedCharacters.forEach((char, i) => {
@@ -628,7 +726,7 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
 
     // Find reference images mentioned in this page's imageDescription
     const mentionedRefIds = new Set<string>();
-    const pageImageDesc = scriptPage.imageDescription || "";
+    const pageImageDesc = primaryScriptPage.imageDescription || "";
     const refMatches = pageImageDesc.match(/#\d{1,2}/g) || [];
     refMatches.forEach((match) => mentionedRefIds.add(match.toUpperCase()));
 
@@ -771,6 +869,12 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
       setTimeout(() => reject(new Error(`OpenAI timeout after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS);
     });
 
+    // Choose image size:
+    // - Comic books: portrait (1024x1536) for vertical panel layouts
+    // - Regular books: landscape (1536x1024) for story illustrations
+    const imageSize = isComic && !isCover ? "1024x1536" : "1536x1024";
+    console.log(`[custom-story/generate-page] Image size: ${imageSize} (${isComic ? "comic book" : "regular book"})`);
+
     // Use images.edit if we have character images, otherwise fall back to generate
     let response;
     if (imageFiles.length > 0) {
@@ -781,7 +885,7 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
           image: imageFiles,
           prompt,
           n: 1,
-          size: "1536x1024", // Always landscape for consistency
+          size: imageSize as "1536x1024" | "1024x1536",
         }),
         timeoutPromise,
       ]);
@@ -792,7 +896,7 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
           model: "gpt-image-2.5-sunburst",
           prompt,
           n: 1,
-          size: "1536x1024", // Always landscape for consistency
+          size: imageSize as "1536x1024" | "1024x1536",
           quality: "high",
           output_format: "png",
         }),
@@ -860,7 +964,7 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
     // Add to preview_pages
     const updatedPreviews = [
       ...latestPreviews.filter((p) => p.page_number !== pageStatus.pageNumber),
-      { page_number: pageStatus.pageNumber, url: imageUrl, title: scriptPage.title },
+      { page_number: pageStatus.pageNumber, url: imageUrl, title: primaryScriptPage.title },
     ].sort((a, b) => a.page_number - b.page_number);
 
     // Check if all pages are complete (based on our local calculation)
@@ -934,7 +1038,7 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
       await completeGenerationLog(logId, {
         tokens_used: 1,
         output_url: imageUrl,
-        image_size: "1536x1024",
+        image_size: imageSize,
       });
     }
 

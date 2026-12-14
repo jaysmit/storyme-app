@@ -100,6 +100,21 @@ export interface ScriptPageContent {
   storyText: string;
 }
 
+// Comic book panel grouping
+export interface ComicPanelGroup {
+  physicalPageNumber: number;
+  scriptPageNumbers: number[];
+  panelCount: number;
+  groupingReason?: string;
+}
+
+// Extended result for comic book scripts
+export interface ComicScriptResult {
+  pages: ScriptPageContent[];
+  panelGroups?: ComicPanelGroup[];
+  physicalPageCount?: number;
+}
+
 // Reference image types for script generation
 interface ReferenceImageInfo {
   id: string;
@@ -112,7 +127,13 @@ interface CrewReference {
   type: string;
 }
 
+// Check if art style is comic book
+function isComicBookStyle(artStyle: string): boolean {
+  return artStyle.toLowerCase().includes("comic");
+}
+
 // Generate a full story script from user description
+// For comic-book style, also generates panel groupings
 export async function generateStoryScript(params: {
   title: string;
   description: string;
@@ -132,7 +153,7 @@ export async function generateStoryScript(params: {
   lessonMoral?: string;
   includeDialogue?: boolean;
   avoidTopics?: string;
-}): Promise<ScriptPageContent[]> {
+}): Promise<ComicScriptResult> {
   const openai = getOpenAI();
 
   const characterNames = params.characters.map(c => c.name).join(", ");
@@ -239,7 +260,101 @@ export async function generateStoryScript(params: {
     }
   }
 
-  const prompt = `You are a children's book author. Create a complete story script for a ${params.pageCount}-page picture book.
+  const isComic = isComicBookStyle(params.artStyle);
+
+  // Comic-specific text formatting
+  let comicTextInstructions = "";
+  if (isComic) {
+    comicTextInstructions = `
+COMIC BOOK WRITING STYLE (REQUIRED):
+- Use SHORT, PUNCHY dialogue - comic speech bubbles must be brief
+- Include COMIC SOUND EFFECTS where appropriate (POW!, WHOOSH!, CRASH!, ZAP!, etc.)
+- Focus on ACTION and REACTIONS - show don't tell
+- Write expressive character reactions ("Wow!", "Oh no!", "Let's go!")
+- Keep narration CONCISE - think caption boxes, not paragraphs
+- Each scene should have clear visual ACTION that can be drawn
+
+NOTE: For comic books, "pages" means STORY SCENES (panels), not physical book pages.
+Multiple scenes will be grouped into comic panels on each physical page.
+`;
+  }
+
+  // Comic panel grouping instructions
+  let panelGroupingInstructions = "";
+  let jsonFormat = "";
+
+  if (isComic) {
+    panelGroupingInstructions = `
+PANEL GROUPING (COMIC BOOKS ONLY):
+After creating the story scenes, you must also create panel groupings.
+Group consecutive scenes into physical book pages based on:
+- Narrative pacing (dramatic moments get full pages)
+- Scene continuity (related actions grouped together)
+- Dialogue flow (conversations stay together)
+- Action sequences (quick actions in multiple panels)
+- Emotional significance (important moments get emphasis)
+
+RULES:
+- 1-4 panels (scenes) per physical page
+- Full-page panels for dramatic/important moments
+- Multi-panel pages for sequential actions or dialogue
+- Scenes MUST stay in chronological order
+- Every scene must be included exactly once
+- Cover (scene 0) is always its own physical page
+`;
+
+    jsonFormat = `
+Respond with ONLY a JSON object in this exact format:
+{
+  "pages": [
+    {
+      "pageNumber": 0,
+      "title": "${params.letAIDecideTitle ? "Your Created Book Title Here" : "Cover Title"}",
+      "imageDescription": "Detailed description of the cover image...",
+      "storyText": ""
+    },
+    {
+      "pageNumber": 1,
+      "title": "Scene Title",
+      "imageDescription": "Detailed description with action, expressions, comic elements...",
+      "storyText": "Short punchy dialogue or narration with sound effects..."
+    }
+  ],
+  "panelGroups": [
+    {
+      "physicalPageNumber": 0,
+      "scriptPageNumbers": [0],
+      "panelCount": 1,
+      "groupingReason": "Cover - full page"
+    },
+    {
+      "physicalPageNumber": 1,
+      "scriptPageNumbers": [1, 2],
+      "panelCount": 2,
+      "groupingReason": "Opening scenes grouped for pacing"
+    }
+  ]
+}`;
+  } else {
+    jsonFormat = `
+Respond with ONLY a JSON array in this exact format:
+[
+  {
+    "pageNumber": 0,
+    "title": "${params.letAIDecideTitle ? "Your Created Book Title Here" : "Cover Title"}",
+    "imageDescription": "Detailed description of the cover image...",
+    "storyText": ""
+  },
+  {
+    "pageNumber": 1,
+    "title": "Chapter Title",
+    "imageDescription": "Detailed description of this page's illustration...",
+    "storyText": "The story text that appears on this page..."
+  }
+]`;
+  }
+
+  const prompt = `You are a children's book author. Create a complete story script for a ${params.pageCount}-${isComic ? "scene" : "page"} ${isComic ? "comic book" : "picture book"}.
 
 BOOK DETAILS:
 ${titleInstruction}
@@ -256,33 +371,19 @@ TEXT FORMATTING:
 - Text Length: ${textLengthInstruction}
 - Reading Level: ${readingAgeInstruction}
 - Writing Style: ${writingStyleInstruction}${toneMoodSection}${lessonSection}${dialogueSection}${avoidSection}
-
+${comicTextInstructions}
 INSTRUCTIONS:
-1. Create exactly ${params.pageCount + 1} pages (including cover as page 0)
-2. Page 0 is the COVER - ${params.letAIDecideTitle ? "use your created title as the page title, " : ""}no story text, just an exciting image description featuring the main characters and title
-3. Pages 1-${params.pageCount} tell the complete story with beginning, middle, and end
-4. Each page needs:
-   - A descriptive title (2-5 words)${params.letAIDecideTitle ? " - For page 0, this should be the book's main title you've created" : ""}
+1. Create exactly ${params.pageCount + 1} ${isComic ? "scenes" : "pages"} (including cover as ${isComic ? "scene" : "page"} 0)
+2. ${isComic ? "Scene" : "Page"} 0 is the COVER - ${params.letAIDecideTitle ? "use your created title as the page title, " : ""}no story text, just an exciting image description featuring the main characters and title
+3. ${isComic ? "Scenes" : "Pages"} 1-${params.pageCount} tell the complete story with beginning, middle, and end
+4. Each ${isComic ? "scene" : "page"} needs:
+   - A descriptive title (2-5 words)${params.letAIDecideTitle ? ` - For ${isComic ? "scene" : "page"} 0, this should be the book's main title you've created` : ""}
    - A detailed image description (what the illustrator should draw - be specific about character positions, expressions, settings, lighting, mood)
    - Story text following the TEXT FORMATTING requirements above
 5. Make sure ALL characters appear in the story naturally
 6. The story should be heartwarming, age-appropriate, and have a satisfying conclusion
-
-Respond with ONLY a JSON array in this exact format:
-[
-  {
-    "pageNumber": 0,
-    "title": "${params.letAIDecideTitle ? "Your Created Book Title Here" : "Cover Title"}",
-    "imageDescription": "Detailed description of the cover image...",
-    "storyText": ""
-  },
-  {
-    "pageNumber": 1,
-    "title": "Chapter Title",
-    "imageDescription": "Detailed description of this page's illustration...",
-    "storyText": "The story text that appears on this page..."
-  }
-]`;
+${panelGroupingInstructions}
+${jsonFormat}`;
 
   const response = await openai.chat.completions.create({
     model: "gpt-4o",
@@ -305,30 +406,54 @@ Respond with ONLY a JSON array in this exact format:
   // Parse JSON, removing any markdown code blocks if present
   const cleanContent = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
 
+  // Post-process: Fix capitalization issues (capitals after commas should be lowercase)
+  // Only capitalize after: . ! ? and at start of text
+  const fixCapitalization = (text: string): string => {
+    if (!text) return text;
+
+    // Split into sentences first to preserve proper sentence capitalization
+    // Then fix mid-sentence capitals after commas
+    return text.replace(/, ([A-Z])/g, (match, letter) => {
+      // Check if this is actually a proper noun or "I" - keep it capitalized
+      // For safety, we'll be conservative and only lowercase obvious cases
+      // Don't lowercase: I, names starting with capitals that follow comma
+      if (letter === "I") return match;
+      return `, ${letter.toLowerCase()}`;
+    });
+  };
+
   try {
-    const pages = JSON.parse(cleanContent) as ScriptPageContent[];
+    const parsed = JSON.parse(cleanContent);
 
-    // Post-process: Fix capitalization issues (capitals after commas should be lowercase)
-    // Only capitalize after: . ! ? and at start of text
-    const fixCapitalization = (text: string): string => {
-      if (!text) return text;
+    // Handle comic book format (object with pages and panelGroups)
+    if (isComic && parsed.pages && Array.isArray(parsed.pages)) {
+      const pages = (parsed.pages as ScriptPageContent[]).map(page => ({
+        ...page,
+        storyText: fixCapitalization(page.storyText || ""),
+      }));
 
-      // Split into sentences first to preserve proper sentence capitalization
-      // Then fix mid-sentence capitals after commas
-      return text.replace(/, ([A-Z])/g, (match, letter) => {
-        // Check if this is actually a proper noun or "I" - keep it capitalized
-        // For safety, we'll be conservative and only lowercase obvious cases
-        // Don't lowercase: I, names starting with capitals that follow comma
-        if (letter === "I") return match;
-        return `, ${letter.toLowerCase()}`;
-      });
-    };
+      const panelGroups = parsed.panelGroups as ComicPanelGroup[] | undefined;
+      const physicalPageCount = panelGroups?.length || pages.length;
+
+      console.log(`[generateStoryScript] Comic book: ${pages.length} scenes -> ${physicalPageCount} physical pages`);
+
+      return {
+        pages,
+        panelGroups,
+        physicalPageCount
+      };
+    }
+
+    // Handle regular book format (array of pages)
+    const pages = (Array.isArray(parsed) ? parsed : parsed.pages || []) as ScriptPageContent[];
 
     // Apply capitalization fix to all story text
-    return pages.map(page => ({
-      ...page,
-      storyText: fixCapitalization(page.storyText || ""),
-    }));
+    return {
+      pages: pages.map(page => ({
+        ...page,
+        storyText: fixCapitalization(page.storyText || ""),
+      }))
+    };
   } catch (e) {
     console.error("Failed to parse script JSON:", e, "Content:", cleanContent);
     throw new Error("Failed to generate story script");
