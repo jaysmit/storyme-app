@@ -254,14 +254,21 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Claim this page
+    // === ATOMIC CLAIM WITH VERIFICATION ===
+    // This prevents duplicate generation caused by race conditions.
+    // The key insight: we can't do a true atomic update on a JSONB array in Supabase,
+    // so we use optimistic concurrency: write then verify.
+
+    const claimTimestamp = new Date().toISOString();
+
+    // Step 1: Attempt to claim
     const updatedPageStatuses = pageStatuses.map((p) =>
       p.pageId === pageId
         ? {
             ...p,
             status: "generating" as const,
             claimedBy: workerId,
-            claimedAt: new Date().toISOString(),
+            claimedAt: claimTimestamp,
             generationId,
           }
         : p
@@ -271,9 +278,53 @@ export async function POST(request: NextRequest) {
       .from("books")
       .update({
         page_statuses: updatedPageStatuses,
-        updated_at: new Date().toISOString(),
+        updated_at: claimTimestamp,
       })
       .eq("id", bookId);
+
+    // Step 2: VERIFY the claim succeeded (critical for race condition prevention)
+    // Re-read the book and check if OUR generationId is still in place.
+    // If another worker overwrote our claim, their generationId will be there instead.
+    const { data: verifyBook } = await supabase
+      .from("books")
+      .select("page_statuses")
+      .eq("id", bookId)
+      .single();
+
+    const verifyStatuses = (verifyBook?.page_statuses || []) as PageStatus[];
+    const verifyPage = verifyStatuses.find((p) => p.pageId === pageId);
+
+    if (!verifyPage) {
+      console.log(`[custom-story/generate-page] Page ${pageId} not found after claim, skipping`);
+      return NextResponse.json({
+        success: false,
+        skipped: true,
+        reason: "page_not_found_after_claim",
+      });
+    }
+
+    // Check if OUR claim is still in place (using generationId as unique identifier)
+    if (verifyPage.generationId !== generationId) {
+      console.log(`[custom-story/generate-page] RACE CONDITION PREVENTED: Page ${pageId} was claimed by another worker (our genId: ${generationId}, current: ${verifyPage.generationId}). Skipping to prevent duplicate.`);
+      return NextResponse.json({
+        success: false,
+        skipped: true,
+        reason: "claim_lost_to_race_condition",
+      });
+    }
+
+    // Also verify status is still "generating" (not completed by another process)
+    if (verifyPage.status === "completed") {
+      console.log(`[custom-story/generate-page] Page ${pageId} already completed, skipping`);
+      return NextResponse.json({
+        success: true,
+        alreadyComplete: true,
+        url: verifyPage.url,
+      });
+    }
+
+    console.log(`[custom-story/generate-page] Claim verified for page ${pageId} (genId: ${generationId})`);
+    // === END ATOMIC CLAIM ===
 
     // Check if this is a comic book with panel groupings
     const isComic = isComicBookStyle(metadata.artStyle) && metadata.panelGroups && metadata.panelGroups.length > 0;

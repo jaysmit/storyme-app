@@ -206,22 +206,39 @@ export const ART_STYLES: ArtStyle[] = [
     ]
   },
   {
-    id: "comic-book",
-    display_name: "Comic Book",
-    description: "Bold Western comic-book illustration with expressive inked characters, panel layouts, and vintage print textures",
-    reference_image_filename: "comic-book.jpg",
-    character_design: "Recognisable expressive faces with slightly oversized heads and smaller stylised bodies, strong silhouettes, bold contour lines, age-appropriate anatomy, exaggerated expressions for emotion",
-    rendering: "Variable-weight black ink outlines, solid spot blacks, Ben-Day dots, halftone shading and graphic colour blocks. Energetic radial action lines where appropriate, expressive ink hatching and dramatic graphic-novel spot blacks.",
-    colour_palette: "Punchy saturated colours (not just primary - adapt to story genre), warm accents and strong contrast",
-    lighting: "Graphic hard-edged shadows and dramatic highlights appropriate to the scene",
-    environment_design: "Detailed inked scenery, clear depth and strong graphic shapes. Environment style matches story genre (fantasy castles, space stations, cozy homes, etc.)",
-    master_style_prompt: "Render the requested story scene in this artistic medium: Bold Western comic-book illustration with expressive inked characters and vintage print textures. Recognisable expressive faces with slightly oversized heads and smaller stylised bodies. Strong silhouettes, bold contour lines and age-appropriate anatomy. Variable-weight black ink outlines, solid spot blacks, Ben-Day dots, halftone shading and graphic colour blocks. Punchy saturated colours with warm accents and strong contrast. Graphic hard-edged shadows and dramatic highlights. Detailed inked environments matching the story genre. Apply global rules. Use energetic radial action lines where appropriate, expressive ink hatching and dramatic spot blacks. This style works for ALL genres: fantasy, adventure, slice-of-life, comedy, mystery - not just superheroes.",
-    negative_prompt: "Anime facial conventions, glossy CGI, painterly washes, logos, watermarks",
+    id: "comic-book-simple",
+    display_name: "Comic Book (Kids)",
+    description: "Bright, playful comic style with bold flat colours and simple shapes - perfect for younger readers",
+    reference_image_filename: "comic-book-simple.png",
+    character_design: "Oversized heads, big expressive eyes, simplified cute features. Exaggerated cartoon proportions with smaller stylised bodies. Very playful and kid-friendly expressions.",
+    rendering: "Extra thick black ink outlines. Very flat, bright saturated colours with minimal shading. Bold graphic shapes. Clean simple linework without complex details.",
+    colour_palette: "Super bright, highly saturated primary colours. Bold rainbow palette with maximum contrast.",
+    lighting: "Completely flat lighting with no gradients. Pure colour blocks only.",
+    environment_design: "Very simplified cartoon backgrounds. Bold geometric shapes. Minimal detail to keep focus on characters and action.",
+    master_style_prompt: "Create a vibrant, kid-friendly comic book page using an extra bold, simplified cartoon style. Extra thick black ink outlines with clean simple linework. Super bright, highly saturated flat colours with NO gradients or shading. Very simplified geometric shapes and cartoon environments. Oversized character heads with big expressive eyes and cute simplified features. Exaggerated cartoon proportions. Very playful, bouncy poses and expressions. The style should feel fun, energetic and perfect for young children aged 4-8. Include oversized, super colourful comic sound effects that burst through panel borders. Add lots of motion lines, sparkles, dust clouds and energy effects.",
+    negative_prompt: "Photorealism, detailed shading, gradients, muted colours, realistic proportions, complex linework, scary imagery",
     consistency_rules: [
-      "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
-      "Preserve character identity and approved continuity details within the limits of this medium.",
-      "Adapt colour palette and environment style to match the story genre while maintaining comic-book rendering.",
-      "Keep character proportions consistent (oversized heads, expressive faces) across all panels."
+      "Maintain extra simplified cartoon style across all pages.",
+      "Keep character features recognisable but in cute cartoon form.",
+      "Apply cartoon style to entire character - no realistic faces on cartoon bodies."
+    ]
+  },
+  {
+    id: "comic-book-classic",
+    display_name: "Comic Book (Classic)",
+    description: "Detailed classic comic style with rich shading and painterly backgrounds - for older readers",
+    reference_image_filename: "comic-book-classic.png",
+    character_design: "Expressive faces with more realistic proportions. Dynamic poses with detailed anatomy. Recognisable features preserved with artistic flair. More sophisticated character rendering.",
+    rendering: "Strong black ink outlines with varied line weights. Rich colour gradients and painterly shading. Halftone dots and crosshatching for depth. Detailed textures and atmospheric effects.",
+    colour_palette: "Rich, varied colour palette with warm and cool tones. Gradient skies and atmospheric colour shifts. Sophisticated colour harmony.",
+    lighting: "Dramatic lighting with gradients, rim lights and atmospheric effects. Painterly light and shadow rendering.",
+    environment_design: "Detailed painterly backgrounds with atmospheric perspective. Rich textures, gradient skies, environmental storytelling. Sophisticated scene composition.",
+    master_style_prompt: "Create a professionally illustrated comic book page using a classic detailed comic art style. Strong black ink outlines with confident varied line weights. Rich saturated colours with painterly gradients and shading. Detailed halftone dots and crosshatching for depth and texture. More realistic character proportions while maintaining comic stylisation. Expressive faces with detailed features. Dynamic poses with anatomical accuracy. Painterly backgrounds with atmospheric perspective and gradient skies. The style should feel like a classic adventure comic for older readers aged 8+. Include stylised comic sound effects integrated artistically into the composition.",
+    negative_prompt: "Photorealism, overly simplified cartoon style, flat colours without depth, childish proportions, overly cute features",
+    consistency_rules: [
+      "Maintain detailed classic comic style across all pages.",
+      "Preserve character identity with sophisticated rendering.",
+      "Keep consistent lighting and colour palette throughout."
     ]
   }
 ];
@@ -266,7 +283,7 @@ export const ART_STYLES_UI = ART_STYLES.map(style => ({
 
 // Check if a style supports comic-book panel layouts
 export function isComicBookStyle(styleId: string): boolean {
-  return styleId === "comic-book";
+  return styleId === "comic-book-simple" || styleId === "comic-book-classic";
 }
 
 // Build comic panel layout prompt for multi-panel pages

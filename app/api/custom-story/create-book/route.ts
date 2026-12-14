@@ -289,12 +289,12 @@ export async function POST(request: NextRequest) {
 
     // Trigger initial batch of pages
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://fableandme.com";
-    const workerId = generateWorkerId();
     const initialBatch = pageStatuses.slice(0, GENERATION_CONFIG.DEFAULT_CONCURRENCY);
 
     console.log(`[custom-story/create-book] Triggering ${initialBatch.length} pages to start generation`);
 
     // Use waitUntil to ensure fetch calls complete even after response is sent
+    // IMPORTANT: Each page gets a UNIQUE workerId to prevent false claim matches
     const triggerPromises = initialBatch.map((page) =>
       fetch(`${baseUrl}/api/custom-story/generate-page`, {
         method: "POST",
@@ -303,7 +303,7 @@ export async function POST(request: NextRequest) {
           bookId: book.id,
           pageId: page.pageId,
           pageNumber: page.pageNumber,
-          workerId,
+          workerId: generateWorkerId(), // Unique per page to prevent duplicate claims
           internalSecret: process.env.CRON_SECRET,
         }),
       })

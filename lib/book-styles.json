@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "style_count": 11,
+  "style_count": 12,
   "global_rules": [
     "Use the style reference for artistic treatment only, never as the source of character identity or scene content.",
     "Use character references for identity, age, hair, skin tone, body proportions and distinguishing features; use page JSON for scene, action, clothing and composition.",
@@ -201,31 +201,56 @@
       "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in Detailed 16-bit inspired pixel-art adventure illustration. Crisp square pixels on a consistent grid, deliberate clusters, selective dithering. Stepped pixel highlights and shadows without smooth gradients. Avoid Antialiasing, vector curves, smooth gradients, UI overlays."
     },
     {
-      "id": "comic-book",
-      "display_name": "Comic Book",
-      "description": "Bold simplified graphic art inspired by classic printed adventure comics with dynamic panels and expressive characters",
-      "reference_image_filename": "comic-book.jpg",
+      "id": "comic-book-simple",
+      "display_name": "Comic Book (Kids)",
+      "description": "Bright, playful comic style with bold flat colours and simple shapes - perfect for younger readers",
+      "reference_image_filename": "comic-book-simple.png",
       "reference_status": "existing",
-      "character_design": "Exaggerated character expressions, oversized heads and smaller stylised bodies. Dynamic poses, dramatic perspectives and exaggerated physical movements. Expressive faces with recognisable features from character references.",
-      "rendering": "Strong thick black ink outlines with clean confident linework. Bright saturated colours with large areas of flat colour. Minimal shading using bold blocks of colour rather than realistic lighting. Occasional halftone dots and hatching. Polished professional appearance without becoming overly simplistic.",
-      "colour_palette": "Bright saturated primary and secondary colours with punchy contrast",
-      "lighting": "Simplified graphic lighting with bold blocks of colour rather than realistic gradients",
-      "environment_design": "Simplified geometric shapes and slightly abstracted environments. Simplified backgrounds that establish the environment without distracting from the characters.",
-      "master_style_prompt": "Create a vibrant, professionally illustrated comic book page using a bold, simplified graphic art style inspired by classic printed adventure comics. Visual style: Strong, thick black ink outlines with clean, confident linework. Bright, saturated colours with large areas of flat colour. Simplified geometric shapes and slightly abstracted environments. Minimal shading using bold blocks of colour rather than realistic lighting or gradients. Occasional halftone dots and hatching where they enhance the comic aesthetic. Exaggerated character expressions, oversized heads and smaller stylised bodies. Dynamic poses, dramatic perspectives and exaggerated physical movements. Simplified backgrounds that establish the environment without distracting from the characters. Maintain a polished, professional appearance without becoming overly simplistic or resembling basic clip art. Comic composition: Use creative, dynamic panel arrangements that reflect the energy and pacing of the story. Separate panels using thick black borders and clean white gutters. Experiment with angled, diagonal, jagged and lightning-bolt-shaped gutters during dramatic or action-packed sequences. Allow certain characters, objects or sound effects to break through panel borders where visually appropriate. Use exaggerated motion lines, impact bursts, dust clouds, energy trails and expressive visual effects. Include oversized, colourful comic sound effects such as WHOOSH!, BOOM!, CRASH! and FWOOSH! where relevant. Use white speech bubbles with bold black lettering and yellow rectangular narration boxes. Maintain a natural left-to-right, top-to-bottom reading order. Character consistency: Use supplied character reference images and identity profiles to preserve recognisable facial features, hairstyles, eye colours, skin tones and distinguishing characteristics. Maintain consistent character appearances, clothing and proportions across panels and pages. Apply the comic art style to the entire character rather than placing a realistic face onto a cartoon body. The final result should feel energetic, expressive, playful and deliberately exaggerated, with the visual simplicity and bold graphic identity of a traditional comic book.",
-      "negative_prompt": "Photorealism, painterly textures, excessive environmental detail, intricate shading, muted colours, realistic anatomy, excessive gradients, unnecessarily complex linework, anime facial conventions, glossy CGI",
+      "character_design": "Oversized heads, big expressive eyes, simplified cute features. Exaggerated cartoon proportions with smaller stylised bodies. Very playful and kid-friendly expressions.",
+      "rendering": "Extra thick black ink outlines. Very flat, bright saturated colours with minimal shading. Bold graphic shapes. Clean simple linework without complex details.",
+      "colour_palette": "Super bright, highly saturated primary colours. Bold rainbow palette with maximum contrast.",
+      "lighting": "Completely flat lighting with no gradients. Pure colour blocks only.",
+      "environment_design": "Very simplified cartoon backgrounds. Bold geometric shapes. Minimal detail to keep focus on characters and action.",
+      "master_style_prompt": "Create a vibrant, kid-friendly comic book page using an extra bold, simplified cartoon style. Visual style: Extra thick black ink outlines with clean simple linework. Super bright, highly saturated flat colours with NO gradients or shading. Very simplified geometric shapes and cartoon environments. Oversized character heads with big expressive eyes and cute simplified features. Exaggerated cartoon proportions - small bodies, big heads, big hands. Very playful, bouncy poses and expressions. Simplified backgrounds using bold shapes and bright colours. The style should feel fun, energetic and perfect for young children aged 4-8. Comic composition: Use dynamic angled panel arrangements. Separate panels with extra thick black borders and clean white gutters. Include oversized, super colourful comic sound effects (SPARKLE!, WHOOSH!, BOOM!, FWOOSH!, LEAP!) that burst through panel borders. Use white speech bubbles with bold black lettering. Add lots of motion lines, sparkles, dust clouds and energy effects. Maintain left-to-right, top-to-bottom reading order. Character consistency: Apply the cute cartoon style to entire characters. Maintain recognisable features (hair colour, eye colour) but in simplified cartoon form. Keep characters consistent across all panels. The result should feel like a fun, energetic cartoon comic that young children will love.",
+      "negative_prompt": "Photorealism, detailed shading, gradients, muted colours, realistic proportions, complex linework, scary imagery, mature themes, subtle colours, intricate details",
       "consistency_rules": [
-        "Maintain the same medium, character stylisation, texture and rendering conventions across pages.",
-        "Preserve character identity and approved continuity details within the limits of this medium.",
-        "Apply the comic art style to the entire character rather than placing a realistic face onto a cartoon body."
+        "Maintain extra simplified cartoon style across all pages.",
+        "Keep character features recognisable but in cute cartoon form.",
+        "Apply cartoon style to entire character - no realistic faces on cartoon bodies."
       ],
       "panel_layout_rules": [
         "For single scenes, generate a full-page comic splash illustration without panel divisions.",
-        "For multiple scenes, generate all panels within a single image with thick black borders and white gutters.",
-        "Do not combine separate scenes into one continuous illustration, omit scenes, add unnecessary panels or change their chronological order.",
-        "Render all supplied dialogue and narration accurately. Do not invent additional story text.",
-        "Prioritise visual storytelling, exaggerated action, expressive characters and bold colours."
+        "For multiple scenes, generate all panels within a single image with extra thick black borders.",
+        "Include lots of colourful sound effects that break through panel borders.",
+        "Keep all content bright, fun and age-appropriate for young children."
       ],
-      "reference_generation_prompt": "Landscape 4:3. Match the uploaded reference composition: smiling curly brown-haired young wizard on the left foreground rocky hillside, blue floppy star-patterned hat, orange jacket, olive cropped trousers, brown boots and satchel, holding a wand diagonally upward; tree framing left, winding river and forest valley, distant mountains, castle on right cliff with waterfall and bridge, flying sailing ship upper centre, green dragon with orange wings upper right, sunset clouds and crescent moon. Preserve relative scale, pose, framing and object placement. Change only artistic medium. No text or borders. Render in bold classic adventure comic-book style with thick black ink outlines, halftone textures, bright saturated colours and exaggerated character expressions. Single full-bleed illustration, no panels, text or speech bubbles for reference image. Emphasise motion lines, bold colours and dramatic graphic-novel styling."
+      "reference_generation_prompt": "Kid-friendly cartoon comic style. Extra thick black outlines, super bright flat colours, oversized heads, cute simplified features, lots of colourful sound effects bursting through panels."
+    },
+    {
+      "id": "comic-book-classic",
+      "display_name": "Comic Book (Classic)",
+      "description": "Detailed classic comic style with rich shading and painterly backgrounds - for older readers",
+      "reference_image_filename": "comic-book-classic.png",
+      "reference_status": "existing",
+      "character_design": "Expressive faces with more realistic proportions. Dynamic poses with detailed anatomy. Recognisable features preserved with artistic flair. More sophisticated character rendering.",
+      "rendering": "Strong black ink outlines with varied line weights. Rich colour gradients and painterly shading. Halftone dots and crosshatching for depth. Detailed textures and atmospheric effects.",
+      "colour_palette": "Rich, varied colour palette with warm and cool tones. Gradient skies and atmospheric colour shifts. Sophisticated colour harmony.",
+      "lighting": "Dramatic lighting with gradients, rim lights and atmospheric effects. Painterly light and shadow rendering.",
+      "environment_design": "Detailed painterly backgrounds with atmospheric perspective. Rich textures, gradient skies, environmental storytelling. Sophisticated scene composition.",
+      "master_style_prompt": "Create a professionally illustrated comic book page using a classic detailed comic art style. Visual style: Strong black ink outlines with confident varied line weights. Rich saturated colours with painterly gradients and shading. Detailed halftone dots and crosshatching for depth and texture. More realistic character proportions while maintaining comic stylisation. Expressive faces with detailed features. Dynamic poses with anatomical accuracy. Painterly backgrounds with atmospheric perspective and gradient skies. Rich environmental details and textures. Sophisticated colour harmony with warm and cool tones. The style should feel like a classic adventure comic for older readers. Comic composition: Use creative dynamic panel arrangements that reflect story pacing. Separate panels using thick black borders and white gutters. Use angled and diagonal gutters for dramatic sequences. Allow characters and effects to break panel borders where appropriate. Include stylised comic sound effects (WHOOSH!, BOOM!, CRASH!, FWOOSH!) integrated into the artwork. Use white speech bubbles with bold black lettering and narration boxes. Add motion lines, impact bursts, energy trails. Maintain left-to-right, top-to-bottom reading order. Character consistency: Preserve recognisable character features in the comic art style. Maintain consistent appearances across all panels. Apply comic stylisation to entire characters cohesively. The result should feel like a sophisticated, detailed comic book suitable for readers aged 8+.",
+      "negative_prompt": "Photorealism, overly simplified cartoon style, flat colours without depth, childish proportions, overly cute features, lack of detail, muddy colours",
+      "consistency_rules": [
+        "Maintain detailed classic comic style across all pages.",
+        "Preserve character identity with sophisticated rendering.",
+        "Keep consistent lighting and colour palette throughout."
+      ],
+      "panel_layout_rules": [
+        "For single scenes, generate a full-page comic splash illustration without panel divisions.",
+        "For multiple scenes, generate all panels within a single image with professional borders.",
+        "Integrate sound effects artistically into the composition.",
+        "Use sophisticated panel layouts appropriate for older readers."
+      ],
+      "reference_generation_prompt": "Classic detailed comic style. Strong black outlines with varied weights, rich painterly colours with gradients, detailed shading, halftone textures, atmospheric backgrounds, sophisticated character rendering."
     }
   ]
 }

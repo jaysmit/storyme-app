@@ -1674,13 +1674,19 @@ function CustomStoryPageInner() {
       const data = await response.json();
       console.log("[createBookAndGenerate] Book created:", data);
 
+      // Clear any saved drafts before navigating away
+      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem("customStoryState");
+
       // Redirect to My Books page where user can see generation progress
+      // Use replace to prevent back-button returning to this page mid-generation
       const newBookId = data.book?.id || data.bookId;
-      router.push(newBookId ? `/books?new=${newBookId}` : "/books");
+      router.replace(newBookId ? `/books?new=${newBookId}` : "/books");
+      // Don't reset isCreatingBook - we're navigating away
+      return;
     } catch (error) {
       console.error("[createBookAndGenerate] Error:", error);
       setBookCreationError(error instanceof Error ? error.message : "Failed to create book");
-    } finally {
       setIsCreatingBook(false);
     }
   };
@@ -2420,12 +2426,12 @@ function CustomStoryPageInner() {
                 <label className="block text-white font-bold mb-3">
                   Lines of Text per Page
                 </label>
-                <div className="flex flex-wrap gap-2 mb-4">
+                <div className="grid grid-cols-5 gap-2 mb-4">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
                     <button
                       key={num}
                       onClick={() => setTextLinesPerPage(num)}
-                      className={`w-12 h-12 rounded-xl border-2 transition-all text-center font-bold ${
+                      className={`h-10 md:h-12 rounded-xl border-2 transition-all text-center font-bold ${
                         textLinesPerPage === num
                           ? "border-accent-gold bg-accent-gold/10 text-accent-gold"
                           : "border-brand-purple-muted bg-brand-dark text-white hover:border-accent-gold/50"
