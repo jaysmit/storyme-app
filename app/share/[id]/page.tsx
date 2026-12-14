@@ -45,7 +45,13 @@ function ShareBookContent() {
   // Check for page parameter (user returning from login)
   const pageParam = searchParams.get("page");
   const verified = searchParams.get("verified");
+  const castCode = searchParams.get("cast"); // Cast share code
   const welcomeShownRef = useRef(false);
+  const [castInfo, setCastInfo] = useState<{
+    characterName: string;
+    discountCode: string | null;
+  } | null>(null);
+  const castTrackRef = useRef(false);
 
   // Show welcome message when user returns from login
   useEffect(() => {
@@ -54,6 +60,34 @@ function ShareBookContent() {
       showSuccess("Welcome back!", "You can now view the full book.");
     }
   }, [verified]);
+
+  // Track cast share view and get character info
+  useEffect(() => {
+    async function trackCastView() {
+      if (!castCode || !params.id || castTrackRef.current) return;
+      castTrackRef.current = true;
+
+      try {
+        const res = await fetch(`/api/books/${params.id}/cast-links`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shareCode: castCode }),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          setCastInfo({
+            characterName: data.characterName,
+            discountCode: data.discountCode,
+          });
+        }
+      } catch (error) {
+        console.error("Failed to track cast view:", error);
+      }
+    }
+
+    trackCastView();
+  }, [castCode, params.id]);
 
   // Sync currentPage with initialPage when it changes
   useEffect(() => {
@@ -196,6 +230,27 @@ function ShareBookContent() {
 
       <main className="flex-1 py-8 px-4 md:py-12 md:px-6">
         <div className="max-w-5xl mx-auto">
+          {/* Cast Share Banner */}
+          {castInfo && (
+            <div className="mb-6 bg-gradient-to-r from-pink-500/20 to-purple-500/20 border border-pink-500/30 rounded-2xl p-4 text-center">
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <span className="text-2xl">🌟</span>
+                <span className="text-white font-bold text-lg">
+                  Hey {castInfo.characterName}! You&apos;re famous!
+                </span>
+                <span className="text-2xl">🌟</span>
+              </div>
+              <p className="text-text-muted text-sm">
+                You&apos;re a character in this storybook! Preview the book below.
+              </p>
+              {castInfo.discountCode && (
+                <div className="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-accent-gold/20 rounded-full">
+                  <span className="text-accent-gold font-bold">30% OFF</span>
+                  <span className="text-text-muted text-sm">your first book</span>
+                </div>
+              )}
+            </div>
+          )}
           {/* Book Preview */}
           {showPreview && allPages.length > 0 ? (
             <div className="mb-8">
@@ -260,10 +315,12 @@ function ShareBookContent() {
                     Create your own personalized storybook with your family as the characters!
                   </p>
                   <Link
-                    href="/register"
+                    href={castInfo?.discountCode
+                      ? `/register?discount=${encodeURIComponent(castInfo.discountCode)}`
+                      : "/register"}
                     className="inline-block bg-accent-gold text-brand-dark font-bold px-6 py-3 rounded-full hover:bg-accent-gold-light transition-colors"
                   >
-                    Create Your Own Book
+                    {castInfo?.discountCode ? "Create Your Own Book (30% Off!)" : "Create Your Own Book"}
                   </Link>
                 </div>
               )}

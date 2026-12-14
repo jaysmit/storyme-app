@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Header from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
 import BookViewer from "@/components/BookViewer";
 import BookFeedback from "@/components/BookFeedback";
+import NotifyCastModal from "@/components/NotifyCastModal";
 
 interface TextOverlay {
   pageNumber: number;
@@ -50,7 +51,9 @@ interface Book {
     storySlug?: string;
     bookId?: string;
     artStyle?: string;
+    bookTitle?: string;
   };
+  characters_snapshot?: Array<{ id: string; name: string; generated_image_url?: string }>;
   created_at: string;
   purchased?: boolean;
 }
@@ -80,6 +83,9 @@ export default function BookDetailContent({ bookId }: Props) {
   const [isPreview, setIsPreview] = useState(false);
   const [totalPages, setTotalPages] = useState(0);
   const [initialPage, setInitialPage] = useState(0);
+  const [showCastModal, setShowCastModal] = useState(false);
+  const [bookTitle, setBookTitle] = useState("Your Story");
+  const castModalShownRef = useRef(false);
 
   // Check for page parameter in URL (from sign-in redirect)
   useEffect(() => {
@@ -106,6 +112,34 @@ export default function BookDetailContent({ bookId }: Props) {
         setIsPreview(data.isPreview ?? false);
         setTotalPages(data.totalPages ?? bookData.preview_pages?.length ?? 0);
         setLockedPages(bookData.locked_pages ?? []);
+
+        // Set book title from metadata
+        const metadataTitle = bookData.metadata?.bookTitle || storyTitles[bookData.metadata?.storySlug || ""] || "Your Story";
+        setBookTitle(metadataTitle);
+
+        // Show cast modal for newly completed books (owner only)
+        if (
+          data.isOwner &&
+          bookData.status === "completed" &&
+          bookData.characters_snapshot &&
+          bookData.characters_snapshot.length > 0 &&
+          !castModalShownRef.current
+        ) {
+          // Check if we've already shown this modal for this book (stored in localStorage)
+          const shownBooks = JSON.parse(localStorage.getItem("castModalShownBooks") || "[]");
+          if (!shownBooks.includes(bookId)) {
+            // Delay showing modal slightly for better UX
+            setTimeout(() => {
+              setShowCastModal(true);
+              castModalShownRef.current = true;
+              // Remember we showed it
+              localStorage.setItem(
+                "castModalShownBooks",
+                JSON.stringify([...shownBooks, bookId])
+              );
+            }, 1500);
+          }
+        }
 
         // Build pages with story text
         // Story text may come directly in preview_pages (for non-owners) or from personalized_pages
@@ -222,7 +256,8 @@ export default function BookDetailContent({ bookId }: Props) {
     );
   }
 
-  const storyTitle = storyTitles[book.metadata?.storySlug || ""] || "Your Story";
+  const storyTitle = book.metadata?.bookTitle || storyTitles[book.metadata?.storySlug || ""] || "Your Story";
+  const hasCharacters = (book.characters_snapshot?.length || 0) > 0;
 
   // Visitor view (preview mode)
   if (isPreview && !isOwner) {
@@ -418,6 +453,27 @@ export default function BookDetailContent({ bookId }: Props) {
                 Edit images and text • Order printed hardcover book
               </p>
 
+              {/* Share with Cast button for completed books */}
+              {book.status === "completed" && hasCharacters && (
+                <div className="mt-6 text-center">
+                  <button
+                    onClick={() => setShowCastModal(true)}
+                    className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-pink-500 to-purple-500 text-white font-bold rounded-full hover:from-pink-600 hover:to-purple-600 transition-all shadow-lg"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="18" cy="5" r="3" />
+                      <circle cx="6" cy="12" r="3" />
+                      <circle cx="18" cy="19" r="3" />
+                      <path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" />
+                    </svg>
+                    Share with the Cast
+                  </button>
+                  <p className="text-xs text-text-muted mt-2">
+                    Let everyone in your story know they&apos;re famous!
+                  </p>
+                </div>
+              )}
+
               {/* Feedback prompt for completed books */}
               {book.status === "completed" && (
                 <div className="mt-8 max-w-sm mx-auto">
@@ -446,6 +502,14 @@ export default function BookDetailContent({ bookId }: Props) {
       </main>
 
       <Footer />
+
+      {/* Cast Share Modal */}
+      <NotifyCastModal
+        isOpen={showCastModal}
+        onClose={() => setShowCastModal(false)}
+        bookId={bookId}
+        bookTitle={bookTitle}
+      />
     </div>
   );
 }
