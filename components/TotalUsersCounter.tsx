@@ -52,7 +52,7 @@ export default function TotalUsersCounter({
         <path d="M16 3.13a4 4 0 0 1 0 7.75" />
       </svg>
       <span>
-        Helping {totalUsers.toLocaleString()} {totalUsers === 1 ? "family" : "families"} create magical adventures
+        Helping {totalUsers.toLocaleString()} {totalUsers === 1 ? "user" : "users"} create magical adventures
       </span>
     </div>
   );
