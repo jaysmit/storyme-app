@@ -215,6 +215,9 @@ export async function generateStoryScript(params: {
     case "calming":
       writingStyleInstruction = "Write in a CALMING, bedtime style - soothing language, gentle pacing, peaceful imagery.";
       break;
+    case "adult-banter":
+      writingStyleInstruction = "Write with ADULT HUMOR and WITTY BANTER - clever dialogue, sarcastic exchanges, dry wit, innuendo that goes over kids' heads (keep it PG-13), pop culture references, and situations that adults find genuinely funny. NOT a children's book tone - write for mature readers who appreciate smart humor.";
+      break;
     case "custom":
       writingStyleInstruction = params.customWritingStyle
         ? `Write in this CUSTOM STYLE: ${params.customWritingStyle}`

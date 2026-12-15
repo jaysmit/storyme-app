@@ -23,6 +23,7 @@ import {
 } from "@/lib/generation-manager";
 import { checkSpendingAllowed, checkAndSendSpendingAlert } from "@/lib/spending-check";
 import { sendBookCompletionEmail, isEmailConfigured } from "@/lib/email";
+import { getPageImageSize, getGenerationModel } from "@/lib/generation-config";
 
 /**
  * Reorder characters to match the specified order of IDs.
@@ -252,7 +253,11 @@ export async function POST(
     // Update pageStatus reference after claim
     pageStatus = pageStatuses[pageIndex];
 
-    // Start generation log for interior page
+    // Determine image size for this page
+    const isCover = pageStatus.pageNumber === 0 || pageId === "cover";
+    const logImageSize = isCover ? getPageImageSize("cover") : getPageImageSize("page");
+
+    // Start generation log for interior page with correct image_size for cost calculation
     const generationLog = await startGenerationLog({
       user_id: userId,
       book_id: id,
@@ -262,6 +267,8 @@ export async function POST(
       blueprint_id: config.bookId,
       blueprint_format: book.blueprint_format || "v1",
       is_regenerate: pageStatus.retryCount > 0,
+      image_size: logImageSize, // For accurate cost tracking
+      model_used: getGenerationModel(isCover ? "cover" : "page"),
     });
 
     // Use characters snapshot if available (resilient to deleted characters)

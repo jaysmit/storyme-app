@@ -470,6 +470,7 @@ function BooksPageContent() {
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const triggerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const lastTriggerRef = useRef<number>(0);
+  const wasGeneratingRef = useRef<boolean>(false);
 
   // Check admin status
   useEffect(() => {
@@ -671,7 +672,20 @@ function BooksPageContent() {
       }
       // Only update state if not already empty to avoid re-render loop
       setCountdownDismissed(prev => prev.length > 0 ? [] : prev);
+
+      // If we just transitioned from generating to not generating, do a final fetch
+      // to ensure we have the latest completed status (handles race condition)
+      if (wasGeneratingRef.current) {
+        debugLog("Generation complete - final fetch to update status");
+        // Small delay to allow server to finalize status
+        setTimeout(() => {
+          fetchBooks(true);
+        }, 1000);
+      }
     }
+
+    // Track generating state for transition detection
+    wasGeneratingRef.current = isGenerating;
     // NOTE: Intentionally NOT including showCountdownModal or countdownDismissed
     // to avoid dependency loop - this effect SETS these values
     // eslint-disable-next-line react-hooks/exhaustive-deps

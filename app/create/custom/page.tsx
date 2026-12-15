@@ -67,6 +67,7 @@ const writingStyleOptions = [
   { id: "educational", name: "Educational", desc: "Learning embedded in story", icon: "🎓" },
   { id: "dramatic", name: "Dramatic", desc: "Exciting and suspenseful", icon: "🎭" },
   { id: "calming", name: "Calming/Bedtime", desc: "Soothing, peaceful tone", icon: "🌙" },
+  { id: "adult-banter", name: "Adult Humor", desc: "Witty banter, dry wit, PG-13", icon: "🍸" },
   { id: "custom", name: "Custom Style", desc: "Describe your own style", icon: "✨" }
 ];
 

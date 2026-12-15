@@ -382,15 +382,21 @@ export async function POST(request: NextRequest) {
     // For single-page operations, use the first (and only) script page
     const primaryScriptPage = scriptPages[0];
 
-    // Start logging
+    // Determine image size for this page (cover vs interior)
+    const isCover = pageStatus.pageNumber === 0;
+    const logImageSize = isCover ? getPageImageSize("cover") : getPageImageSize("page");
+
+    // Start logging with correct image_size for cost calculation
     const logResult = await startGenerationLog({
       user_id: userId,
       book_id: bookId,
-      event_type: pageStatus.pageNumber === 0 ? "cover_generate" : "page_generate",
+      event_type: isCover ? "cover_generate" : "page_generate",
       page_number: pageStatus.pageNumber,
       character_count: metadata.characterIds.length,
       blueprint_id: "custom",
       blueprint_format: "v1", // Custom stories use v1-like structure
+      image_size: logImageSize, // For accurate cost tracking
+      model_used: getGenerationModel(isCover ? "cover" : "page"),
     });
     logId = logResult?.id;
 
@@ -437,7 +443,7 @@ STYLE GUIDELINES:
     }
 
     // Build the full prompt with comprehensive character consistency
-    const isCover = pageStatus.pageNumber === 0;
+    // Note: isCover already defined above for logging
 
     // Build character JSON profiles for each crew member
     const characterProfiles = orderedCharacters.map((c) => {
