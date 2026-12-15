@@ -193,8 +193,9 @@ export async function GET(
     const scriptPages = metadata?.isCustomStory ? (metadata as { script?: Array<{ pageNumber: number; storyText: string }> }).script || [] : [];
 
     // Build pages array for preview
-    // Logged-in users get full access, guests get first 5 pages free
-    const FREE_PREVIEW_PAGES = 5; // Cover (0) + pages 1-4
+    // Logged-in users get full access, guests get first N pages free
+    // TODO: Set back to 5 when ready to enforce preview limit
+    const FREE_PREVIEW_PAGES = 999; // Dev mode: show all pages
     const sortedPages = [...(previewPages || [])].sort((a, b) => a.page_number - b.page_number);
 
     const pages = sortedPages.map(p => {
