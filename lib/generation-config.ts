@@ -4,6 +4,9 @@
  * Centralized config for image generation settings.
  * Easy rollback: change values here and redeploy.
  *
+ * IMPORTANT: Cover and interior pages should ALWAYS use the same resolution.
+ * This ensures visual consistency throughout the book.
+ *
  * COST COMPARISON (as of 2026-12):
  * | Config      | Model                  | Size       | Cost/Image | Savings |
  * |-------------|------------------------|------------|------------|---------|
@@ -33,11 +36,10 @@ export const IMAGE_GENERATION_CONFIG = {
 
   /**
    * Image size for book covers
-   * Covers use landscape for traditional book appearance
-   *
-   * ROLLBACK: This was always "1536x1024"
+   * IMPORTANT: Must match pageSize for visual consistency throughout the book.
+   * When changing pageSize, always update coverSize to match.
    */
-  coverSize: "1536x1024" as ImageSize,
+  coverSize: "1024x1024" as ImageSize,
 
   /**
    * Image size for comic book interior pages (portrait orientation)
@@ -138,6 +140,8 @@ export const LEGACY_IMAGE_CONFIG = {
 /**
  * Get the appropriate image size for a page type
  * Takes into account the useSquareImages feature flag
+ *
+ * IMPORTANT: Covers and interior pages always use the same size for consistency.
  */
 export function getPageImageSize(
   pageType: "cover" | "page" | "comic" | "caricature"
@@ -146,7 +150,8 @@ export function getPageImageSize(
 
   switch (pageType) {
     case "cover":
-      return config.coverSize;
+      // Cover matches page size for visual consistency
+      return config.useSquareImages ? config.coverSize : LEGACY_IMAGE_CONFIG.coverSize;
     case "page":
       // For regular pages, check the feature flag
       return config.useSquareImages ? config.pageSize : LEGACY_IMAGE_CONFIG.pageSize;
