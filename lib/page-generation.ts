@@ -30,6 +30,7 @@ import {
   selectOutputSize,
   type ProcessedImage,
 } from "@/lib/image-processing";
+import { getGenerationModel, getPageImageSize } from "@/lib/generation-config";
 import type { PageStatus } from "@/lib/types";
 
 // Character from database
@@ -314,12 +315,16 @@ export async function generateSinglePage(
       allImageFiles.push(file);
     });
 
-    // Determine output size
-    const outputSize = selectOutputSize(masterPage.dimensions);
+    // Determine output size - use config for pages, master dimensions for covers
+    const isCover = pageId === "cover" || page.pageNumber === 0;
+    const outputSize = isCover
+      ? selectOutputSize(masterPage.dimensions)  // Covers match master image
+      : getPageImageSize("page");                 // Pages use config
+    const model = getGenerationModel(isCover ? "cover" : "page");
 
     // Call OpenAI with timeout
     console.log(`[V1] Calling OpenAI images.edit for ${pageId}...`);
-    console.log(`[V1] Image count: ${allImageFiles.length}, Output size: ${outputSize}`);
+    console.log(`[V1] Image count: ${allImageFiles.length}, Output size: ${outputSize}, Model: ${model}`);
     const startTime = Date.now();
 
     // Create timeout promise (3 minutes)
@@ -334,7 +339,7 @@ export async function generateSinglePage(
     try {
       response = await Promise.race([
         openai.images.edit({
-          model: "gpt-image-2.5-sunburst",
+          model,
           image: allImageFiles,
           prompt,
           n: 1,
@@ -535,12 +540,16 @@ async function generateV2Page(
     allImageFiles.push(file);
   });
 
-  // Determine output size
-  const outputSize = selectOutputSize(masterPage.dimensions);
+  // Determine output size - use config for pages, master dimensions for covers
+  const isCover = pageNumber === 0;
+  const outputSize = isCover
+    ? selectOutputSize(masterPage.dimensions)  // Covers match master image
+    : getPageImageSize("page");                 // Pages use config
+  const model = getGenerationModel(isCover ? "cover" : "page");
 
   // Call OpenAI with timeout
   console.log(`[V2] Calling OpenAI images.edit for page ${pageNumber}...`);
-  console.log(`[V2] Image count: ${allImageFiles.length}, Output size: ${outputSize}`);
+  console.log(`[V2] Image count: ${allImageFiles.length}, Output size: ${outputSize}, Model: ${model}`);
   console.log(`[V2] Assignments: ${assignments.map(a => `${a.slotId}=${a.characterName}`).join(", ")}`);
   const startTime = Date.now();
 
@@ -556,7 +565,7 @@ async function generateV2Page(
   try {
     response = await Promise.race([
       openai.images.edit({
-        model: "gpt-image-2.5-sunburst",
+        model,
         image: allImageFiles,
         prompt,
         n: 1,

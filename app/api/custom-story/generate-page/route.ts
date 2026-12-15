@@ -3,6 +3,7 @@ import { waitUntil } from "@vercel/functions";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getOpenAI, artStylePrompts } from "@/lib/openai";
 import { GENERATION_CONFIG, type PageStatus, type CharacterSnapshot, type ComicPanelGroup } from "@/lib/types";
+import { IMAGE_GENERATION_CONFIG, getPageImageSize, getGenerationModel } from "@/lib/generation-config";
 import { generateWorkerId, generateGenerationId, calculatePagesToTrigger } from "@/lib/generation-manager";
 import { startGenerationLog, completeGenerationLog, failGenerationLog } from "@/lib/generation-logs";
 import { checkSpendingAllowed, checkAndSendSpendingAlert } from "@/lib/spending-check";
@@ -920,34 +921,43 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
       setTimeout(() => reject(new Error(`OpenAI timeout after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS);
     });
 
-    // Choose image size:
+    // Choose image size from centralized config:
+    // - Covers: always landscape (1536x1024)
     // - Comic books: portrait (1024x1536) for vertical panel layouts
-    // - Regular books: landscape (1536x1024) for story illustrations
-    const imageSize = isComic && !isCover ? "1024x1536" : "1536x1024";
-    console.log(`[custom-story/generate-page] Image size: ${imageSize} (${isComic ? "comic book" : "regular book"})`);
+    // - Regular pages: based on config (1024x1024 square or 1536x1024 landscape)
+    let imageSize: string;
+    if (isCover) {
+      imageSize = getPageImageSize("cover");
+    } else if (isComic) {
+      imageSize = getPageImageSize("comic");
+    } else {
+      imageSize = getPageImageSize("page");
+    }
+    const pageModel = getGenerationModel(isCover ? "cover" : "page");
+    console.log(`[custom-story/generate-page] Image size: ${imageSize}, Model: ${pageModel} (${isComic ? "comic book" : "regular book"})`);
 
     // Use images.edit if we have character images, otherwise fall back to generate
     let response;
     if (imageFiles.length > 0) {
-      console.log(`[custom-story/generate-page] Using images.edit with ${imageFiles.length} reference image(s)`);
+      console.log(`[custom-story/generate-page] Using images.edit with ${imageFiles.length} reference image(s), model: ${pageModel}`);
       response = await Promise.race([
         openai.images.edit({
-          model: "gpt-image-2.5-sunburst",
+          model: pageModel,
           image: imageFiles,
           prompt,
           n: 1,
-          size: imageSize as "1536x1024" | "1024x1536",
+          size: imageSize as "1024x1024" | "1536x1024" | "1024x1536",
         }),
         timeoutPromise,
       ]);
     } else {
-      console.log(`[custom-story/generate-page] Using images.generate (no reference images)`);
+      console.log(`[custom-story/generate-page] Using images.generate (no reference images), model: ${pageModel}`);
       response = await Promise.race([
         openai.images.generate({
-          model: "gpt-image-2.5-sunburst",
+          model: pageModel,
           prompt,
           n: 1,
-          size: imageSize as "1536x1024" | "1024x1536",
+          size: imageSize as "1024x1024" | "1536x1024" | "1024x1536",
           quality: "high",
           output_format: "png",
         }),

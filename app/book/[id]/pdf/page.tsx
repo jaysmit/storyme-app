@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { printEvents } from "@/lib/analytics";
 
 interface PreviewPage {
   page_number: number;
@@ -24,11 +25,60 @@ interface BookData {
   isCustomStory: boolean;
 }
 
-// Target: <3MB for 20 pages = ~150KB per image page
-// Text pages are tiny, so we can allocate more to images
-// Target ~120KB per image = very aggressive compression
-const TARGET_WIDTH = 1100; // Good for 100 DPI at 11"
-const TARGET_HEIGHT = 850; // Matches 11:8.5 page ratio
+// Print format configurations
+type PrintFormat = "letter-landscape" | "a5-booklet" | "a4-storybook" | "square-8x8";
+
+interface PrintFormatConfig {
+  name: string;
+  description: string;
+  targetWidth: number;
+  targetHeight: number;
+  pageCSS: string;
+  aspectRatio: string;
+  instructions?: string[];
+}
+
+const PRINT_FORMATS: Record<PrintFormat, PrintFormatConfig> = {
+  "a5-booklet": {
+    name: "A5 Booklet (Recommended)",
+    description: "Print on A4, fold to make booklet. Best for square images.",
+    targetWidth: 850,
+    targetHeight: 850,
+    pageCSS: "@page { size: A4 landscape; }",
+    aspectRatio: "1/1",
+    instructions: [
+      "Print on A4 paper (landscape orientation)",
+      "Print double-sided (flip on short edge)",
+      "Fold sheets in half and staple the spine",
+      "Result: A5 booklet with square images"
+    ],
+  },
+  "letter-landscape": {
+    name: "Letter Landscape (US)",
+    description: "Standard US Letter size, landscape orientation.",
+    targetWidth: 1100,
+    targetHeight: 850,
+    pageCSS: "@page { size: 11in 8.5in; }",
+    aspectRatio: "11/8.5",
+  },
+  "a4-storybook": {
+    name: "A4 Portrait",
+    description: "Square image at top, text below.",
+    targetWidth: 1000,
+    targetHeight: 1000,
+    pageCSS: "@page { size: A4 portrait; }",
+    aspectRatio: "1/1",
+  },
+  "square-8x8": {
+    name: "8×8 Square",
+    description: "Full bleed square pages for custom print services.",
+    targetWidth: 800,
+    targetHeight: 800,
+    pageCSS: "@page { size: 8in 8in; }",
+    aspectRatio: "1/1",
+  },
+};
+
 const JPEG_QUALITY = 0.65; // 65% quality
 
 export default function BookPDFPage() {
@@ -45,6 +95,9 @@ export default function BookPDFPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [estimatedSize, setEstimatedSize] = useState<string>("");
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>("");
+  const [printFormat, setPrintFormat] = useState<PrintFormat>("a5-booklet");
+
+  const formatConfig = PRINT_FORMATS[printFormat];
 
   // Generate QR code on mount
   useEffect(() => {
@@ -58,16 +111,16 @@ export default function BookPDFPage() {
     }).then(setQrCodeDataUrl).catch(console.error);
   }, []);
 
-  // Compress a single image
-  const compressImage = useCallback((url: string): Promise<string> => {
+  // Compress a single image using current format settings
+  const compressImage = useCallback((url: string, targetWidth: number, targetHeight: number): Promise<string> => {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
 
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        canvas.width = TARGET_WIDTH;
-        canvas.height = TARGET_HEIGHT;
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
 
         const ctx = canvas.getContext("2d");
         if (!ctx) {
@@ -76,11 +129,11 @@ export default function BookPDFPage() {
         }
 
         // Calculate scaling to fill (cover) - crops excess
-        const scale = Math.max(TARGET_WIDTH / img.width, TARGET_HEIGHT / img.height);
+        const scale = Math.max(targetWidth / img.width, targetHeight / img.height);
         const scaledWidth = img.width * scale;
         const scaledHeight = img.height * scale;
-        const x = (TARGET_WIDTH - scaledWidth) / 2;
-        const y = (TARGET_HEIGHT - scaledHeight) / 2;
+        const x = (targetWidth - scaledWidth) / 2;
+        const y = (targetHeight - scaledHeight) / 2;
 
         ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
 
@@ -94,8 +147,8 @@ export default function BookPDFPage() {
     });
   }, []);
 
-  // Auto-compress all images on load
-  const compressAllImages = useCallback(async (pages: PreviewPage[]) => {
+  // Auto-compress all images using current format settings
+  const compressAllImages = useCallback(async (pages: PreviewPage[], config: PrintFormatConfig) => {
     setCompressionStatus("compressing");
     setCompressionProgress(0);
 
@@ -105,7 +158,7 @@ export default function BookPDFPage() {
     for (let i = 0; i < pages.length; i++) {
       const page = pages[i];
       try {
-        const compressedUrl = await compressImage(page.url);
+        const compressedUrl = await compressImage(page.url, config.targetWidth, config.targetHeight);
         compressed.set(page.url, compressedUrl);
 
         // Estimate size (base64 is ~33% larger than binary)
@@ -148,9 +201,12 @@ export default function BookPDFPage() {
 
         setBook(bookData);
 
-        // Auto-start compression
+        // Track PDF page visit
+        printEvents.pdfPageVisited(bookId);
+
+        // Auto-start compression with default format
         if (bookData.previewPages.length > 0) {
-          compressAllImages(bookData.previewPages);
+          compressAllImages(bookData.previewPages, PRINT_FORMATS["a5-booklet"]);
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load book");
@@ -160,7 +216,14 @@ export default function BookPDFPage() {
     };
 
     fetchBook();
-  }, [bookId, compressAllImages]);
+  }, [bookId]);
+
+  // Recompress when format changes
+  useEffect(() => {
+    if (book && book.previewPages.length > 0) {
+      compressAllImages(book.previewPages, formatConfig);
+    }
+  }, [printFormat, book, compressAllImages, formatConfig]);
 
   const getPageText = (pageNumber: number): string => {
     const page = book?.personalizedPages.find((p) => p.page_number === pageNumber);
@@ -168,6 +231,8 @@ export default function BookPDFPage() {
   };
 
   const handlePrint = () => {
+    // Track PDF export with format
+    printEvents.pdfExported(bookId, printFormat);
     window.print();
   };
 
@@ -279,7 +344,7 @@ export default function BookPDFPage() {
 
       {/* Settings panel */}
       {showSettings && (
-        <div className="print:hidden fixed top-16 right-4 bg-white border shadow-xl rounded-xl p-5 z-50 w-80">
+        <div className="print:hidden fixed top-16 right-4 bg-white border shadow-xl rounded-xl p-5 z-50 w-96 max-h-[80vh] overflow-y-auto">
           <div className="flex justify-between items-center mb-4">
             <h3 className="font-bold text-gray-900">Print Settings</h3>
             <button onClick={() => setShowSettings(false)} className="p-1 hover:bg-gray-100 rounded">
@@ -289,30 +354,64 @@ export default function BookPDFPage() {
             </button>
           </div>
 
-          <div className="space-y-3 text-sm">
+          <div className="space-y-4 text-sm">
+            {/* Format selector */}
+            <div>
+              <p className="font-medium text-gray-900 mb-2">Print Format</p>
+              <div className="space-y-2">
+                {(Object.keys(PRINT_FORMATS) as PrintFormat[]).map((format) => (
+                  <label
+                    key={format}
+                    className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                      printFormat === format
+                        ? "border-purple-500 bg-purple-50"
+                        : "border-gray-200 hover:border-purple-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="printFormat"
+                      value={format}
+                      checked={printFormat === format}
+                      onChange={() => setPrintFormat(format)}
+                      className="mt-1 accent-purple-600"
+                    />
+                    <div>
+                      <p className="font-medium text-gray-900">{PRINT_FORMATS[format].name}</p>
+                      <p className="text-gray-600 text-xs">{PRINT_FORMATS[format].description}</p>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Format-specific instructions */}
+            {formatConfig.instructions && (
+              <div className="p-3 bg-amber-50 rounded-lg border border-amber-200">
+                <p className="font-medium text-amber-900 mb-2">How to Print:</p>
+                <ol className="text-amber-800 space-y-1 list-decimal list-inside">
+                  {formatConfig.instructions.map((instruction, i) => (
+                    <li key={i} className="text-xs">{instruction}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
             <div className="p-3 bg-purple-50 rounded-lg">
               <p className="font-medium text-purple-900 mb-2">Print Dialog Settings:</p>
               <ul className="text-purple-800 space-y-1">
                 <li>• <strong>Destination:</strong> Save as PDF</li>
-                <li>• <strong>Layout:</strong> Landscape</li>
-                <li>• <strong>Paper:</strong> Letter (11×8.5&quot;)</li>
+                <li>• <strong>Layout:</strong> {printFormat === "a4-storybook" ? "Portrait" : "Landscape"}</li>
+                <li>• <strong>Paper:</strong> {printFormat.includes("a4") || printFormat.includes("a5") ? "A4" : printFormat === "square-8x8" ? "8×8 Custom" : "Letter"}</li>
                 <li>• <strong>Margins:</strong> None</li>
-                <li>• <strong>Background:</strong> ✓ ON</li>
+                <li>• <strong>Background:</strong> ON</li>
               </ul>
             </div>
 
             <div className="p-3 bg-green-50 rounded-lg">
               <p className="font-medium text-green-900 mb-1">Auto-Compressed</p>
               <p className="text-green-700 text-xs">
-                Images optimized for home printing (100 DPI, 65% JPEG).
-                Target: &lt;3MB for 20 pages.
-              </p>
-            </div>
-
-            <div className="p-3 bg-blue-50 rounded-lg">
-              <p className="font-medium text-blue-900 mb-1">Print-on-Demand</p>
-              <p className="text-blue-700 text-xs">
-                For professional printing (Blurb, Lulu), use 10×8&quot; landscape format.
+                Images optimized for {formatConfig.targetWidth}×{formatConfig.targetHeight}px at 65% JPEG quality.
               </p>
             </div>
           </div>
@@ -500,10 +599,10 @@ export default function BookPDFPage() {
         </div>
       </div>
 
-      {/* Print styles */}
+      {/* Print styles - dynamic based on format */}
       <style jsx global>{`
         .pdf-page {
-          aspect-ratio: 11/8.5;
+          aspect-ratio: ${formatConfig.aspectRatio};
           width: 100%;
         }
 
@@ -512,10 +611,7 @@ export default function BookPDFPage() {
         }
 
         @media print {
-          @page {
-            size: 11in 8.5in;
-            margin: 0;
-          }
+          ${formatConfig.pageCSS}
 
           html, body {
             margin: 0 !important;
@@ -530,8 +626,10 @@ export default function BookPDFPage() {
           }
 
           .pdf-page {
-            width: 11in !important;
-            height: 8.5in !important;
+            ${printFormat === "letter-landscape" ? "width: 11in !important; height: 8.5in !important;" : ""}
+            ${printFormat === "a5-booklet" ? "width: 148mm !important; height: 148mm !important;" : ""}
+            ${printFormat === "a4-storybook" ? "width: 210mm !important; height: 297mm !important;" : ""}
+            ${printFormat === "square-8x8" ? "width: 8in !important; height: 8in !important;" : ""}
             aspect-ratio: unset !important;
             page-break-after: always !important;
             break-after: page !important;
@@ -546,12 +644,12 @@ export default function BookPDFPage() {
 
           .pdf-page img {
             width: 100% !important;
-            height: 100% !important;
+            height: ${printFormat === "a4-storybook" ? "60% !important" : "100% !important"};
             object-fit: cover !important;
           }
 
           .pdf-text-page p {
-            font-size: 24pt !important;
+            font-size: ${printFormat === "a5-booklet" ? "14pt" : "24pt"} !important;
             line-height: 1.5 !important;
           }
 

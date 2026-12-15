@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Header from "@/components/ui/Header";
+import { signupEvents } from "@/lib/analytics";
 
 function RegisterForm() {
   const searchParams = useSearchParams();
@@ -15,6 +16,11 @@ function RegisterForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
+
+  // Track signup page view
+  useEffect(() => {
+    signupEvents.started();
+  }, []);
 
   // Update email if URL param changes
   useEffect(() => {
@@ -59,10 +65,12 @@ function RegisterForm() {
     // Check if email confirmation is required
     if (data.user && !data.session) {
       // User created but not logged in = email confirmation required
+      signupEvents.completed("email");
       setVerificationSent(true);
       setLoading(false);
     } else if (data.session) {
       // User logged in directly (email confirmation disabled)
+      signupEvents.completed("email");
       window.location.href = redirectTo;
     }
   }
@@ -74,6 +82,9 @@ function RegisterForm() {
   async function handleGoogleSignIn() {
     setError("");
     setLoading(true);
+
+    // Track signup method
+    signupEvents.completed("google");
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
