@@ -188,6 +188,11 @@ function CustomStoryPageInner() {
     groupingReason?: string;
   }>>([]);
   const [physicalPageCount, setPhysicalPageCount] = useState<number | null>(null);
+  // Character costumes for consistency across comic book pages
+  const [characterCostumes, setCharacterCostumes] = useState<Array<{
+    name: string;
+    costume: string;
+  }>>([]);
 
   // Helper to check if comic book style is selected
   const isComicBookStyle = selectedStyle?.toLowerCase().includes("comic") || false;
@@ -1122,6 +1127,14 @@ function CustomStoryPageInner() {
         setPanelGroups([]);
         setPhysicalPageCount(null);
       }
+
+      // Store character costumes for comic book consistency
+      if (data.characterCostumes && Array.isArray(data.characterCostumes)) {
+        setCharacterCostumes(data.characterCostumes);
+        console.log(`[generateScript] Character costumes: ${data.characterCostumes.map((c: { name: string }) => c.name).join(", ")}`);
+      } else {
+        setCharacterCostumes([]);
+      }
     } catch (error) {
       console.error("Failed to generate script:", error);
       showError("Script Generation Failed", error instanceof Error ? error.message : "Please try again.");
@@ -1652,6 +1665,8 @@ function CustomStoryPageInner() {
           // Comic book panel groupings
           panelGroups: panelGroups.length > 0 ? panelGroups : undefined,
           physicalPageCount: physicalPageCount || undefined,
+          // Character costumes for consistency
+          characterCostumes: characterCostumes.length > 0 ? characterCostumes : undefined,
         }),
       });
 

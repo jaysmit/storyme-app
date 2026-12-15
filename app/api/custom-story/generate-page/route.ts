@@ -40,6 +40,12 @@ interface ReferenceImage {
   displayName?: string;
 }
 
+// Character costume for consistency across comic book pages
+interface CharacterCostume {
+  name: string;
+  costume: string;
+}
+
 interface CustomBookMetadata {
   isCustomStory: true;
   bookTitle: string;
@@ -56,6 +62,8 @@ interface CustomBookMetadata {
   // Comic book panel groupings
   panelGroups?: ComicPanelGroup[];
   physicalPageCount?: number;
+  // Character costumes for consistency
+  characterCostumes?: CharacterCostume[];
 }
 
 /**
@@ -95,9 +103,13 @@ function getAgeCategory(age: number | null | undefined): string {
 }
 
 /**
- * Build comprehensive character description with identity profile and height
+ * Build comprehensive character description with identity profile, height, and costume
  */
-function buildCharacterDescription(character: CharacterSnapshot, index: number): string {
+function buildCharacterDescription(
+  character: CharacterSnapshot,
+  index: number,
+  costume?: string
+): string {
   const profile = character.identity_profile;
   const age = character.age;
   const height = character.height_cm || getDefaultHeightFromAge(age);
@@ -122,6 +134,12 @@ function buildCharacterDescription(character: CharacterSnapshot, index: number):
     if (profile.skinTone) {
       description += `  - Skin tone: ${profile.skinTone}\n`;
     }
+  }
+
+  // Costume - CRITICAL FOR CONSISTENCY
+  if (costume) {
+    description += `  - Costume/Outfit: ${costume}\n`;
+    description += `\n  ⚠️ COSTUME CONSISTENCY: "${character.name}" MUST wear this exact outfit on EVERY page: ${costume}\n`;
   }
 
   // Emphatic height warning
@@ -382,8 +400,20 @@ export async function POST(request: NextRequest) {
       .map((id) => charactersSnapshot.find((c) => c.id === id))
       .filter((c): c is CharacterSnapshot => c !== undefined);
 
-    // Build comprehensive character descriptions
-    const characterDescriptions = orderedCharacters.map((c, i) => buildCharacterDescription(c, i));
+    // Get character costumes from metadata (for comic book consistency)
+    const characterCostumes = (metadata.characterCostumes || []) as CharacterCostume[];
+    const costumeMap = new Map<string, string>();
+    characterCostumes.forEach(c => costumeMap.set(c.name.toLowerCase(), c.costume));
+
+    if (characterCostumes.length > 0) {
+      console.log(`[custom-story/generate-page] Using character costumes: ${characterCostumes.map(c => c.name).join(", ")}`);
+    }
+
+    // Build comprehensive character descriptions (with costume if available)
+    const characterDescriptions = orderedCharacters.map((c, i) => {
+      const costume = costumeMap.get(c.name.toLowerCase());
+      return buildCharacterDescription(c, i, costume);
+    });
 
     // Build art style prompt - use comprehensive data if available
     let stylePrompt: string;

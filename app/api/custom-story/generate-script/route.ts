@@ -148,12 +148,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (result.characterCostumes) {
+      console.log("[generate-script] Character costumes generated:", result.characterCostumes.length);
+    }
+
     return NextResponse.json({
       success: true,
       pages: result.pages,
       // Include panel groupings for comic book style
       panelGroups: result.panelGroups,
       physicalPageCount: result.physicalPageCount,
+      // Include character costumes for consistency
+      characterCostumes: result.characterCostumes,
     });
   } catch (error) {
     console.error("[generate-script] Error:", error);

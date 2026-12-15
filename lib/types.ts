@@ -261,6 +261,17 @@ export interface ScriptPageContent {
 }
 
 /**
+ * Character costume description for consistency across pages
+ * Generated during script creation for comic book styles
+ */
+export interface CharacterCostume {
+  /** Character name */
+  name: string;
+  /** Detailed costume description (colors, materials, emblems, accessories) */
+  costume: string;
+}
+
+/**
  * Result from comic book script generation including panel groupings
  */
 export interface ComicScriptResult {
@@ -270,6 +281,8 @@ export interface ComicScriptResult {
   panelGroups?: ComicPanelGroup[];
   /** Total physical pages in the resulting book */
   physicalPageCount?: number;
+  /** Character costumes for consistency (comic books only) */
+  characterCostumes?: CharacterCostume[];
 }
 
 /**

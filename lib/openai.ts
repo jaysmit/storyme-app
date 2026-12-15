@@ -109,10 +109,17 @@ export interface ComicPanelGroup {
 }
 
 // Extended result for comic book scripts
+// Character costume for consistency across comic book pages
+export interface CharacterCostume {
+  name: string;
+  costume: string;
+}
+
 export interface ComicScriptResult {
   pages: ScriptPageContent[];
   panelGroups?: ComicPanelGroup[];
   physicalPageCount?: number;
+  characterCostumes?: CharacterCostume[];
 }
 
 // Reference image types for script generation
@@ -264,6 +271,7 @@ export async function generateStoryScript(params: {
 
   // Comic-specific text formatting
   let comicTextInstructions = "";
+  let costumeInstructions = "";
   if (isComic) {
     comicTextInstructions = `
 COMIC BOOK WRITING STYLE (REQUIRED):
@@ -276,6 +284,21 @@ COMIC BOOK WRITING STYLE (REQUIRED):
 
 NOTE: For comic books, "pages" means STORY SCENES (panels), not physical book pages.
 Multiple scenes will be grouped into comic panels on each physical page.
+`;
+
+    costumeInstructions = `
+CHARACTER COSTUMES (CRITICAL FOR CONSISTENCY):
+You MUST define a detailed costume/outfit for EACH character that will be worn throughout the entire comic.
+These costumes will be used on EVERY page to ensure visual consistency.
+
+For each character, describe:
+- Main clothing items (cape, suit, dress, armor, etc.)
+- Colors (be specific: "royal blue" not just "blue")
+- Distinctive features (emblems, symbols, patterns, logos)
+- Accessories (mask, belt, boots, gloves, headwear)
+- Materials/textures if relevant (metallic, leather, flowing fabric)
+
+Example: "Red cape with gold trim, blue spandex bodysuit with yellow star emblem on chest, red boots with white soles, yellow utility belt"
 `;
   }
 
@@ -333,6 +356,12 @@ Respond with ONLY a JSON object in this exact format:
       "panelCount": 2,
       "groupingReason": "Opening scenes grouped for pacing"
     }
+  ],
+  "characterCostumes": [
+    {
+      "name": "Character Name",
+      "costume": "Detailed costume description with colors, materials, emblems, accessories..."
+    }
   ]
 }`;
   } else {
@@ -371,7 +400,7 @@ TEXT FORMATTING:
 - Text Length: ${textLengthInstruction}
 - Reading Level: ${readingAgeInstruction}
 - Writing Style: ${writingStyleInstruction}${toneMoodSection}${lessonSection}${dialogueSection}${avoidSection}
-${comicTextInstructions}
+${comicTextInstructions}${costumeInstructions}
 INSTRUCTIONS:
 1. Create exactly ${params.pageCount + 1} ${isComic ? "scenes" : "pages"} (including cover as ${isComic ? "scene" : "page"} 0)
 2. ${isComic ? "Scene" : "Page"} 0 is the COVER - ${params.letAIDecideTitle ? "use your created title as the page title, " : ""}no story text, just an exciting image description featuring the main characters and title
@@ -434,13 +463,18 @@ ${jsonFormat}`;
 
       const panelGroups = parsed.panelGroups as ComicPanelGroup[] | undefined;
       const physicalPageCount = panelGroups?.length || pages.length;
+      const characterCostumes = parsed.characterCostumes as CharacterCostume[] | undefined;
 
       console.log(`[generateStoryScript] Comic book: ${pages.length} scenes -> ${physicalPageCount} physical pages`);
+      if (characterCostumes) {
+        console.log(`[generateStoryScript] Character costumes: ${characterCostumes.map(c => c.name).join(", ")}`);
+      }
 
       return {
         pages,
         panelGroups,
-        physicalPageCount
+        physicalPageCount,
+        characterCostumes,
       };
     }
 

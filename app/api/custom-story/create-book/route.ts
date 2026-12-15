@@ -34,6 +34,12 @@ interface ArtStyleData {
   reference_image_url: string;
 }
 
+// Character costume for consistency across comic book pages
+interface CharacterCostume {
+  name: string;
+  costume: string;
+}
+
 interface CustomBookMetadata {
   isCustomStory: true;
   bookTitle: string;
@@ -56,6 +62,8 @@ interface CustomBookMetadata {
   // Comic book panel groupings
   panelGroups?: ComicPanelGroup[];
   physicalPageCount?: number;
+  // Character costumes for consistency (comic books)
+  characterCostumes?: CharacterCostume[];
 }
 
 // POST /api/custom-story/create-book - Create a custom story book and start generation
@@ -90,6 +98,8 @@ export async function POST(request: NextRequest) {
       // Comic book panel groupings
       panelGroups,
       physicalPageCount,
+      // Character costumes for consistency
+      characterCostumes,
     } = body as {
       bookTitle: string;
       artStyle: string;
@@ -110,6 +120,8 @@ export async function POST(request: NextRequest) {
       // Comic book panel groupings
       panelGroups?: ComicPanelGroup[];
       physicalPageCount?: number;
+      // Character costumes for consistency
+      characterCostumes?: CharacterCostume[];
     };
 
     // Validate required fields
@@ -208,7 +220,13 @@ export async function POST(request: NextRequest) {
       // Comic book panel groupings
       panelGroups,
       physicalPageCount,
+      // Character costumes for consistency
+      characterCostumes,
     };
+
+    if (characterCostumes && characterCostumes.length > 0) {
+      console.log(`[custom-story/create-book] Character costumes: ${characterCostumes.map(c => c.name).join(", ")}`);
+    }
 
     // Create page statuses (all pending)
     // For comic books: one status per physical page (panel group)
