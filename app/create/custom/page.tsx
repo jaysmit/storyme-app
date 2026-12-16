@@ -159,7 +159,8 @@ function CustomStoryPageInner() {
   const [bookTitle, setBookTitle] = useState("");
   const [letAIDecideTitle, setLetAIDecideTitle] = useState(false);
   const [bookDescription, setBookDescription] = useState("");
-  const [pageCount, setPageCount] = useState(10);
+  const [pageCount, setPageCount] = useState(5);  // Default to minimum
+  const [userTokenBalance, setUserTokenBalance] = useState<number | null>(null);
   const [showExampleModal, setShowExampleModal] = useState(false);
   const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
   const [customStyleDescription, setCustomStyleDescription] = useState("");
@@ -262,6 +263,22 @@ function CustomStoryPageInner() {
     checkMobile();
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
+  // Fetch user's token balance on mount
+  useEffect(() => {
+    async function fetchTokenBalance() {
+      try {
+        const res = await fetch("/api/tokens");
+        if (res.ok) {
+          const data = await res.json();
+          setUserTokenBalance(data.tokens);
+        }
+      } catch {
+        // Ignore errors - balance will just show as null
+      }
+    }
+    fetchTokenBalance();
   }, []);
 
   // Save custom story state to localStorage before redirecting to tokens
@@ -2680,6 +2697,23 @@ function CustomStoryPageInner() {
                     ? `Comic books: ${pageCount} scenes will be grouped into panels on fewer physical pages. Token cost based on physical pages.`
                     : `Cost: 1 token for cover + ${pageCount} tokens for interior pages = ${calculateTokenCost()} tokens total`}
                 </p>
+                {/* Warning when user doesn't have enough tokens */}
+                {userTokenBalance !== null && calculateTokenCost() > userTokenBalance && (
+                  <div className="mt-3 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex items-start gap-2">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" className="shrink-0 mt-0.5">
+                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                      <line x1="12" y1="9" x2="12" y2="13" />
+                      <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                    <div className="text-sm">
+                      <p className="text-amber-400 font-semibold">Not enough tokens</p>
+                      <p className="text-amber-400/80">
+                        You have <span className="font-bold text-white">{userTokenBalance}</span> tokens but this book needs <span className="font-bold text-accent-gold">{calculateTokenCost()}</span>.
+                        <a href="/tokens" className="ml-1 underline hover:text-amber-300">Get more tokens</a>
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Your Crew - Above story description */}

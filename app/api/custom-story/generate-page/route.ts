@@ -445,9 +445,10 @@ STYLE GUIDELINES:
     // Build the full prompt with comprehensive character consistency
     // Note: isCover already defined above for logging
 
-    // Build character JSON profiles for each crew member
+    // Build character JSON profiles for each crew member (including costume)
     const characterProfiles = orderedCharacters.map((c) => {
       const height = c.height_cm || getDefaultHeightFromAge(c.age);
+      const costume = costumeMap.get(c.name.toLowerCase());
       return {
         name: c.name,
         age: c.age ?? null,
@@ -459,6 +460,7 @@ STYLE GUIDELINES:
           eye_color: c.identity_profile?.eyes?.color || null,
           skin_tone: c.identity_profile?.skinTone || null,
         },
+        costume: costume || "casual clothes appropriate to the scene",
       };
     });
 
@@ -511,6 +513,40 @@ ${orderedCharacters.map((c) => {
 }).join("\n")}
 
 NEVER change a character's hair color, eye color, or skin tone between pages.
+
+## ⚠️ CHARACTER REFERENCE IMAGES - FACE ONLY (CRITICAL)
+
+The images named "FACE-REF-{name}-IGNORE-CLOTHES.png" show each character's FACE and IDENTITY ONLY.
+
+**USE FROM REFERENCE IMAGES:**
+- Face shape, facial features, expressions
+- Hair color and style
+- Eye color
+- Skin tone
+- Body type and proportions
+
+**⛔ DO NOT USE FROM REFERENCE IMAGES:**
+- ❌ CLOTHING - The reference shows their EVERYDAY clothes, but in THIS STORY they wear DIFFERENT outfits
+- ❌ Background/setting
+- ❌ Pose
+
+**WHY THIS MATTERS:**
+The reference photos were taken in the character's normal everyday clothes.
+But THIS STORY puts them in SPECIAL COSTUMES/OUTFITS for the adventure.
+If you copy the clothes from the reference, the characters will be wearing the WRONG outfit.
+
+⚠️ ALWAYS dress characters in the costume specified below, NEVER in what they're wearing in the reference photo.
+
+## COSTUMES FOR THIS SCENE
+
+Each character's outfit for this story (wear consistently on EVERY page):
+
+${orderedCharacters.map((c) => {
+  const costume = costumeMap.get(c.name.toLowerCase());
+  return `- **"${c.name}"**: ${costume || "casual clothes appropriate to the scene"}`;
+}).join("\n")}
+
+⚠️ These outfits must remain IDENTICAL across all pages of the book.
 `;
     }
 
@@ -608,7 +644,8 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
           sceneNumber: sp.pageNumber,
           imageDescription: sp.imageDescription,
           storyText: sp.storyText,
-        }))
+        })),
+        characterCostumes.length > 0 ? characterCostumes : undefined
       );
 
       prompt = `# COMIC BOOK PAGE ${pageStatus.pageNumber}
@@ -923,11 +960,12 @@ Apply these edits while maintaining character consistency and style.` : ""}`;
     // Order: Character caricatures first, then scene references, then style reference last
     const imageFiles: File[] = [];
 
-    // 1. Character caricatures (max 5)
+    // 1. Character caricatures (max 5) - named to emphasize face/identity only
     characterImages.forEach((img, i) => {
       const char = crewToDownload[i];
       const uint8Array = new Uint8Array(img.buffer);
-      imageFiles.push(new File([uint8Array], `character-${char?.name || i}.png`, { type: "image/png" }));
+      // Filename emphasizes this is for FACE reference, not clothing
+      imageFiles.push(new File([uint8Array], `FACE-REF-${char?.name || i}-IGNORE-CLOTHES.png`, { type: "image/png" }));
     });
 
     // 2. Scene reference images (max 3)

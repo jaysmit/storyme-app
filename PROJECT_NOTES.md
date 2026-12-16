@@ -10,6 +10,168 @@ AI-powered children's storybook creator. Users upload photos of family members, 
 
 ---
 
+## Pre-Alpha Checklist (2026-12-16)
+
+**Alpha Definition**: 10-30 invited testers (friends, family), goal is testing full flow end-to-end. Testers get tokens and free physical books, no real payments yet. Runs 2-4 weeks.
+
+### A. Core Flow
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Mobile responsiveness | ✅ Done | Extensive Tailwind breakpoints, responsive header |
+| Limited stable content | ⚠️ TODO | Need to hide half-built features, limit art styles |
+| Token system works | ✅ Done | 5 starter tokens, deduction, balance display |
+| Loading states | ✅ Done | 45s countdown, progress bars, persistent timers |
+| Error messages & retry | ⚠️ Partial | Error boundaries, toasts - need visible retry button |
+| Amendments (3 free) | ✅ Done | `free_edits_remaining` tracked, falls back to tokens |
+| Multiple characters (5) | ✅ Done | Enforced at UI + API, slot assignment works |
+
+### B. Formats, Cart & Printing
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Digital format | ⚠️ Partial | Books appear in /books - no page-turn reader |
+| PDF ($10) | ⚠️ Partial | PDF export works but FREE - need payment gate |
+| Softcover/Hardcover | ❌ Missing | Mockup UI only, need print partner |
+| Centralized pricing config | ✅ Done | `lib/pricing-config.ts` created |
+| Cart system | ❌ Missing | No cart - direct token deduction only |
+| Print partner | ❌ Missing | Research done, need to choose + integrate |
+| Print-ready export | ⚠️ Partial | PDF compression exists, need bleed/CMYK |
+| Physical proofs | ❌ Missing | Need to order samples before launch |
+| Order flow | ❌ Missing | No order capture, no admin view |
+| Alpha discount codes | ✅ Done | Invite code system in `lib/pricing-config.ts` |
+| PDF delivery | ✅ Done | Download page works |
+
+### C. Feedback
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Floating feedback button | ✅ Done | `FeedbackButton.tsx` on all pages |
+| Feedback form | ✅ Done | Bug/idea/praise/question types, rating |
+| Auto-capture context | ✅ Done | Page, URL, user agent, screen size |
+| Feedback storage | ✅ Done | `feedback` table + email to admin |
+| Post-order survey | ❌ Missing | Need survey after book completion |
+
+### D. Access & Accounts
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Alpha gating | ✅ Done | `AlphaGate.tsx` + invite code system |
+| Email signup/login | ✅ Done | Supabase Auth, Google OAuth |
+| Email verification | ✅ Done | Verification flow with success toast |
+| Token limits for testers | ✅ Done | 100 starter tokens for alpha (config) |
+
+### E. Kids' Photos Privacy
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Privacy policy | ✅ Done | Comprehensive, children's section, AU Privacy Act |
+| Terms page | ✅ Done | Photo consent, 18+ requirement |
+| Consent checkbox | ✅ Done | CharacterFormModal requires consent |
+| Photos stored privately | ⚠️ RISK | Storage has public read policy - FIX BEFORE LAUNCH |
+| User can delete photos | ✅ Done | Character + account deletion cascade |
+| Upload moderation | ❌ Missing | No NSFW detection (acceptable for alpha) |
+
+### F. Costs & Reliability
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Cost per book estimate | ✅ Done | Pricing engine, cost tracking |
+| Rate limits | ⚠️ Partial | In-memory limiter exists, not enforced |
+| Daily spend cap | ✅ Done | $50/day cap, 80% alert, kill switch |
+| API keys in env vars | ✅ Done | Vercel env vars |
+| Error monitoring | ✅ Done | Sentry with PII scrubbing |
+| DB backups | ⚠️ Check | Need to verify Supabase backup schedule |
+
+### G. Analytics
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Funnel events | ⚠️ Partial | PostHog library exists, not wired to UI |
+| Track cart/multi-book | ❌ Missing | Depends on cart implementation |
+| Dashboard | ⚠️ Partial | Admin analytics exist, need funnel view |
+
+### H. Communications
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Transactional emails | ✅ Done | Welcome, purchase, book complete |
+| Verified domain | ✅ Done | fableandme.com verified with Resend |
+| Support contact | ⚠️ Partial | Contact form exists, need in-app |
+| Known issues note | ❌ Missing | Need banner for alpha testers |
+
+### I. Ops for Me
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Tester tracking | ❌ Missing | Need tester management dashboard |
+| Success criteria | ❌ Missing | Need to document criteria |
+| Weekly review routine | ❌ Missing | Need process doc |
+
+---
+
+### Migrations to Run Before Alpha
+
+```sql
+-- Run in Supabase SQL Editor:
+
+-- 1. Feedback table
+-- See: supabase/migrations/033_feedback_table.sql
+
+-- 2. Alpha invite system
+-- See: supabase/migrations/034_alpha_invites.sql
+
+-- 3. FIX: Photo storage policy (SECURITY)
+-- Current policy allows public read of all photos
+-- Need to restrict to owner-only access
+```
+
+---
+
+### B2. Collections + Upsell (BETA SPEC - DO NOT BUILD YET)
+
+**"Make a Collection" Builder:**
+- Select 2+ finished stories from My Library
+- Reorder stories in collection
+- Choose cover (one story's cover OR generated group cover with all characters)
+- Custom title (e.g., "The Adventures of Mia & Leo")
+- Optional dedication page (free text)
+- Auto-generated title page and contents page
+- Page count checked live against printer max; block if over
+- Pricing = base price + per extra story (in `lib/pricing-config.ts`)
+- Always cheaper than buying separately, always above cost + margin
+- Hardcover default (premium gift); softcover optional
+
+**Cart Data Model (Future-Proof):**
+```typescript
+interface CartItem {
+  format: 'digital' | 'pdf' | 'softcover' | 'hardcover';
+  storyIds: string[];  // Array for collections, single for alpha
+  quantity: number;
+  coverChoice?: 'first_story' | 'generated_group';
+  title?: string;      // For collections
+  dedication?: string; // For collections
+}
+```
+
+**Upsell Trigger Points (Ranked):**
+1. **Cart**: 2+ physical books with overlapping characters → banner "Combine into one keepsake book" with saving
+2. **Story Completed**: User has 3+ finished stories → "You've got enough for a collection" card
+3. **Post-Delivery Email** (2-3 weeks after physical order) → "Turn your stories into one keepsake hardcover"
+
+**Upsell Offer Display:**
+- Side by side: "3 separate hardcovers $102" vs "1 Keepsake Collection $69" (placeholders)
+- One tap converts selected cart lines into single collection item (storyIds merged)
+- Then goes to cover/title/dedication screen
+
+**Rules:**
+- Only offer when combined page count fits printer max
+- Never auto-convert; user must confirm
+- Track: upsell_shown → upsell_clicked → upsell_converted, by trigger point
+- Track order value with vs without upsell
+
+---
+
 ## Vercel Domain Configuration
 
 **fableandme.com is now properly linked to the storyme-app project.**

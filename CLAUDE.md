@@ -98,3 +98,86 @@ If domain issues occur: `vercel domains inspect fableandme.com`
 - Update current task pointer in section 10
 - Record changes, evidence, and one next task
 - Preserve through context compaction
+
+---
+
+## Session Log
+
+### 2026-12-16 (PM): Token Warning, 15 Free Tokens, Feedback Button
+
+**Work Done:**
+- Added page count token warning on /create/custom step 2 - warns users when they increase pages beyond their token balance
+- Changed default page count from 10 to 5 (minimum)
+- Increased free signup tokens from 2 to 15 (5 for crew + 10 for pages)
+- Ran migrations 033 (feedback), 034 (alpha invites), 035 (15 tokens)
+- Updated FAQ and pricing pages to reflect 15 free tokens
+- Deployed to production
+
+**Files Created:**
+- `supabase/migrations/035_increase_signup_tokens.sql`
+
+**Files Modified:**
+- `app/create/custom/page.tsx` (token warning + default 5 pages)
+- `lib/types.ts` (NEW_USER_TOKENS = 15)
+- `lib/pricing-config.ts` (updated comment)
+- `app/api/alpha/verify/route.ts` (bonus calculation)
+- `app/faq/page.tsx` (15 tokens text)
+- `app/pricing/page.tsx` (15 tokens text)
+
+---
+
+### 2026-12-16: Alpha Launch Audit & MUST Items
+
+**Work Done:**
+- Full codebase audit against alpha launch checklist (9 categories, 50+ items)
+- Created `lib/pricing-config.ts` - centralized pricing for all formats and tokens
+- Created `components/FeedbackButton.tsx` - floating feedback button on all pages
+- Created `app/api/feedback/route.ts` - feedback submission API with email notifications
+- Created `components/AlphaGate.tsx` - invite code verification wrapper (not used - site stays open)
+- Created `app/api/alpha/verify/route.ts` - invite code validation API
+- Created migrations: `033_feedback_table.sql`, `034_alpha_invites.sql`
+- Added FeedbackButton to root layout
+
+---
+
+## Alpha Invite Drafts
+
+### Email (Under 200 words)
+
+**Subject Line Options:**
+1. "Be the first to try Fable & Me (private alpha invite)"
+2. "Your kids can star in their own storybook - want to help me test it?"
+3. "Quick favour? I need 5 mins of your time to test my new app"
+
+**Body:**
+```
+Hey [Name],
+
+I've been working on something I think your kids will love - Fable & Me makes personalised storybooks where your family becomes the characters.
+
+Upload a few photos, describe your story, pick an art style, and AI creates an illustrated book starring your family. Kids go nuts seeing themselves as the heroes.
+
+It's early days and I need honest feedback before going public. That's where you come in.
+
+**Your invite code: JAKESFRIEND**
+
+Go to fableandme.com, sign up, and use that code. You'll get 100 free tokens (enough for 3-4 books). Create something with the kids and tell me:
+- What worked?
+- What was confusing?
+- What would make you actually pay for this?
+
+Just hit the yellow Feedback button anywhere in the app - it goes straight to me.
+
+No pressure, no sales pitch. I just want to know if this is worth building properly.
+
+Cheers,
+Jake
+```
+
+---
+
+### SMS/WhatsApp (Under 60 words)
+
+```
+Hey! Quick one - I built an app that turns your kids into storybook characters. Looking for a few families to test it before launch. Use code JAKESFRIEND at fableandme.com - you get 100 free tokens. Main ask: tap the Feedback button and tell me what you think. Would mean heaps!
+```

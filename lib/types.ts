@@ -107,7 +107,7 @@ export interface GenerationConfig {
   coverPageId?: string;           // Which page is the cover
 }
 
-export const NEW_USER_TOKENS = 5;
+export const NEW_USER_TOKENS = 15;  // 5 for crew + 10 for pages
 
 export interface Character {
   id: string;

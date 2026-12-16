@@ -90,7 +90,7 @@ export default function PricingPage() {
           <div className="bg-gradient-to-r from-brand-purple to-brand-purple-light border border-brand-purple-muted rounded-2xl p-6 mb-12 text-center">
             <h2 className="text-2xl font-bold text-white mb-2">Digital Books</h2>
             <p className="text-text-muted mb-4">
-              Create instant digital storybooks with tokens. New accounts start with 5 free tokens.
+              Create instant digital storybooks with tokens. New accounts start with 15 free tokens - enough for your first book!
             </p>
             <Link
               href="/tokens"

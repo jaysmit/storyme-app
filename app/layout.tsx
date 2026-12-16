@@ -5,6 +5,7 @@ import "./globals.css";
 import { ToastContainer } from "@/components/ui/Toast";
 import { CookieConsent } from "@/components/CookieConsent";
 import { DeferredComponents } from "@/components/DeferredComponents";
+import FeedbackButton from "@/components/FeedbackButton";
 
 export const metadata: Metadata = {
   title: {
@@ -94,6 +95,8 @@ export default function RootLayout({
         {children}
         {/* Toast notifications */}
         <ToastContainer />
+        {/* Floating feedback button for alpha testers */}
+        <FeedbackButton />
         {/* Cookie consent banner */}
         <CookieConsent />
         {/* Deferred components - load after initial render (non-blocking) */}

@@ -218,13 +218,7 @@ export default function HomePage() {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="#0F8C7A">
                   <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
                 </svg>
-                Free preview · Up to 5 heroes per book
-              </span>
-              <span className="flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="#0F8C7A">
-                  <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
-                </svg>
-                Printed and at your door in 7 days
+                Free digital book · Up to 5 heroes per book
               </span>
             </div>
 
@@ -509,156 +503,86 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Step 4: Choose your book (Pricing) */}
+      {/* Step 4: Get your digital book */}
       <section className="bg-cream text-text-dark px-6 md:px-20 py-28">
         <div className="text-center mb-12">
           <span className="font-handwritten text-3xl font-bold text-accent-rust">
-            Step 4 · Choose your book
+            Step 4 · Get your book
           </span>
           <h2 className="mt-4 text-4xl md:text-[56px] font-black tracking-tight">
-            Peek for free. Pay when you're spellbound.
+            Create for free. Download instantly.
           </h2>
-          <p className="mt-4 text-lg text-text-dark-muted">
-            See your crew on the cover before you buy. Every book includes 3
-            free amendments.
+          <p className="mt-4 text-lg text-text-dark-muted max-w-2xl mx-auto">
+            Preview your entire story before spending a single token.
+            When you love it, generate your full digital book in minutes.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {[
-            {
-              tag: "Instant",
-              name: "Digital book",
-              price: "$14.20",
-              ship: "no shipping",
-              image: "/images/digital-book.jpg",
-              items: [
-                "Illustrated PDF and e-reader version",
-                "Read on any screen in minutes",
-                "3 free amendments",
-              ],
-              featured: false,
-            },
-            {
-              tag: "Great value",
-              name: "Softcover",
-              price: "$23",
-              ship: "+ shipping",
-              image: "/images/softcover.jpg",
-              items: [
-                "Matte paperback for everyday reading",
-                "Includes the digital copy",
-                "3 free amendments",
-              ],
-              featured: false,
-            },
-            {
-              tag: "Most loved",
-              name: "Deluxe hardcover",
-              price: "$34",
-              ship: "+ shipping",
-              image: "/images/deluxe-hardcover.jpg",
-              items: [
-                "Gold-foil hardcover, premium paper",
-                "Personalised dedication page",
-                "Includes the digital copy",
-                "3 free amendments",
-              ],
-              featured: true,
-            },
-            {
-              tag: "For gifting",
-              name: "Treasure chest",
-              price: "$119",
-              ship: "+ shipping",
-              image: "/images/treasure-chest.jpg",
-              items: [
-                "Deluxe hardcover in a keepsake box",
-                "Character poster print",
-                "Gift message and chosen delivery date",
-                "3 free amendments",
-              ],
-              featured: false,
-            },
-          ].map((plan) => (
-            <div
-              key={plan.name}
-              className={`rounded-[28px] p-0 pt-0 flex flex-col min-h-[440px] overflow-hidden ${
-                plan.featured
-                  ? "bg-brand-purple text-white border-2 border-accent-gold"
-                  : "bg-white border border-[#EADBBE]"
-              }`}
-            >
-              <div
-                className={`h-[180px] overflow-hidden relative ${
-                  plan.featured
-                    ? "bg-[#2A2470]"
-                    : "bg-[#F4E4C8]"
-                }`}
-              >
-                <Image
-                  src={plan.image}
-                  alt={plan.name}
-                  fill
-                  quality={70}
-                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 300px"
-                  className="object-cover"
-                />
-              </div>
-              <div className="p-6 flex flex-col gap-4 flex-1">
-                <span
-                  className={`font-handwritten text-lg ${
-                    plan.featured ? "text-accent-gold" : "text-accent-rust"
-                  }`}
-                >
-                  {plan.tag}
-                </span>
-                <h3 className="text-[30px] font-black leading-tight">
-                  {plan.name}
-                </h3>
-                <div className="flex items-baseline gap-2">
-                  <strong className="font-display text-[44px]">
-                    {plan.price}
-                  </strong>
-                  <span
-                    className={`text-sm font-bold ${
-                      plan.featured ? "text-text-muted" : "text-text-dark-muted"
-                    }`}
-                  >
-                    {plan.ship}
-                  </span>
-                </div>
-                {plan.items.map((item, i) => (
-                  <span
-                    key={i}
-                    className="text-base leading-snug flex gap-2 items-start"
-                  >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill={plan.featured ? "#F4C95D" : "#0F8C7A"}
-                      className="shrink-0 mt-1"
-                    >
-                      <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
-                    </svg>
-                    {item}
-                  </span>
-                ))}
-                <Link
-                  href="/create/custom"
-                  className={`mt-auto text-center no-underline font-extrabold text-base py-4 rounded-full ${
-                    plan.featured
-                      ? "bg-accent-gold text-brand-dark"
-                      : "bg-brand-purple text-white"
-                  }`}
-                >
-                  {plan.featured ? "Create my hardcover" : "Start free preview"}
-                </Link>
-              </div>
+        <div className="flex justify-center">
+          <div className="rounded-[28px] p-0 pt-0 flex flex-col min-h-[440px] max-w-[380px] w-full overflow-hidden bg-brand-purple text-white border-2 border-accent-gold">
+            <div className="h-[180px] overflow-hidden relative bg-[#2A2470]">
+              <Image
+                src="/images/digital-book.jpg"
+                alt="Digital book"
+                fill
+                quality={70}
+                sizes="(max-width: 768px) 100vw, 380px"
+                className="object-cover"
+              />
             </div>
-          ))}
+            <div className="p-6 flex flex-col gap-4 flex-1">
+              <span className="font-handwritten text-lg text-accent-gold">
+                Instant delivery
+              </span>
+              <h3 className="text-[30px] font-black leading-tight">
+                Digital Storybook
+              </h3>
+              <div className="flex items-baseline gap-2">
+                <strong className="font-display text-[36px]">
+                  From $5
+                </strong>
+                <span className="text-sm font-bold text-text-muted">
+                  per book
+                </span>
+              </div>
+              {[
+                "Beautiful illustrated PDF",
+                "Ready in minutes, read anywhere",
+                "3 free edits included",
+                "Keep forever, share with family",
+              ].map((item, i) => (
+                <span
+                  key={i}
+                  className="text-base leading-snug flex gap-2 items-start"
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="#F4C95D"
+                    className="shrink-0 mt-1"
+                  >
+                    <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
+                  </svg>
+                  {item}
+                </span>
+              ))}
+              <Link
+                href="/create/custom"
+                className="mt-auto text-center no-underline font-extrabold text-base py-4 rounded-full bg-accent-gold text-brand-dark"
+              >
+                Start your free book
+              </Link>
+            </div>
+          </div>
         </div>
+
+        <p className="text-center mt-8 text-text-dark-muted">
+          <Link href="/tokens" className="text-accent-rust font-bold hover:underline">
+            View token packs
+          </Link>
+          {" · "}Beta pricing from $9.99 for ~2 books
+        </p>
       </section>
 
       {/* Sample Gallery */}

@@ -291,7 +291,24 @@ export function buildComicPanelPrompt(panelCount: number, scenes: Array<{
   sceneNumber: number;
   imageDescription: string;
   storyText: string;
-}>): string {
+}>, characterCostumes?: Array<{ name: string; costume: string }>): string {
+  // Build costume reminder if provided
+  let costumeReminder = "";
+  if (characterCostumes && characterCostumes.length > 0) {
+    costumeReminder = `
+## ⚠️ CHARACTER COSTUMES - DO NOT COPY FROM REFERENCE PHOTOS
+
+The character reference photos show them in their EVERYDAY clothes.
+In THIS STORY, they are wearing SPECIAL COSTUMES for the adventure:
+
+${characterCostumes.map(c => `- **${c.name}**: ${c.costume}`).join("\n")}
+
+⛔ DO NOT draw them in the clothes from their reference photo.
+✅ Draw them in the costume listed above.
+
+These outfits must be IDENTICAL across ALL panels and ALL pages of the book.
+`;
+  }
   if (panelCount === 1) {
     // Single panel = full page splash illustration
     return `
@@ -299,7 +316,7 @@ export function buildComicPanelPrompt(panelCount: number, scenes: Array<{
 
 Create a SINGLE full-bleed comic book illustration filling the entire page.
 This is a dramatic full-page spread - no panel divisions needed.
-
+${costumeReminder}
 SCENE CONTENT:
 ${scenes[0].imageDescription}
 
@@ -342,7 +359,7 @@ ${scene.storyText ? `- Dialogue/Narration: "${scene.storyText}"` : "- No text re
 ## LAYOUT: ${panelCount}-PANEL COMIC PAGE
 
 ${layoutDescriptions[panelCount] || `Create ${panelCount} distinct panels on this page with creative, dynamic arrangement.`}
-
+${costumeReminder}
 PANEL COMPOSITION:
 - Separate panels with THICK BLACK BORDERS and clean WHITE GUTTERS
 - Use creative dynamic panel arrangements that reflect story energy and pacing

@@ -31,7 +31,7 @@ const faqCategories = [
     faqs: [
       {
         q: "What are tokens and how do they work?",
-        a: "Tokens are used to generate AI illustrations. Each character illustration or book page costs 1 token. New accounts start with 5 free tokens. You can purchase more tokens or redeem coupon codes.",
+        a: "Tokens are used to generate AI illustrations. Each character illustration or book page costs 1 token. New accounts start with 15 free tokens - enough to create your first complete book! You can purchase more tokens or redeem coupon codes.",
       },
       {
         q: "How much does a book cost?",
